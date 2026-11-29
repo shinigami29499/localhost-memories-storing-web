@@ -1,0 +1,7 @@
+.entrance-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: center;
+  pointer-events: none;
+}

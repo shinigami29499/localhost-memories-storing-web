@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { PhotoPin } from "../../../../../../src/features/locations/components/LocationMapShared";
 import { MobilePhotoPin } from "../../../../../../apps/mobile/src/places/MobilePhotoPin";
 
-vi.mock("react-map-gl/mapbox", () => ({
+vi.mock("../../../../../../src/features/locations/components/TomTomMap", () => ({
   useMap: () => ({ current: { project: () => ({ x: 0, y: 0 }), unproject: () => ({ wrap: () => ({ lat: 3, lng: 4 }) }) } }),
   Marker: () => null,
 }));

@@ -42,7 +42,7 @@ export function FileUploadProgress({ name, progress, compact, createdAt, onCance
     ? t("{count} s left", { count: remaining })
     : t("{count} min left", { count: Math.ceil(remaining / 60) })) : "";
   const date = createdAt ? new Date(createdAt).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" }) : "";
-  const tooltip = [t(label), `${percent}%`, size, speed, eta, date, progress.error && t(progress.error)].filter(Boolean).join(" · ");
+  const progressText = [t(label), `${percent}%`, size, speed, eta, date, progress.error && t(progress.error)].filter(Boolean).join(" · ");
   const ActionIcon = action.label === "Cancel" ? CircleX : RotateCcw;
   const transferring = progress.status === "uploading" || progress.status === "processing";
   const status = (
@@ -51,7 +51,7 @@ export function FileUploadProgress({ name, progress, compact, createdAt, onCance
     </span>
   );
   const bar = (
-    <Progress.Root className="file-upload-progress__bar" value={percent} aria-label={t("Progress for {name}", { name })} aria-valuetext={tooltip}>
+    <Progress.Root className="file-upload-progress__bar" value={percent} aria-label={t("Progress for {name}", { name })} aria-valuetext={progressText}>
       <Progress.Track className="file-upload-progress__track">
         <Progress.Indicator className="file-upload-progress__indicator" />
       </Progress.Track>
@@ -60,10 +60,10 @@ export function FileUploadProgress({ name, progress, compact, createdAt, onCance
   const actions = (
     <div className="file-upload-progress__actions">
       {action.run && <Button type="button" variant="ghost" className="file-upload-progress__action"
-        aria-label={t("{action} {name}", { action: t(action.label), name })} title={t(action.label)}
+        aria-label={t("{action} {name}", { action: t(action.label), name })}
         onClick={action.run}>{compact ? <ActionIcon size={18} aria-hidden="true" /> : t(action.label)}</Button>}
       {onDelete && <Button type="button" variant="ghost" className="file-upload-progress__action"
-        aria-label={t("Delete record: {filename}", { filename: name })} title={t("Delete record")}
+        aria-label={t("Delete record: {filename}", { filename: name })}
         onClick={onDelete}><Trash2 size={18} aria-hidden="true" /></Button>}
     </div>
   );
@@ -73,7 +73,7 @@ export function FileUploadProgress({ name, progress, compact, createdAt, onCance
       <div className="file-upload-progress file-upload-progress--compact" role="listitem" data-status={progress.status}>
         <div className="file-upload-progress__summary">
           <button type="button" className="file-upload-progress__details-toggle" aria-expanded={expanded}
-            aria-controls={detailsId} onClick={() => setExpanded((open) => !open)} title={name}>
+            aria-controls={detailsId} onClick={() => setExpanded((open) => !open)}>
             <strong className="file-upload-progress__name">{name}</strong>
             <ChevronDown size={14} aria-hidden="true" />
           </button>
@@ -103,7 +103,7 @@ export function FileUploadProgress({ name, progress, compact, createdAt, onCance
   return (
     <div className="file-upload-progress" data-status={progress.status}>
       <div className="file-upload-progress__header">
-        <strong className="file-upload-progress__name" title={name}>{name}</strong>
+        <strong className="file-upload-progress__name">{name}</strong>
         {status}
       </div>
       {bar}

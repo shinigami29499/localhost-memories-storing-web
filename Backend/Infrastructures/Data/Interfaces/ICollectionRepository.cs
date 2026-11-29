@@ -5,6 +5,7 @@ namespace Infrastructures.Data.Interfaces;
 
 public interface ICollectionRepository
 {
+    Task<Collection?> LockCollectionAsync(Guid collectionId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<(Guid MediaId, Guid AlbumId)>> GetOwnedMembershipAsync(
         Guid ownerId, IReadOnlyCollection<Guid> mediaIds, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<CollectionSource>> GetCollectionsPageAsync(

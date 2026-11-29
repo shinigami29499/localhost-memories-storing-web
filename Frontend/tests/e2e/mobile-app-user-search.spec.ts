@@ -5,6 +5,95 @@ const expectFillBorder = async (control: Locator) => {
   await expect(control).toHaveCSS("border-top-color", await readFill(control));
 };
 
+test("user rows keep placeholders through their staggered entrance", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    localStorage.setItem("shinigacim.animations-enabled", "true");
+    localStorage.setItem("shinigacim-auth", JSON.stringify({ state: {
+      user: { id: "admin", username: "admin", role: "admin", status: "active" },
+      accessToken: "test", refreshToken: "test",
+    }, version: 0 }));
+  });
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { release = resolve; });
+  const users = Array.from({ length: 7 }, (_, index) => ({
+    id: `${index}`, username: `Member ${index}`, role: index === 6 ? "admin" : "user", status: "active", createdAt: "2026-01-01",
+  }));
+  await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
+    if (new URL(route.request().url()).pathname === "/api/user") {
+      await pending;
+      return route.fulfill({ json: users });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.route("**/hubs/**", (route) => route.abort());
+  await page.goto("/user");
+  await expect(page.locator('.mobile-users__content [role="status"]')).toBeVisible();
+  const entrance = page.evaluate(() => new Promise<boolean>((resolve) => {
+    const deadline = performance.now() + 2000;
+    function sample() {
+      const row = document.querySelectorAll<HTMLElement>(".mobile-users__item")[6];
+      const content = row?.querySelector<HTMLElement>(".mobile-users__row-content");
+      const placeholder = row?.querySelector<HTMLElement>(".entrance-placeholder");
+      if (content && placeholder && Number(getComputedStyle(content).opacity) < 0.1
+        && Number(getComputedStyle(placeholder).opacity) > 0.9
+        && !document.querySelector(".mobile-users__item:first-child .entrance-placeholder")
+        && placeholder.getAttribute("aria-hidden") === "true"
+        && getComputedStyle(placeholder).pointerEvents === "none") return resolve(true);
+      if (performance.now() >= deadline) return resolve(false);
+      requestAnimationFrame(sample);
+    }
+    sample();
+  }));
+  release();
+  expect(await entrance).toBe(true);
+  await expect(page.locator(".mobile-users__item .entrance-placeholder")).toHaveCount(0);
+  await page.getByRole("button", { name: "Member 0", exact: true }).last().click();
+  await expect(page.getByRole("dialog", { name: "Member 0" })).toBeVisible();
+  await page.getByRole("dialog", { name: "Member 0" }).getByRole("button", { name: "Close" }).click();
+  await page.getByRole("group", { name: "Role" }).getByRole("button", { name: "Admin", exact: true }).click();
+  await expect(page.locator(".mobile-users__item")).toHaveCount(1);
+  await expect(page.locator(".mobile-users__item")).toContainText("Member 6");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await expect(page.locator(".mobile-users__item")).toHaveCount(7);
+  await expect(page.locator(".mobile-users__item .entrance-placeholder")).toHaveCount(0);
+  await expect(page.locator(".mobile-users__row-content").last()).toHaveCSS("opacity", "1");
+});
+
+test("Joined date sheet keeps a fixed handle inset", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 670 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.addInitScript(() => localStorage.setItem("shinigacim-auth", JSON.stringify({
+    state: { user: { id: "admin", username: "admin", role: "admin", status: "active" },
+      accessToken: "test", refreshToken: "test" }, version: 0,
+  })));
+  await page.route(/^https?:\/\/[^/]+\/api\//, (route) => route.fulfill({ json: [] }));
+  await page.route("**/hubs/**", (route) => route.abort());
+
+  await page.goto("/user");
+  await page.getByRole("button", { name: "Joined date" }).click();
+  const dialog = page.getByRole("dialog", { name: "Joined date" });
+  const panel = dialog.locator(".album-date-sheet__panel");
+  const grip = panel.locator(".sheet-handle");
+  for (const label of ["Month", "Year"]) {
+    const field = dialog.locator(".select-field").filter({ has: page.getByRole("combobox", { name: label }) });
+    await expect(field.locator(".select-field__label")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(field.locator(".select-field__label")).toHaveCSS("backdrop-filter", "blur(4px)");
+    const trigger = field.getByRole("combobox");
+    await expect(trigger).toHaveCSS("box-shadow", /inset.*inset/);
+    await trigger.click();
+    await expect(trigger).not.toHaveCSS("box-shadow", /inset/);
+    await page.keyboard.press("Escape");
+  }
+  await expect(grip).toHaveCSS("width", "32px");
+  await expect(grip).toHaveCSS("height", "3px");
+  await expect.poll(async () => (await grip.boundingBox())!.y - (await panel.boundingBox())!.y).toBeCloseTo(13);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toBeHidden();
+});
+
 test("inline user search and separate role, status, and date filters", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: "dark" });

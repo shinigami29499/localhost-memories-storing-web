@@ -2,9 +2,6 @@ import { SwappingText } from "@animate-ui/react/primitives/texts/swapping";
 import { useAnimationStore } from "@/store/animationStore";
 import { Suspense, useState } from "react";
 import { Outlet, useLocation, useNavigation } from "react-router-dom";
-import { useUiRouteProgress } from "@/features/ui-resources/uiRoute";
-import { useRouteLoadingOverlay, useRouteOverlayFade } from "@/features/ui-resources/useRouteLoadingOverlay";
-import { UiResourceProgress } from "@/features/ui-resources/UiResourceProgress";
 import { PushTransition } from "@/hooks/PushTransition";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { Sidebar } from "@/components/layout/Sidebar";
@@ -24,6 +21,7 @@ function pageTitle(pathname: string): string {
   if (pathname === "/album" || pathname.startsWith("/album/")) return "Album";
   if (pathname.startsWith("/location/travel")) return "Travel";
   if (pathname.startsWith("/location/history")) return "History";
+  if (pathname === "/location") return "Saved";
   if (pathname.startsWith("/location/saved")) return "Saved";
   if (pathname.startsWith("/location")) return "Locations";
   if (pathname.startsWith("/upload")) return "Upload";
@@ -37,10 +35,6 @@ export function AuthenticatedLayout() {
   const location = useLocation();
   const navigation = useNavigation();
   const destination = navigation.location?.pathname;
-  const { path: overlayPath, loading, exiting } = useRouteLoadingOverlay();
-  const overlayRef = useRouteOverlayFade(exiting);
-  const covered = loading && Boolean(overlayPath);
-  const progress = useUiRouteProgress(overlayPath);
   const isMobile = useMediaQuery(MOBILE_QUERY);
   const motionEnabled = useAnimationStore((state) => state.enabled);
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -59,10 +53,10 @@ export function AuthenticatedLayout() {
         <PresenceRuntime />
         <UploadRuntime />
         <header className="app-topbar">
-          <span className="app-topbar__title" data-overlay={covered || undefined} role={showHeading ? "heading" : undefined} aria-level={showHeading ? 1 : undefined}>
-            {!covered && (motionEnabled && !reducedMotion
+          <span className="app-topbar__title" role={showHeading ? "heading" : undefined} aria-level={showHeading ? 1 : undefined}>
+            {motionEnabled && !reducedMotion
               ? <SwappingText text={t(pageTitle(location.pathname))} stagger={0.025} />
-              : t(pageTitle(location.pathname)))}
+              : t(pageTitle(location.pathname))}
           </span>
           <div id="page-header-actions" className="app-topbar__actions" />
           <NotificationBell />
@@ -70,12 +64,7 @@ export function AuthenticatedLayout() {
         <PageActionBarProvider>
           <div id="main-content" tabIndex={-1} className="app-shell__content">
             <PushTransition transitionKey={pageKey} matchPageHighlights hasPageHighlight={pageKey === "/location" || pageKey === "/users"} />
-            <div className="web-route-content" inert={covered}>
-              <Suspense key={pageKey} fallback={<Spinner page />}><Outlet /></Suspense>
-            </div>
-            {overlayPath && <div ref={overlayRef} className="ui-resource-loading ui-resource-loading--route" data-complete={exiting || undefined} aria-hidden={exiting || undefined}>
-              <UiResourceProgress key={overlayPath} label={`${t("Loading page...")} ${t(pageTitle(overlayPath))}`} loaded={progress?.loaded} total={progress?.total} pageTransition complete={exiting} />
-            </div>}
+            <Suspense key={pageKey} fallback={<Spinner page />}><Outlet /></Suspense>
           </div>
         </PageActionBarProvider>
       </div>

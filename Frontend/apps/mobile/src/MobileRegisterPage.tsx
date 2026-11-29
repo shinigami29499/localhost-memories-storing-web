@@ -53,7 +53,7 @@ export function RegisterPage() {
       <strong>ShinigaCim<span>.</span></strong>
       <div className="mobile-register__header-actions">
         <LanguageToggleButton />
-        <button ref={settingsButton} type="button" aria-label={t("Settings")} title={t("Settings")} onClick={() => setSettingsOpen(true)}><Settings size={20} aria-hidden="true" /></button>
+        <button ref={settingsButton} type="button" aria-label={t("Settings")} onClick={() => setSettingsOpen(true)}><Settings size={20} aria-hidden="true" /></button>
       </div>
     </header>
     <dialog ref={settingsDialog} className="mobile-register__settings" aria-label={t("Settings")} onClose={() => { setSettingsOpen(false); settingsButton.current?.focus(); }}>
@@ -69,7 +69,7 @@ export function RegisterPage() {
       <p>{t("Pick a name and start sharing moments.")}</p>
       <form onSubmit={submit} aria-labelledby="register-title">
         <label htmlFor="username">{t("Username")}</label>
-        <input id="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder={t("Username")} autoComplete="username" required minLength={3} maxLength={64} pattern="[a-zA-Z0-9_.\-]+" title={t("Letters, digits, '_', '.' and '-' only.")} aria-describedby="register-username-help" />
+        <input id="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder={t("Username")} autoComplete="username" required minLength={3} maxLength={64} pattern="[a-zA-Z0-9_.\-]+" aria-describedby="register-username-help" />
         <p id="register-username-help" className="mobile-register__help">{t("Use 3 to 64 characters: letters, digits, '_', '.' and '-'.")}</p>
         <label htmlFor="password">{t("Password")}</label>
         <PasswordInput id="password" value={password} onChange={setPassword} placeholder={t("Password")} autoComplete="new-password" required minLength={8} maxLength={128} aria-label={t("Password")} aria-describedby="register-password-help" />

@@ -28,7 +28,6 @@ export function PasswordInput(props: Omit<ComponentProps<typeof Input>, "type">)
           className="password-input__toggle"
           aria-label={label}
           aria-controls={props.id}
-          title={label}
           onClick={() => setVisible((current) => !current)}
         >
           <motion.span

@@ -24,7 +24,6 @@ export function SaveToAlbumMenu({ mediaIds }: { mediaIds: string[] }) {
               type="button"
               className="btn btn--ghost album-save-menu__trigger"
               aria-label={t("Media options")}
-              title={t("Media options")}
             >
               <Ellipsis size={20} aria-hidden="true" />
             </button>

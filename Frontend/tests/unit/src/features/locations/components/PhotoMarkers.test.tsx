@@ -11,10 +11,10 @@ const map = vi.hoisted(() => ({
   getContainer: () => ({ clientWidth: 100, clientHeight: 100 }),
   on: vi.fn(), off: vi.fn(),
 }));
-vi.mock("react-map-gl/mapbox", () => ({
+vi.mock("../../../../../../src/features/locations/components/TomTomMap", () => ({
   default: () => null,
   GeolocateControl: () => null,
-  Marker: ({ children }: { children: ReactNode }) => <div className="mapboxgl-marker">{children}</div>,
+  Marker: ({ children }: { children: ReactNode }) => <div className="maplibregl-marker">{children}</div>,
   useMap: () => ({ current: map }),
 }));
 
@@ -40,7 +40,7 @@ it("loads a preview only for an active visible photo and caps each marker group"
   expect(container.querySelectorAll(".locations__popup img")).toHaveLength(1);
   await act(async () => marker.dispatchEvent(new MouseEvent("pointerout", { bubbles: true })));
   expect(container.querySelectorAll(".locations__popup img")).toHaveLength(0);
-  await act(async () => container.querySelector<HTMLButtonElement>(".locations__cluster-toggle")!.click());
+  await act(async () => container.querySelector<HTMLButtonElement>(".locations__pin")!.focus());
   const next = container.querySelector<HTMLButtonElement>('[aria-label="Show next markers"]')!;
   await act(async () => next.click());
   expect(container.querySelectorAll(".locations__marker")).toHaveLength(5);

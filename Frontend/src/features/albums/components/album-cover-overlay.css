@@ -1,0 +1,70 @@
+:root {
+  --album-cover-shadow-color: #1c1c1c;
+}
+
+[data-album-cover-tone="dark"] {
+  --album-cover-foreground: #000;
+  --album-cover-scrim: 255 255 255;
+}
+
+[data-album-cover-tone="light"],
+[data-album-cover-tone="unreadable"] {
+  --album-cover-foreground: #fff;
+  --album-cover-scrim: 0 0 0;
+}
+
+[data-album-cover-tone] {
+  --album-cover-overlay-opacity: 1;
+  --album-cover-text-shadow: 0 1px 3px rgb(var(--album-cover-scrim) / .85),
+    0 0 8px rgb(var(--album-cover-scrim) / .55);
+}
+
+[data-album-cover-tone="unreadable"] {
+  --album-cover-gradient: linear-gradient(to bottom, transparent, rgb(0 0 0 / .25) 18%, rgb(0 0 0 / .65) 38%, rgb(0 0 0 / .72));
+}
+
+.album-cover-overlay {
+  position: relative;
+  isolation: isolate;
+}
+
+.album-cover-overlay::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -2rem 0 0;
+  pointer-events: none;
+  opacity: var(--album-cover-overlay-opacity, .2);
+  background: var(--album-cover-gradient, linear-gradient(to bottom,
+    rgb(var(--album-cover-scrim, 0 0 0) / 0),
+    rgb(var(--album-cover-scrim, 0 0 0) / .06) 18%,
+    rgb(var(--album-cover-scrim, 0 0 0) / .23) 42%,
+    rgb(var(--album-cover-scrim, 0 0 0) / .47) 68%,
+    rgb(var(--album-cover-scrim, 0 0 0) / .59) 87%,
+    rgb(var(--album-cover-scrim, 0 0 0) / .62)));
+}
+
+.album-cover-overlay--dark-bottom-shadow {
+  --album-cover-foreground: #fff;
+  --album-cover-gradient: linear-gradient(to bottom, transparent, rgb(0 0 0 / .35) 1rem,
+    rgb(0 0 0 / .8) 2.5rem, rgb(0 0 0 / .96));
+  --album-cover-overlay-opacity: 1;
+  --album-cover-scrim: 0 0 0;
+  --album-cover-text-shadow: none;
+}
+
+.album-cover-overlay--dark-bottom-shadow::before {
+  inset-block-start: -1rem;
+}
+
+.album-cover-overlay--dark-bottom-shadow::after {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: -1rem 0 0;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 65%);
+  mask-image: linear-gradient(to bottom, transparent, #000 65%);
+}

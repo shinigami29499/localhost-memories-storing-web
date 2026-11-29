@@ -16,17 +16,17 @@ for (const viewport of [{ width: 1571, height: 1128 }, { width: 390, height: 844
       return route.fulfill({ json: [] });
     });
     await page.route("**/hubs/**", (route) => route.abort());
-    await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.fulfill({ json:
-      route.request().url().includes("/styles/v1/") ? { version: 8, sources: {}, layers: [] } : {},
+    await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.fulfill({ json:
+      route.request().url().includes("/assets/styles/") ? { version: 8, sources: {}, layers: [] } : {},
     }));
     await page.goto("/location");
     const map = page.locator(".place__map-panel");
     const footer = page.locator(".page-action-bar");
-    const toolbar = page.locator('.page-action-bar .map-navigation__toolbar');
+    const toolbar = page.locator('.page-action-bar .map-action__toolbar');
     await expect(toolbar).toBeVisible();
     const bounds = await page.evaluate(() => {
       const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().toJSON();
-      return { map: box(".place__map-panel"), footer: box(".page-action-bar"), tabs: box(".place__view-switch"), toolbar: box('.page-action-bar .map-navigation__toolbar') };
+      return { map: box(".place__map-panel"), footer: box(".page-action-bar"), tabs: box(".place__view-switch"), toolbar: box('.page-action-bar .map-action__toolbar') };
     });
     if (viewport.width >= 768) {
       const main = await page.locator(".app-shell__main").boundingBox();

@@ -16,7 +16,7 @@ for (const shifted of [false, true]) for (const from of paths) for (const to of 
       return route.fulfill({ json: [] });
     });
     await page.route("**/hubs/**", route => route.abort());
-    await page.route(/https:\/\/[^/]*mapbox\.com\//, route => route.fulfill({ json: route.request().url().includes("/styles/v1/") ? { version: 8, sources: {}, layers: [] } : {} }));
+    await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, route => route.fulfill({ json: route.request().url().includes("/assets/styles/") ? { version: 8, sources: {}, layers: [] } : {} }));
     await page.goto(from);
     await expect(page.locator("#main-content .navigation-highlight__indicator").first()).toBeVisible();
     if (shifted) {

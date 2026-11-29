@@ -27,12 +27,6 @@
   color: var(--text);
 }
 
-.gradient-text {
-  background: var(--gradient-text);
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
 .eyebrow {
   display: flex;
   align-items: center;
@@ -45,6 +39,6 @@
 .eyebrow > span {
   width: 48px;
   height: 2px;
-  background: var(--gradient);
+  background: var(--accent);
 }
 

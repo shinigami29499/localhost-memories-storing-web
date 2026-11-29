@@ -60,7 +60,7 @@ for (const scenario of scenarios) {
       return route.fulfill({ json: [] });
     });
     await page.route("**/hubs/**", (route) => route.abort());
-    await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.fulfill({ json: route.request().url().includes("/styles/v1/") ? { version: 8, sources: {}, layers: [] } : {} }));
+    await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.fulfill({ json: route.request().url().includes("/assets/styles/") ? { version: 8, sources: {}, layers: [] } : {} }));
     await page.goto(scenario.from);
     if (scenario.from === "/album") await expect(page.locator(".page-action-bar").getByRole("button", { name: "New album" })).toBeVisible();
     if (scenario.from === "/location") await expect(page.getByRole("button", { name: "Add", exact: true })).toBeVisible();
@@ -68,7 +68,7 @@ for (const scenario of scenarios) {
     if (scenario.from === "/location/saved") await expect(page.getByRole("searchbox", { name: "Search saved places" })).toBeVisible();
     if (scenario.from === "/location/history") await expect(page.getByRole("searchbox", { name: "Search visit history" })).toBeVisible();
     if (scenario.from === "/album") await expect(page.locator(".page-action-bar").getByRole("button", { name: "New album" })).toBeVisible();
-    if (scenario.from === "/location/travel") await expect(page.locator(".page-action-bar .map-navigation__toolbar")).toBeVisible();
+    if (scenario.from === "/location/travel") await expect(page.locator(".page-action-bar .map-action__toolbar")).toBeVisible();
     await page.waitForTimeout(350);
     await page.evaluate(() => {
       const original = Element.prototype.animate;

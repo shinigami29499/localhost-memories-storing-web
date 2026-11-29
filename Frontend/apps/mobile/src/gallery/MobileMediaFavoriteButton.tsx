@@ -14,7 +14,6 @@ export function MobileMediaFavoriteButton(props: MediaFavoriteButtonProps) {
           type="button"
           className="viewer-icon-btn media-preview-dialog__action"
           aria-label={label}
-          title={label}
           aria-pressed={isFavorited}
           aria-busy={busy || undefined}
           disabled={busy}

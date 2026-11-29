@@ -108,7 +108,7 @@ export function useTravelPageController({ allowPhoneEditing = false }: { allowPh
     };
     const onPointerDown = (event: PointerEvent) => {
       if (!(event.target instanceof Element) || hasOpenDialog()
-        || workspaceRef.current?.contains(event.target) || event.target.closest(".map-navigation__toolbar")) return;
+        || workspaceRef.current?.contains(event.target) || event.target.closest(".map-action__toolbar")) return;
       clearSelection();
     };
     document.addEventListener("keydown", onKeyDown, true);
@@ -124,7 +124,7 @@ export function useTravelPageController({ allowPhoneEditing = false }: { allowPh
     const dismissPreview = (event: MouseEvent) => {
       if (!(event.target instanceof Element)
         || document.querySelector('[role="dialog"], [role="alertdialog"]')
-        || event.target.closest(".locations__marker, .locations__cluster-toggle, .locations__map-home-control, .map-navigation, .map-navigation__toolbar")) return;
+        || event.target.closest(".locations__marker, .locations__cluster-toggle, .locations__map-home-control, .map-action__toolbar")) return;
       clearSelection();
     };
     document.addEventListener("click", dismissPreview);

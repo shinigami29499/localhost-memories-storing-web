@@ -1,4 +1,5 @@
 import { PageDataPlaceholder } from "@/components/ui/PageDataPlaceholder";
+import { LoadingImage } from "@/components/ui/LoadingImage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useIsMutating, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams, useNavigate } from "react-router-dom";
@@ -53,10 +54,10 @@ export function LocationsPage() {
                 ))}</ul>
               </div>
             )}
-          {query.isLoading ? <div className="locations__map-panel"><PageDataPlaceholder layout="map" label={t("Loading photos...")} /></div> : query.isError && !media.length ? (
+          {query.isError && !media.length && (
             <ErrorState message="Could not load photos." onRetry={() => void query.refetch()} />
-          ) : (
-            <>
+          )}
+          <>
               <div ref={workspaceRef} className={`locations__workspace${showDetails ? "" : " locations__workspace--map-only"}`}>
             <div className="locations__map-panel">
               <LocationMap media={media} selected={selected} focused={focused} draft={draft} editable={canEdit && !saving}
@@ -101,7 +102,7 @@ export function LocationsPage() {
                   </span>
                 </div>
                 {failedPreviews.has(selected.id) ? <p role="alert">{t("Could not load this media.")}</p> : (
-                  <img className="locations__selected-photo" src={mediaPreviewUrl(selected.id)}
+                  <LoadingImage className="locations__selected-photo" src={mediaPreviewUrl(selected.id)}
                     alt={selected.originalFilename}
                     onError={() => setFailedPreviews((previous) => new Set(previous).add(selected.id))} />
                 )}
@@ -142,8 +143,7 @@ export function LocationsPage() {
                   </Button>
                 </div>
               )}
-            </>
-          )}
+          </>
               <details className="locations__unlocated" onToggle={(event) => setShowUnlocated(event.currentTarget.open)}>
                 <summary>{t("Photos without a location")}</summary>
                 {unlocated.isPending && showUnlocated ? <PageDataPlaceholder layout="media" label={t("Loading photos...")} /> : null}
@@ -159,7 +159,7 @@ export function LocationsPage() {
                               queryClient.setQueryData(["media", "detail", item.id], item);
                               select(item, true);
                             }} aria-pressed={selectedId === item.id}>
-                              <img src={mediaPreviewUrl(item.id, false, 320)} alt="" loading="lazy" />
+                              <LoadingImage src={mediaPreviewUrl(item.id, false, 320)} alt="" loading="lazy" />
                               <span>{item.originalFilename}</span>
                             </button>
                           </li>

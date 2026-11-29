@@ -73,17 +73,16 @@ export function Sidebar({ collapsed = false, onToggle = () => {}, pendingPath }:
                 end
                 data-sidebar="menu-button"
                 aria-label={t("Home")}
-                title={t("Home")}
               >
                 <Home size={18} aria-hidden="true" />
                 <span>{t("Home")}</span>
               </NavLink>
               <NavLink to="/album" className={`sidebar__link${libraryActive ? " sidebar__link--active" : ""}`}
-                data-sidebar="menu-button" aria-label={t("Album")} title={t("Album")}>
+                data-sidebar="menu-button" aria-label={t("Album")}>
                 <LibraryBig size={18} aria-hidden="true" /><span>{t("Album")}</span>
               </NavLink>
               <NavLink to="/location" className={`sidebar__link${locationsActive ? " sidebar__link--active" : ""}`}
-                data-sidebar="menu-button" aria-label={t("Locations")} title={t("Locations")}>
+                data-sidebar="menu-button" aria-label={t("Locations")}>
                 <MapPin size={18} aria-hidden="true" />
                 <span>{t("Locations")}</span>
               </NavLink>
@@ -92,12 +91,11 @@ export function Sidebar({ collapsed = false, onToggle = () => {}, pendingPath }:
                 className={`sidebar__link${(pathname === "/users" || pathname.startsWith("/users/")) ? " sidebar__link--active" : ""}`}
                 data-sidebar="menu-button"
                 aria-label={t("Users")}
-                title={t("Users")}
               >
                 <Users size={18} aria-hidden="true" />
                 <span>{t("Users")}</span>
               </NavLink>
-              <NavLink to="/upload" className={`sidebar__link${pathname.startsWith("/upload") ? " sidebar__link--active" : ""}`} data-sidebar="menu-button" aria-label={t("Upload")} title={t("Upload")}>
+              <NavLink to="/upload" className={`sidebar__link${pathname.startsWith("/upload") ? " sidebar__link--active" : ""}`} data-sidebar="menu-button" aria-label={t("Upload")}>
                 <Upload size={18} aria-hidden="true" /><span>{t("Upload")}</span>
               </NavLink>
             {
@@ -132,7 +130,6 @@ export function Sidebar({ collapsed = false, onToggle = () => {}, pendingPath }:
                   aria-expanded={accountMenuOpen}
                   aria-controls="sidebar-account-menu"
                   aria-label={t("Account menu for {username}", { username: user.username })}
-                  title={user.username}
                   onClick={() => setAccountMenuOpen(true)}
                 >
                   <UserAvatar user={user} className="sidebar__account-avatar sidebar__account-avatar--trigger" />
@@ -162,7 +159,6 @@ export function Sidebar({ collapsed = false, onToggle = () => {}, pendingPath }:
                       className={`sidebar__link${pathname === "/profile" ? " sidebar__link--active" : ""}`}
                       onClick={() => setAccountMenuOpen(false)}
                       aria-label={t("User profile")}
-                      title={t("User profile")}
                     >
                       <UserRound size={18} aria-hidden="true" />
                       <span>{t("User profile")}</span>
@@ -172,7 +168,6 @@ export function Sidebar({ collapsed = false, onToggle = () => {}, pendingPath }:
                       className={`sidebar__link${pathname === "/setting" ? " sidebar__link--active" : ""}`}
                       onClick={() => setAccountMenuOpen(false)}
                       aria-label={t("Settings")}
-                      title={t("Settings")}
                     >
                       <Settings size={18} aria-hidden="true" />
                       <span>{t("Settings")}</span>
@@ -182,7 +177,6 @@ export function Sidebar({ collapsed = false, onToggle = () => {}, pendingPath }:
                       className="sidebar__link sidebar__link--danger"
                       onClick={logout}
                       aria-label={t("Log out")}
-                      title={t("Log out")}
                     >
                       <LogOut size={18} aria-hidden="true" />
                       <span>{t("Log out")}</span>
@@ -195,7 +189,6 @@ export function Sidebar({ collapsed = false, onToggle = () => {}, pendingPath }:
       </aside>
       <button type="button" className="sidebar__toggle" onClick={onToggle}
         aria-label={t(collapsed ? "Expand navigation" : "Collapse navigation")}
-        title={t(collapsed ? "Expand navigation" : "Collapse navigation")}
         aria-expanded={!collapsed} aria-controls="sidebar-navigation">
         {collapsed ? <PanelRight size={20} aria-hidden="true" /> : <PanelLeft size={20} aria-hidden="true" />}
       </button>

@@ -84,12 +84,12 @@ function AlbumDetail({ albumId }: { albumId: string | undefined }) {
             ) : null}
               <div className="album-hero__actions">
                 <Button type="button" variant="secondary" className="album-hero__icon-button album-hero__filter"
-                  aria-label={t("Images")} title={t("Images")} aria-pressed={showImages} disabled={bulkFavoriteBusy}
+                  aria-label={t("Images")} aria-pressed={showImages} disabled={bulkFavoriteBusy}
                   onClick={() => void changeFilter(!showImages, showVideos)}>
                   <ImageIcon aria-hidden="true" />
                 </Button>
                 <Button type="button" variant="secondary" className="album-hero__icon-button album-hero__filter"
-                  aria-label={t("Videos")} title={t("Videos")} aria-pressed={showVideos} disabled={bulkFavoriteBusy}
+                  aria-label={t("Videos")} aria-pressed={showVideos} disabled={bulkFavoriteBusy}
                   onClick={() => void changeFilter(showImages, !showVideos)}>
                   <VideoIcon aria-hidden="true" />
                 </Button>
@@ -101,7 +101,6 @@ function AlbumDetail({ albumId }: { albumId: string | undefined }) {
                       copied={copied}
                       className="btn btn--secondary album-hero__icon-button"
                       aria-label={t("Copy share link")}
-                      title={t("Copy share link")}
                       onClick={(event) => { event.preventDefault(); void copyLink(); }}
                     >
                       <CopyButtonIcon
@@ -119,7 +118,6 @@ function AlbumDetail({ albumId }: { albumId: string | undefined }) {
                       variant="secondary"
                       className="album-hero__icon-button"
                       aria-label={t("Edit caption")}
-                      title={t("Edit caption")}
                       onClick={() => setEditingCaption(true)}
                     >
                       <NotebookPen size={16} aria-hidden="true" />
@@ -129,7 +127,6 @@ function AlbumDetail({ albumId }: { albumId: string | undefined }) {
                       variant="secondary"
                       className="album-hero__icon-button album-hero__edit"
                       aria-label={t("Edit")}
-                      title={t("Edit")}
                       onClick={() => setEditing(true)}
                     >
                       <PencilLine size={16} aria-hidden="true" />
@@ -139,7 +136,6 @@ function AlbumDetail({ albumId }: { albumId: string | undefined }) {
                       variant="ghost"
                       className="album-hero__icon-button album-hero__delete btn--danger-solid"
                       aria-label={t("Delete")}
-                      title={t("Delete")}
                       onClick={() => setDeleting(true)}
                     >
                       <Trash2 size={16} aria-hidden="true" />
@@ -199,18 +195,18 @@ function AlbumDetail({ albumId }: { albumId: string | undefined }) {
           {selectionMode && <><span className="gallery-selection-bar__count" aria-hidden="true">{t("{count} selected", { count: selectedItems.size })}</span><span className="gallery-selection-bar__divider" aria-hidden="true" /></>}
           {canUpload && !selectionMode && <button key="primary" type="button"
             className="gallery-selection-bar__action gallery-selection-bar__action--primary"
-            aria-label={t("Add media")} title={t("Add media")}
+            aria-label={t("Add media")}
             onClick={() => uploadInput.current?.click()}>
             <Plus size={20} aria-hidden="true" /><span>{t("Add media")}</span>
           </button>}
           <SelectionActions open={selectionMode} mobileVertical>
           <button type="button" className="gallery-selection-bar__action gallery-selection-bar__action--favorite"
-            aria-label={t(allSelectedFavorited ? "Remove from favorites" : "Add to favorites")} title={t(allSelectedFavorited ? "Remove from favorites" : "Add to favorites")}
+            aria-label={t(allSelectedFavorited ? "Remove from favorites" : "Add to favorites")}
             aria-pressed={allSelectedFavorited} disabled={!selectedMedia.length || bulkFavoriteBusy || favoriteBusyMediaId !== null} onClick={() => void favoriteSelected()}>
             <Heart size={20} fill={allSelectedFavorited ? "currentColor" : "none"} aria-hidden="true" />
           </button>
           {isOwner && <button type="button" className="gallery-selection-bar__action gallery-selection-bar__action--danger"
-            aria-label={t("Delete from album")} title={t("Delete from album")} disabled={!selectedMedia.length || bulkFavoriteBusy}
+            aria-label={t("Delete from album")} disabled={!selectedMedia.length || bulkFavoriteBusy}
             onClick={() => setRemovingSelection(true)}><Trash2 size={20} aria-hidden="true" /><span>{t("Delete from album")}</span></button>}</SelectionActions>
         </PageActionBar>
       </footer>

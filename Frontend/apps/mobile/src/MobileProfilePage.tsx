@@ -57,7 +57,7 @@ export function ProfilePage() {
         )}
         {profile.isPending && <MobileAvatarPickerPlaceholder label={t("Loading...")} />}
         {profile.isSuccess && (
-          <MobileAvatarPicker key={user.id} user={user} headingId="mobile-profile-avatar" hintId="mobile-profile-avatar-hint" />
+          <MobileAvatarPicker key={user.id} user={profile.data} headingId="mobile-profile-avatar" hintId="mobile-profile-avatar-hint" />
         )}
       </section>
     </main>

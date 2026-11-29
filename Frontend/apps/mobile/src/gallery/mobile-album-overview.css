@@ -1,0 +1,101 @@
+.mobile-album-overview {
+  width: min(100%, 36rem);
+  margin-inline: auto;
+  padding: 1rem var(--page-gutter);
+}
+.mobile-album-overview__preview {
+  overflow: hidden;
+  border-radius: .75rem;
+  background: var(--mobile-surface-raised);
+}
+.mobile-album-overview__cover,
+.mobile-album-overview__empty {
+  display: grid;
+  place-items: center;
+  position: relative;
+  aspect-ratio: 2 / 1;
+  color: var(--mobile-text);
+}
+.mobile-album-overview__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+  inset: 0;
+}
+.mobile-album-overview__cover span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 1.5rem 1rem .75rem;
+  color: white;
+  background: linear-gradient(transparent, rgb(0 0 0 / .8));
+  font-weight: 600;
+}
+.mobile-album-overview__controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  color: var(--mobile-text);
+  font-variant-numeric: tabular-nums;
+}
+.mobile-album-overview__year {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-block: 1.5rem 1rem;
+}
+.mobile-album-overview__year h2 { margin: 0; font-size: 1.125rem; }
+.mobile-album-overview__year label { display: flex; align-items: center; gap: .5rem; }
+.mobile-album-overview__year select {
+  min-height: 2.75rem;
+  padding: .5rem;
+  border: 1px solid var(--mobile-border-subtle);
+  border-radius: .5rem;
+  background: var(--mobile-surface-raised);
+  color: var(--mobile-text);
+}
+.mobile-album-overview__months { display: grid; gap: 1.5rem; }
+.mobile-album-overview__legend { display: flex; align-items: center; justify-content: flex-end; gap: .25rem; font-size: .75rem; }
+.mobile-album-overview__legend-swatch { width: .75rem; height: .75rem; border-radius: .2rem; background: var(--mobile-surface-raised); }
+.mobile-album-overview__legend-swatch[data-level="1"] { background: #362417; }
+.mobile-album-overview__legend-swatch[data-level="2"] { background: #6f5e54; }
+.mobile-album-overview__legend-swatch[data-level="3"] { background: #f1dabf; }
+:root[data-mobile-theme="light"] .mobile-album-overview__legend-swatch[data-level="1"] { background: #f1dabf; }
+:root[data-mobile-theme="light"] .mobile-album-overview__legend-swatch[data-level="3"] { background: #362417; }
+.mobile-album-overview__month-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mobile-text);
+  font-weight: 600;
+  text-align: start;
+}
+.mobile-album-overview__month-heading:disabled { opacity: .5; }
+.mobile-album-overview__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .25rem; }
+.mobile-album-overview__weekday {
+  padding-block: .25rem;
+  color: var(--mobile-text-muted);
+  text-align: center;
+  font-size: .75rem;
+}
+.mobile-album-overview__day {
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: .5rem;
+  background: var(--mobile-surface-raised);
+  color: var(--mobile-text);
+}
+.mobile-album-overview__day[data-level="1"] { background: #362417; color: #fff; }
+.mobile-album-overview__day[data-level="2"] { background: #6f5e54; color: #fff; }
+.mobile-album-overview__day[data-level="3"] { background: #f1dabf; color: #17120e; }
+:root[data-mobile-theme="light"] .mobile-album-overview__day[data-level="1"] { background: #f1dabf; color: #17120e; }
+:root[data-mobile-theme="light"] .mobile-album-overview__day[data-level="3"] { background: #362417; color: #fff; }
+.mobile-album-overview__day:disabled { opacity: .45; }
+.mobile-album-overview :is(button, a, select):focus-visible { outline: 2px solid var(--mobile-focus); outline-offset: 2px; }

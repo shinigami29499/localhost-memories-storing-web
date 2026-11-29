@@ -50,7 +50,7 @@ export function UsersPage() {
   const searchForm = (
     <form className={`place__search-bar${isMobile ? "" : " place__search-bar--header"}`} role="search" onSubmit={(event) => event.preventDefault()}>
       <input type="search" aria-label={t("Search users")} placeholder={t("Search users")} value={search} maxLength={120} onChange={(event) => setSearch(event.target.value)} />
-      {search && <><span className="place__search-divider" aria-hidden="true" /><button type="button" className="place__search-clear" aria-label={t("Clear search")} title={t("Clear search")} onClick={() => setSearch("")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" /></svg></button></>}
+      {search && <><span className="place__search-divider" aria-hidden="true" /><button type="button" className="place__search-clear" aria-label={t("Clear search")} onClick={() => setSearch("")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" /></svg></button></>}
       <AnimateIcon animateOnHover animateOnTap={false} completeOnStop asChild><span className="place__search-icon" aria-hidden="true"><Search size={22} /></span></AnimateIcon>
     </form>
   );
@@ -240,15 +240,15 @@ function UserRow({
       </td>
       <td data-label={t("Role")}>
         <AnimateIcon animateOnHover animateOnTap completeOnStop asChild>
-          {canChangeRole && !isSelf ? <button type="button" className="admin-users__role admin-users__role--button" disabled={isLoading} aria-label={t("Change role for {username}", { username: user.username })} title={t("Change role for {username}", { username: user.username })} onClick={onRoleChange}>
+          {canChangeRole && !isSelf ? <button type="button" className="admin-users__role admin-users__role--button" disabled={isLoading} aria-label={t("Change role for {username}", { username: user.username })} onClick={onRoleChange}>
             {["admin", "superadmin"].includes(user.role.toLowerCase() ?? "") ? <Bot size={16} aria-hidden="true" /> : <UserRound size={16} aria-hidden="true" />}
-          </button> : <span className="admin-users__role" role="img" aria-label={t(user.role)} title={t(user.role)}>
+          </button> : <span className="admin-users__role" role="img" aria-label={t(user.role)}>
             {["admin", "superadmin"].includes(user.role.toLowerCase() ?? "") ? <Bot size={16} aria-hidden="true" /> : <UserRound size={16} aria-hidden="true" />}
           </span>}
         </AnimateIcon>
       </td>
       <td data-label={t("Status")}>
-        <span className={`user-presence user-presence--${presence}`} title={t(presenceLabel)} aria-label={t(presenceLabel)}>
+        <span className={`user-presence user-presence--${presence}`} aria-label={t(presenceLabel)}>
           <span aria-hidden="true" />
         </span>
       </td>
@@ -260,7 +260,7 @@ function UserRow({
         {user.status === "disabled" ? (
           <AnimateIcon animateOnHover animateOnTap completeOnStop asChild>
             <button type="button" className="btn btn--primary admin-icon-btn" disabled={isLoading} aria-busy={isActivating || undefined}
-              aria-label={t("Unblock {username}", { username: user.username })} title={t("Unblock {username}", { username: user.username })} onClick={onActivate}>
+              aria-label={t("Unblock {username}", { username: user.username })} onClick={onActivate}>
               {isActivating ? <LoaderCircle animate={false} className="btn__spinner" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
             </button>
           </AnimateIcon>
@@ -273,7 +273,6 @@ function UserRow({
               disabled={isLoading}
               aria-busy={isApproving || undefined}
               aria-label={t("Approve {username}", { username: user.username })}
-              title={t("Approve {username}", { username: user.username })}
               onClick={onApprove}
             >
               {isApproving ? <LoaderCircle animate={false} className="btn__spinner" aria-hidden="true" /> : <Check size={16} aria-hidden="true" />}
@@ -283,7 +282,7 @@ function UserRow({
         {!isSelf && user.status === "active" ? (
           <AnimateIcon animateOnHover animateOnTap completeOnStop asChild>
             <button type="button" className="btn btn--secondary admin-icon-btn" disabled={isLoading} aria-busy={isDisabling || undefined}
-              aria-label={t("Block {username}", { username: user.username })} title={t("Block {username}", { username: user.username })} onClick={onDisable}>
+              aria-label={t("Block {username}", { username: user.username })} onClick={onDisable}>
               {isDisabling ? <LoaderCircle animate={false} className="btn__spinner" aria-hidden="true" /> : <Ban size={16} aria-hidden="true" />}
             </button>
           </AnimateIcon>
@@ -296,7 +295,6 @@ function UserRow({
               disabled={isLoading || isSelf}
               aria-busy={isDeleting || undefined}
               aria-label={t("Delete {username}", { username: user.username })}
-              title={t("Delete {username}", { username: user.username })}
               onClick={onDelete}
             >
               {isDeleting ? <LoaderCircle animate={false} className="btn__spinner" aria-hidden="true" /> : <Trash2 size={16} aria-hidden="true" />}

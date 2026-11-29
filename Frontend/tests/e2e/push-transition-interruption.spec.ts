@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }) => {
     } });
   });
   await page.route("**/hubs/**", (route) => route.abort());
-  await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.abort());
+  await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.abort());
 });
 
 test("rapid page navigation keeps the first push running", async ({ page }) => {

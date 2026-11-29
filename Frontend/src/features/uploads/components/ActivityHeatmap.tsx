@@ -40,7 +40,7 @@ export function ActivityHeatmap({ weeks, days, activity }: Props) {
           const dayLabel = t("{date}: {uploads}", { date: formatter.format(day), uploads: countLabel });
           return <span role="img" key={key} className={`upload-activity__day upload-activity__day--${level}`}
             style={{ gridColumn: Math.floor(index / 7) + 1, gridRow: (index % 7) + 1 }}
-            title={dayLabel} aria-label={dayLabel} />;
+ aria-label={dayLabel} />;
         })}
       </div>
       {activity.total === 0 && <p className="upload-activity__status">

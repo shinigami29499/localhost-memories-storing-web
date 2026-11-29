@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   error: vi.fn(),
   click: vi.fn(),
-  dragEnds: [] as Array<() => void>,
+  relocate: vi.fn(),
 }));
 
 vi.mock("../../../../../../src/features/locations/hooks/useHomeLocation", () => ({
@@ -25,30 +25,19 @@ vi.mock("../../../../../../src/components/animate-ui/icons/icon", () => ({
 vi.mock("../../../../../../src/components/animate-ui/icons/home", () => ({
   Home: () => <svg aria-hidden="true" />,
 }));
-vi.mock("react-map-gl/mapbox", async () => {
-  return {
-    Marker: ({ children, latitude, longitude, draggable, onDragStart, onDragEnd }: {
-      children: ReactNode;
-      latitude: number;
-      longitude: number;
-      draggable: boolean;
-      onDragStart: () => void;
-      onDragEnd: (event: { lngLat: { wrap: () => { lat: number; lng: number } } }) => void;
-    }) => {
-      mocks.dragEnds.push(() => onDragEnd({ lngLat: { wrap: () => ({ lat: -12, lng: 45 }) } }));
-      return (
-        <div data-marker data-lat={latitude} data-lng={longitude}>
-          {children}
-          <button data-drag-start disabled={!draggable} onClick={onDragStart}>Start drag</button>
-          <button data-drag-end disabled={!draggable}
-            onClick={() => onDragEnd({ lngLat: { wrap: () => ({ lat: -12, lng: 45 }) } })}>End drag</button>
-        </div>
-      );
-    },
-  };
-});
+vi.mock("../../../../../../src/features/locations/components/TomTomMap", () => ({
+  useMap: () => ({ current: markerMap }),
+  Marker: ({ children }: { children: ReactNode }) => <div data-marker>{children}</div>,
+}));
+
+const markerMap = {
+  project: () => ({ x: 0, y: 0 }),
+  unproject: () => ({ wrap: () => ({ lat: -12, lng: 45 }) }),
+  on: () => {},
+  off: () => {},
+};
 vi.mock("../../../../../../src/components/ui", () => ({
-  showToast: { success: mocks.success, error: mocks.error },
+  showToast: { success: mocks.success, error: mocks.error , delete: mocks.success },
   ConfirmationDialog: ({ title, children, danger, onConfirm, onClose }: {
     title: string;
     children: ReactNode;
@@ -74,6 +63,10 @@ describe.each(["place", "locations"] as const)("%s home marker", (variant) => {
     await act(async () => container.querySelector<HTMLButtonElement>(selector)!.click());
   };
   const pointer = async (type: string, x = 0, target: EventTarget = pin()) => {
+    if (target instanceof HTMLElement) {
+      target.setPointerCapture = () => {};
+      target.releasePointerCapture = () => {};
+    }
     const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: x, clientY: 0 });
     Object.defineProperties(event, {
       pointerId: { value: 1 },
@@ -93,12 +86,11 @@ describe.each(["place", "locations"] as const)("%s home marker", (variant) => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     mocks.save.mockResolvedValue(undefined);
     mocks.clear.mockResolvedValue(undefined);
-    mocks.dragEnds = [];
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
     await act(async () => {
-      root.render(<HomeLocationMarker location={location} variant={variant} onClick={mocks.click} />);
+      root.render(<HomeLocationMarker location={location} variant={variant} onClick={mocks.click} onRelocate={mocks.relocate} />);
     });
   });
 
@@ -143,16 +135,14 @@ describe.each(["place", "locations"] as const)("%s home marker", (variant) => {
   });
 
   it.each(["[data-cancel]", "[data-confirm]"])("ends all old gestures after %s", async (choice) => {
-    const originalMarker = container.querySelector("[data-marker]");
-    const staleDragEnd = mocks.dragEnds.at(-1)!;
+    const originalPin = pin();
     await pointer("pointerdown");
     await act(async () => { vi.advanceTimersByTime(600); });
-    expect(container.querySelector("[data-marker]")).not.toBe(originalMarker);
-    await act(async () => { staleDragEnd(); });
+    expect(pin()).not.toBe(originalPin);
     expect(container.querySelector("h2")?.textContent).toBe("Remove your home location?");
     await click(choice);
-    await act(async () => { staleDragEnd(); });
-    await pointer("pointerup");
+    await pointer("pointerup", 12, originalPin);
+    expect(mocks.relocate).not.toHaveBeenCalled();
     await act(async () => {
       pin().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
       pin().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
@@ -191,14 +181,12 @@ describe.each(["place", "locations"] as const)("%s home marker", (variant) => {
     await act(async () => { vi.advanceTimersByTime(599); });
     expect((await contextMenu(0)).defaultPrevented).toBe(true);
     expect(container.querySelector('[role="dialog"]')).toBeNull();
-    await pointer("pointermove", 12, document);
-    await click("[data-drag-start]");
+    await pointer("pointermove", 12);
     await act(async () => { vi.advanceTimersByTime(900); });
     await contextMenu(0);
     expect(container.querySelector('[role="dialog"]')).toBeNull();
-    await click("[data-drag-end]");
-    await pointer("pointerup", 12, document);
-    expect(container.querySelector("h2")?.textContent).toBe("Change your home location?");
+    await pointer("pointerup", 12);
+    expect(mocks.relocate).toHaveBeenCalledExactlyOnceWith({ latitude: -12, longitude: 45 });
     expect(mocks.clear).not.toHaveBeenCalled();
     expect(mocks.save).not.toHaveBeenCalled();
   });
@@ -218,46 +206,21 @@ describe.each(["place", "locations"] as const)("%s home marker", (variant) => {
     expect(container.querySelector('[role="dialog"]')).toBeNull();
   });
 
-  it("drag requests a move, not removal, and saves only after confirmation", async () => {
+  it("hands the draft to the map without saving", async () => {
     await pointer("pointerdown");
-    await click("[data-drag-start]");
-    await act(async () => { vi.advanceTimersByTime(700); });
-    await click("[data-drag-end]");
-    expect(container.querySelector("h2")?.textContent).toBe("Change your home location?");
-    expect(container.textContent).toContain("-12.000000, 45.000000");
+    await act(async () => { vi.advanceTimersByTime(180); });
+    await pointer("pointermove", 12);
+    expect(mocks.relocate).not.toHaveBeenCalled();
+    await pointer("pointerup", 12);
+    expect(mocks.relocate).toHaveBeenCalledExactlyOnceWith({ latitude: -12, longitude: 45 });
     expect(mocks.save).not.toHaveBeenCalled();
     expect(mocks.clear).not.toHaveBeenCalled();
-    await click("[data-confirm]");
-    expect(mocks.save).toHaveBeenCalledExactlyOnceWith({ latitude: -12, longitude: 45 });
-    expect(mocks.success).toHaveBeenCalledWith("Home location saved.");
-  });
-
-  it("cancel restores the saved position", async () => {
-    await click("[data-drag-start]");
-    await click("[data-drag-end]");
-    expect(container.querySelector("[data-marker]")?.getAttribute("data-lat")).toBe("-12");
-    await click("[data-cancel]");
-    expect(container.querySelector("[data-marker]")?.getAttribute("data-lat")).toBe("10");
-    expect(mocks.save).not.toHaveBeenCalled();
   });
 
   it.each(["Delete", "Backspace"])("supports keyboard removal with %s", async (key) => {
     await act(async () => pin().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
     expect(container.querySelector("h2")?.textContent).toBe("Remove your home location?");
     expect(mocks.clear).not.toHaveBeenCalled();
-  });
-
-  it("keeps the confirmation open after a failed move and allows retry", async () => {
-    const error = new Error("Cannot save home");
-    mocks.save.mockRejectedValueOnce(error);
-    await click("[data-drag-end]");
-    await click("[data-confirm]");
-    expect(mocks.error).toHaveBeenCalledWith(error);
-    expect(container.querySelector('[role="dialog"]')).not.toBeNull();
-    expect(mocks.success).not.toHaveBeenCalled();
-    await click("[data-confirm]");
-    expect(mocks.save).toHaveBeenCalledTimes(2);
-    expect(container.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it("cleans up an unfinished hold when unmounted", async () => {

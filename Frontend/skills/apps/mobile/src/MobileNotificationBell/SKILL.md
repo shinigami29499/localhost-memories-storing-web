@@ -1,8 +1,8 @@
 ---
 name: mobile-notification-bell
-description: "Mobile Home notification trigger and panel."
+description: "Notification inbox trigger and unread indicator in the authenticated mobile header."
 ---
 
-`apps/mobile/src/MobileNotificationBell.tsx` stays mounted in the authenticated header across routes. It uses `src/features/notifications/useNotificationBell.ts` for account-scoped album and upload notifications, unread counts, read actions, and item navigation. Mobile notification links use client-side navigation to retain the shell. Route changes and outside clicks close the panel. Escape closes the panel and returns focus to the bell. The panel fits within the header gutters at narrow widths.
+`apps/mobile/src/MobileNotificationBell.tsx` appears in the authenticated header outside the inbox. It uses `src/features/notifications/useNotificationBell.ts` for the signed-in account's unread count. `MobileLayout` opens `/notifications` through mobile page navigation. The 880 ms iris always starts at the center of the bell, regardless of activation point. Interface motion, reduced-motion preferences, and View Transition support control playback. Returning through history restores focus to the bell.
 
-The bell shows a small dot when the account has unread notifications. Its accessible label and tooltip announce unread items without displaying a count. Marking all items as read clears the dot.
+The bell shows a small dot when the account has unread notifications. Its accessible label announces unread items without displaying a count. Marking all items as read clears the dot.

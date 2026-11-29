@@ -15,6 +15,7 @@ async function expectCenteredLoader(page: Page) {
 function emptyResponse(url: string) {
   const path = new URL(url).pathname;
   if (path === "/api/user/page") return { page: 1, limit: 30, total: 0, items: [] };
+  if (path === "/api/library/album/page") return { items: [], hasMore: false };
   if (path.startsWith("/api/library/album/media")) return { offset: 0, limit: 20, total: 0, items: [] };
   return [];
 }
@@ -32,11 +33,11 @@ test.beforeEach(async ({ page }) => {
     localStorage.setItem("shinigacim.animations-enabled", "true");
   });
   await page.route("**/hubs/**", (route) => route.abort());
-  await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.abort());
+  await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.abort());
 });
 
 for (const width of [390, 1280]) {
-  test(`cold page switches before its module loads at ${width}px`, async ({ page }) => {
+  test(`cold navigation keeps the current page visible without an overlay at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.route(/^https?:\/\/[^/]+\/api\//, (route) => route.fulfill({
       json: emptyResponse(route.request().url()),
@@ -45,16 +46,22 @@ for (const width of [390, 1280]) {
     await expect(page.getByText("No albums yet", { exact: true })).toBeVisible();
     let releaseModule!: () => void;
     const moduleGate = new Promise<void>((resolve) => { releaseModule = resolve; });
-    await page.route("**/src/pages/users/UsersPage.tsx*", async (route) => {
+    let moduleRequested = false;
+    await page.route("**/pages/users/UsersPage.tsx*", async (route) => {
+      moduleRequested = true;
       await moduleGate;
       await route.continue();
     });
     try {
       await page.getByRole("link", { name: "Users", exact: true }).click();
+      await expect.poll(() => moduleRequested).toBe(true);
+      await expect(page).toHaveURL(/\/album$/);
+      await expect(page.getByText("No albums yet", { exact: true })).toBeVisible();
+      await expect(page.locator(".ui-resource-loading")).toHaveCount(0);
+      releaseModule();
       await expect(page).toHaveURL(/\/users$/);
       await expect(page.getByRole("heading", { name: "Users", exact: true })).toBeVisible();
-      await expect(page.locator("#main-content > .spinner")).toBeVisible();
-      await expectCenteredLoader(page);
+      await expect(page.locator(".ui-resource-loading")).toHaveCount(0);
     } finally {
       releaseModule();
     }
@@ -64,7 +71,6 @@ for (const width of [390, 1280]) {
 
 const destinations = [
   { path: "/", selector: ".home-page" },
-  { path: "/album", selector: ".album-page" },
   { path: "/album", selector: ".album-page" },
   { path: "/album/example", selector: ".album-page" },
   { path: "/upload", selector: ".upload-page" },

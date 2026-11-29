@@ -8,9 +8,11 @@ import { albumService } from "../../features/albums/services/albumService";
 import type { Album } from "../../features/albums/types";
 import { ApiError } from "../../services/api";
 
-export function useAlbumsPage({ onAlbumCreated, listLocationKey }: {
+export function useAlbumsPage({ onAlbumCreated, listLocationKey, rememberSelection, initialDate }: {
   onAlbumCreated?: (albumId: string) => void;
   listLocationKey?: string;
+  rememberSelection?: boolean;
+  initialDate?: string;
 } = {}) {
   const { t } = useLocale();
   const navigate = useNavigate();
@@ -19,7 +21,7 @@ export function useAlbumsPage({ onAlbumCreated, listLocationKey }: {
   const [creating, setCreating] = useState(false);
   const [favoriteBusyAlbumId, setFavoriteBusyAlbumId] = useState<string | null>(null);
   const favoritePending = useRef(false);
-  const [position, setPosition] = useState(() => readAlbumPosition(storageKey));
+  const [position, setPosition] = useState(() => readAlbumPosition(storageKey, initialDate));
   const { date: selectedDate } = position;
   const selectedDateKey = format(selectedDate, "yyyy-MM-dd");
   const today = new Date();
@@ -45,11 +47,15 @@ export function useAlbumsPage({ onAlbumCreated, listLocationKey }: {
   const matchingIndex = position.albumId ? items.findIndex((album) => album.id === position.albumId) : -1;
   const albumIndex = matchingIndex >= 0 ? matchingIndex : Math.max(0, Math.min(position.index, items.length - 1));
   const selectDate = (date: Date) => {
-    if (!isSameDay(date, selectedDate)) setPosition({ date, index: 0 });
+    if (isSameDay(date, selectedDate)) return;
+    if (rememberSelection) rememberPosition(format(date, "yyyy-MM-dd"), 0);
+    setPosition({ date, index: 0 });
   };
-  const selectAlbumIndex = (index: number) => setPosition({
-    date: selectedDate, index, albumId: items[index]?.id,
-  });
+  const selectAlbumIndex = (index: number) => {
+    const albumId = items[index]?.id;
+    if (rememberSelection) rememberPosition(selectedDateKey, index, albumId);
+    setPosition({ date: selectedDate, index, albumId });
+  };
   const rememberPosition = (date: string, index: number, albumId?: string) => {
     try {
       sessionStorage.setItem(storageKey, JSON.stringify({ date, index, albumId }));
@@ -92,7 +98,7 @@ function albumDayKey(album: Album): string | undefined {
   return isValid(createdAt) ? format(createdAt, "yyyy-MM-dd") : undefined;
 }
 
-function readAlbumPosition(key: string): { date: Date; index: number; albumId?: string } {
+function readAlbumPosition(key: string, initialDate?: string): { date: Date; index: number; albumId?: string } {
   try {
     const saved = JSON.parse(sessionStorage.getItem(key) ?? "null");
     if (typeof saved?.date === "string") {
@@ -108,5 +114,6 @@ function readAlbumPosition(key: string): { date: Date; index: number; albumId?: 
   } catch {
     // Ignore unavailable storage or malformed history data.
   }
-  return { date: new Date(), index: 0 };
+  const date = initialDate ? parseISO(initialDate) : new Date();
+  return { date: isValid(date) && !isFuture(date) ? date : new Date(), index: 0 };
 }

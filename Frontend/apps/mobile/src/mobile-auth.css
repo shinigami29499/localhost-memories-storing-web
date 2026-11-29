@@ -1,4 +1,4 @@
-.mobile-login { min-height:100dvh; padding:calc(20px + env(safe-area-inset-top, 0px)) 24px 40px; background:var(--mobile-bg); }
+.mobile-login { min-height:100dvh; padding:calc(20px + env(safe-area-inset-top, 0px)) 12px 40px; background:var(--mobile-bg); }
 .mobile-login > header { display:flex; align-items:center; justify-content:space-between; min-height:48px; }
 .mobile-login > header strong { font-size:1.1rem; letter-spacing:-.02em; } .mobile-login > header strong span { color:var(--mobile-primary); }
 .mobile-login__content { max-width:440px; margin:64px auto 0; }

@@ -28,7 +28,6 @@ export function NotificationBell() {
           aria-expanded={open}
           aria-controls="notification-panel"
           aria-label={unreadCount > 0 ? t("Notifications, {count} unread", { count: unreadCount }) : t("Notifications")}
-          title={unreadCount > 0 ? t("{count} unread notifications", { count: unreadCount }) : t("Notifications")}
           onClick={() => setOpen((value) => !value)}
         >
           <Bell size={18} fill="currentColor" aria-hidden="true" />
@@ -48,7 +47,7 @@ export function NotificationBell() {
           <div className="notification-bar__header">
             <h2>{t("Notifications")}</h2>
             <AnimateIcon animateOnHover animateOnTap completeOnStop asChild>
-              <button type="button" className="notification-bar__mark-read" aria-label={t("Mark all as read")} title={t("Mark all as read")} disabled={!unreadCount} onClick={markAllRead}>
+              <button type="button" className="notification-bar__mark-read" aria-label={t("Mark all as read")} disabled={!unreadCount} onClick={markAllRead}>
                 <CheckCheckIcon size={18} aria-hidden="true" />
               </button>
             </AnimateIcon>

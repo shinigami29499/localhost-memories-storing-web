@@ -233,10 +233,10 @@ export function usePageActionBarProvider() {
         const completingMobileSwap = Boolean(removed && removed === replacedBar);
         if (completingMobileSwap) replacedBar = null;
         if (nextWidth > 0 && !completingMobileSwap) footer.querySelector(":scope > [data-collapsing-bar]")?.remove();
-        const mobileOverlap = added?.classList.contains("map-navigation__toolbar") && observedBar?.classList.contains("map-navigation__toolbar")
+        const mobileOverlap = added?.classList.contains("map-action__toolbar") && observedBar?.classList.contains("map-action__toolbar")
           && observedBar !== added && !removed && snapshot
           && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const pendingReplacement = added?.classList.contains("map-navigation__toolbar") && pendingMobileExit;
+        const pendingReplacement = added?.classList.contains("map-action__toolbar") && pendingMobileExit;
         if (pendingReplacement && added) {
           window.clearTimeout(pendingReplacement.timer);
           pendingMobileExit = null;
@@ -260,7 +260,7 @@ export function usePageActionBarProvider() {
           footer.querySelector(":scope > [data-collapsing-bar]")?.remove();
           target.querySelector(":scope > [data-exiting]")?.remove();
           const nextHeight = bar?.classList.contains("gallery-page__actions") ? bar.getBoundingClientRect().height : 0;
-          if (!routeChanged && removed?.classList.contains("map-navigation__toolbar") && snapshot && !bar && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          if (!routeChanged && removed?.classList.contains("map-action__toolbar") && snapshot && !bar && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
             const exitingBar = snapshot;
             const exitingBounds = snapshotBounds;
             const timer = window.setTimeout(() => {
@@ -290,11 +290,11 @@ export function usePageActionBarProvider() {
         } else if (removed && snapshotWidth <= nextWidth) {
           target.querySelector(":scope > [data-exiting]")?.remove();
         }
-        if (!pendingReplacement && !mobileOverlap && added?.classList.contains("map-navigation__toolbar") && !removed?.classList.contains("gallery-page__actions")
+        if (!pendingReplacement && !mobileOverlap && added?.classList.contains("map-action__toolbar") && !removed?.classList.contains("gallery-page__actions")
           && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
           added.animate([{ clipPath: "inset(0 0 0 100%)" }, { clipPath: "inset(0 0 0 0)" }], { duration: 200, easing: "ease-out" });
         }
-        if (added?.classList.contains("gallery-page__actions") && !added.classList.contains("map-navigation__toolbar")
+        if (added?.classList.contains("gallery-page__actions") && !added.classList.contains("map-action__toolbar")
           && !snapshot && added.getBoundingClientRect().height > 0) {
           added.animate([{ clipPath: "inset(0 0 0 100%)" }, { clipPath: "inset(0 0 0 0)" }], { duration: 200, easing: "ease-out" });
         }

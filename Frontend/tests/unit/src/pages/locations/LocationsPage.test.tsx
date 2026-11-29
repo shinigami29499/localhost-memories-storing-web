@@ -21,7 +21,7 @@ const maps = vi.hoisted(() => ({
     fitBounds: vi.fn(),
     jumpTo: vi.fn(),
     getZoom: vi.fn(() => 2),
-    easeTo: vi.fn(),
+    getLayer: vi.fn(),
     resize: vi.fn(),
     on: vi.fn(),
     off: vi.fn(),
@@ -36,23 +36,28 @@ const maps = vi.hoisted(() => ({
     getBounds: vi.fn(() => ({ getWest: () => -180, getEast: () => 180, getSouth: () => -90, getNorth: () => 90 })),
   },
 }));
-vi.mock("react-map-gl/mapbox", () => ({
+vi.mock("../../../../../src/features/locations/services/tomTomConfig", () => ({
+  get tomTomKey() { return import.meta.env.VITE_TOMTOM_API_KEY; },
+}));
+
+vi.mock("../../../../../src/features/locations/components/TomTomMap", () => ({
   useMap: () => ({ current: maps.viewport }),
   GeolocateControl: () => <div data-geolocate />,
-  default: function MockMap({ children, onClick, onLoad, onError, mapStyle }: {
+  default: function MockMap({ children, onClick, onLoad, onError, ref }: {
     children: ReactNode;
-    onClick: (event: { lngLat: { lat: number; lng: number; wrap: typeof maps.wrapClick } }) => void;
+    onClick: (event: { target: typeof maps.viewport; point: { x: number; y: number }; lngLat: { lat: number; lng: number; wrap: typeof maps.wrapClick } }) => void;
     onLoad: (event: { target: typeof maps.viewport }) => void;
     onError: () => void;
-    mapStyle: string;
+    ref: { current: typeof maps.viewport | null };
   }) {
     useEffect(() => {
+      ref.current = maps.viewport;
       if (maps.status === "LOADED") onLoad({ target: maps.viewport });
       if (maps.status === "FAILED") onError();
     }, []);
     return (
-      <div data-map data-map-style={mapStyle}>
-        <button data-pick onClick={() => onClick({ lngLat: { lat: 0, lng: 240, wrap: maps.wrapClick } })}>Pick location</button>
+      <div data-map>
+        <button data-pick onClick={() => onClick({ target: maps.viewport, point: { x: 0, y: 0 }, lngLat: { lat: 0, lng: 240, wrap: maps.wrapClick } })}>Pick location</button>
         {children}
       </div>
     );
@@ -151,7 +156,8 @@ describe("Locations", () => {
 
   beforeEach(() => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-    vi.stubEnv("VITE_MAPBOX_ACCESS_TOKEN", "pk.test-browser-token");
+    vi.stubEnv("VITE_TOMTOM_API_KEY", "pk.test-browser-token");
+    maps.viewport = { ...maps.viewport };
     maps.status = "LOADED";
     maps.viewport.getZoom.mockReturnValue(2);
     photos = [photo("gps", { latitude: 0, longitude: 0 }), photo("desktop", null), photo("other", { latitude: -30, longitude: 120 }, "other-owner")];
@@ -254,8 +260,8 @@ describe("Locations", () => {
       expect(container.querySelector(".locations__workspace--map-only")).not.toBeNull();
       expect(container.querySelector(".locations__details")).toBeNull();
       expect(container.querySelector('[data-marker="draft"]')).toBeNull();
-      expect(maps.viewport.easeTo).toHaveBeenLastCalledWith(expect.objectContaining({
-        center: [0, 0], zoom: 18, pitch: 55, bearing: -20, duration: 400,
+      expect(maps.viewport.jumpTo).toHaveBeenLastCalledWith(expect.objectContaining({
+        center: [0, 0], zoom: 16,
       }));
       await act(async () => container.querySelector<HTMLButtonElement>("[data-pick]")!.click());
       expect(container.querySelector('[data-marker="draft"]')).toBeNull();
@@ -277,14 +283,12 @@ describe("Locations", () => {
     await act(async () => { pin.focus(); pin.click(); });
     expect(pin.getAttribute("aria-pressed")).toBe("true");
     maps.viewport.jumpTo.mockClear();
-    maps.viewport.easeTo.mockClear();
     maps.viewport.fitBounds.mockClear();
     await act(async () => document.body.click());
     expect(pin.getAttribute("aria-pressed")).toBe("false");
     expect(document.activeElement).not.toBe(pin);
     expect(container.querySelector(".locations__details")).toBeNull();
     expect(maps.viewport.jumpTo).not.toHaveBeenCalled();
-    expect(maps.viewport.easeTo).not.toHaveBeenCalled();
     expect(maps.viewport.fitBounds).not.toHaveBeenCalled();
     expect(locationService.set).not.toHaveBeenCalled();
   });
@@ -302,21 +306,19 @@ describe("Locations", () => {
     await render();
     const pin = container.querySelector<HTMLButtonElement>('[title="gps.jpg"]')!;
     await act(async () => pin.click());
-    expect(maps.viewport.easeTo).toHaveBeenLastCalledWith({
-      center: [0, 0], zoom: 18, pitch: 55, bearing: -20, duration: 400,
+    expect(maps.viewport.jumpTo).toHaveBeenLastCalledWith({
+      center: [0, 0], zoom: 16,
     });
     maps.viewport.jumpTo.mockClear();
-    maps.viewport.easeTo.mockClear();
     maps.viewport.fitBounds.mockClear();
     await act(async () => pin.click());
     expect(pin.getAttribute("aria-pressed")).toBe("false");
     expect(maps.viewport.jumpTo).not.toHaveBeenCalled();
-    expect(maps.viewport.easeTo).not.toHaveBeenCalled();
     expect(maps.viewport.fitBounds).not.toHaveBeenCalled();
     await act(async () => pin.click());
     expect(pin.getAttribute("aria-pressed")).toBe("true");
-    expect(maps.viewport.easeTo).toHaveBeenLastCalledWith({
-      center: [0, 0], zoom: 18, pitch: 55, bearing: -20, duration: 400,
+    expect(maps.viewport.jumpTo).toHaveBeenLastCalledWith({
+      center: [0, 0], zoom: 16,
     });
   });
 
@@ -333,7 +335,6 @@ describe("Locations", () => {
     expect(container.querySelector('[data-marker="draft"]')).not.toBeNull();
     await act(async () => container.querySelector<HTMLButtonElement>("[data-pick]")!.click());
     maps.viewport.jumpTo.mockClear();
-    maps.viewport.easeTo.mockClear();
     await act(async () => {
       if (action === "Escape") document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
       else document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
@@ -343,7 +344,6 @@ describe("Locations", () => {
     expect(container.querySelector('[data-marker="draft"]')).toBeNull();
     expect(container.querySelector('.locations__photo[aria-pressed="true"]')).toBeNull();
     expect(maps.viewport.jumpTo).not.toHaveBeenCalled();
-    expect(maps.viewport.easeTo).not.toHaveBeenCalled();
     expect(locationService.set).not.toHaveBeenCalled();
   });
 
@@ -351,13 +351,11 @@ describe("Locations", () => {
     await render("/location/travel?mediaId=gps");
     await act(async () => container.querySelector<HTMLButtonElement>("[data-pick]")!.click());
     maps.viewport.jumpTo.mockClear();
-    maps.viewport.easeTo.mockClear();
     await act(async () => button("Cancel").click());
     await settle();
     expect(container.querySelector(".locations__details")).toBeNull();
     expect(container.querySelector('[data-marker="draft"]')).toBeNull();
     expect(maps.viewport.jumpTo).not.toHaveBeenCalled();
-    expect(maps.viewport.easeTo).not.toHaveBeenCalled();
     expect(locationService.set).not.toHaveBeenCalled();
   });
 
@@ -400,8 +398,8 @@ describe("Locations", () => {
     const getCurrentPosition = vi.fn();
     vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
     await render("/location/travel?focusMediaId=gps");
-    expect(maps.viewport.easeTo).toHaveBeenLastCalledWith({
-      center: [0, 0], zoom: 18, pitch: 55, bearing: -20, duration: 400,
+    expect(maps.viewport.jumpTo).toHaveBeenLastCalledWith({
+      center: [0, 0], zoom: 16,
     });
     expect(getCurrentPosition).not.toHaveBeenCalled();
     expect(container.querySelector(".locations__details")).toBeNull();
@@ -415,7 +413,7 @@ describe("Locations", () => {
     expect(container.querySelector(".locations__details")).toBeNull();
   });
 
-  it("selects an unlocated photo and centers on device location without placing a draft", async () => {
+  it("selects an unlocated photo without requesting device location or placing a draft", async () => {
     const getCurrentPosition = vi.fn((success: (position: {
       coords: { latitude: number; longitude: number };
     }) => void) => success({
@@ -423,31 +421,12 @@ describe("Locations", () => {
     }));
     vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
     await render("/location/travel?mediaId=desktop");
-    expect(getCurrentPosition).toHaveBeenCalled();
-    expect(maps.viewport.easeTo).toHaveBeenCalledWith({
-      center: [105, 21], zoom: 14, duration: 0,
-    });
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(maps.viewport.jumpTo).not.toHaveBeenCalled();
     expect(maps.viewport.fitBounds).not.toHaveBeenCalled();
     expect(container.querySelector(".locations__details h2")?.textContent).toBe("desktop.jpg");
     expect(container.querySelector('[data-marker="draft"]')).toBeNull();
     expect(button("Save location").disabled).toBe(true);
-  });
-
-  it("ignores a pending device location after a photo location takes focus", async () => {
-    let locate: ((position: { coords: { latitude: number; longitude: number } }) => void) | undefined;
-    vi.stubGlobal("navigator", {
-      geolocation: {
-        getCurrentPosition: vi.fn((success: typeof locate) => { locate = success; }),
-      },
-    });
-    await render("/location/travel?mediaId=desktop");
-    expect(locate).toBeDefined();
-    await act(async () => container.querySelector<HTMLButtonElement>('[title="gps.jpg"]')!.click());
-    maps.viewport.easeTo.mockClear();
-    await act(async () => locate!({ coords: { latitude: 21, longitude: 105 } }));
-    expect(maps.viewport.easeTo).not.toHaveBeenCalled();
-    expect(container.querySelector(".locations__details")).toBeNull();
-    expect(container.querySelector('[title="gps.jpg"]')?.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("hides the photo library when no photos exist", async () => {
@@ -473,7 +452,7 @@ describe("Locations", () => {
   it("selects and centers the photo requested by the viewer", async () => {
     await render("/location/travel?mediaId=gps");
     expect(container.querySelector('.locations__pin[aria-pressed="true"]')?.closest("[data-marker]")?.getAttribute("data-lat")).toBe("0");
-    expect(maps.viewport.easeTo).toHaveBeenCalledWith(expect.objectContaining({ center: [0, 0], zoom: 18 }));
+    expect(maps.viewport.jumpTo).toHaveBeenCalledWith(expect.objectContaining({ center: [0, 0], zoom: 16 }));
   });
 
   it("loads additional map pages on request", async () => {
@@ -579,30 +558,15 @@ describe("Locations", () => {
     await settle();
   });
 
-  it("resizes the map when its container changes width", async () => {
-    const observers: Array<() => void> = [];
-    vi.stubGlobal("ResizeObserver", class {
-      constructor(callback: () => void) { observers.push(callback); }
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    });
-    await render();
-    maps.viewport.resize.mockClear();
-    expect(observers.length).toBeGreaterThan(0);
-    await act(async () => observers.forEach((notify) => notify()));
-    expect(maps.viewport.resize).toHaveBeenCalled();
-  });
-
   it("explains that locations need the map when no token is configured", async () => {
-    vi.stubEnv("VITE_MAPBOX_ACCESS_TOKEN", "");
+    vi.stubEnv("VITE_TOMTOM_API_KEY", "");
     await render("/location/travel?mediaId=desktop");
-    expect(container.textContent).toContain("Set VITE_MAPBOX_ACCESS_TOKEN");
+    expect(container.textContent).toContain("Set VITE_TOMTOM_API_KEY");
     expect(container.querySelector(".locations__coordinates")).toBeNull();
     expect(button("Save location").disabled).toBe(true);
   });
 
-  it("shows a clear error for Mapbox load failure and blocks saving without a picked point", async () => {
+  it("shows a clear error for map load failure and blocks saving without a picked point", async () => {
     maps.status = "FAILED";
     await render("/location/travel?mediaId=desktop");
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("The map could not load");
@@ -610,48 +574,19 @@ describe("Locations", () => {
     expect(button("Save location").disabled).toBe(true);
   });
 
-  it("rejects secret tokens without mounting the map", async () => {
-    vi.stubEnv("VITE_MAPBOX_ACCESS_TOKEN", "sk.not-a-public-token");
-    await render();
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("public access token starting with pk.");
-    expect(container.querySelector("[data-map]")).toBeNull();
-  });
-
   it("keeps the map visible while it loads", async () => {
     maps.status = "LOADING";
     await render();
-    expect(container.textContent).toContain("Loading map...");
+    expect(container.querySelector("[data-map]")).not.toBeNull();
+    expect(container.querySelector(".locations__map-home-control")?.hasAttribute("disabled")).toBe(true);
     expect(maps.viewport.fitBounds).not.toHaveBeenCalled();
   });
 
-  it("fits all photo coordinates after loading and focuses a selected pin", async () => {
+  it("focuses the selected photo without changing bearing or pitch", async () => {
     await render();
-    expect(maps.viewport.fitBounds).toHaveBeenCalledWith(
-      [[0, -30], [120, 0]], { padding: 48, maxZoom: 16, duration: 0 },
-    );
     await act(async () => container.querySelector<HTMLButtonElement>('[title="gps.jpg"]')!.click());
-    expect(maps.viewport.easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ center: [0, 0], zoom: 18 }));
+    expect(maps.viewport.jumpTo).toHaveBeenLastCalledWith({ center: [0, 0], zoom: 16 });
     expect(container.querySelector('[title="gps.jpg"]')?.getAttribute("aria-pressed")).toBe("true");
-  });
-
-  it("defaults to the 3D basemap and zooms toward the selected location", async () => {
-    await render();
-    await act(async () => container.querySelector<HTMLButtonElement>('[title="gps.jpg"]')!.click());
-    expect(container.querySelector("[data-map]")?.getAttribute("data-map-style"))
-      .toBe("mapbox://styles/mapbox/standard");
-    expect(maps.viewport.easeTo).toHaveBeenLastCalledWith({
-      center: [0, 0], zoom: 18, pitch: 55, bearing: -20, duration: 400,
-    });
-    expect(container.querySelectorAll<HTMLButtonElement>(".locations__scene")[1].getAttribute("aria-pressed")).toBe("true");
-  });
-
-  it("zooms close to a selected marker in flat street view", async () => {
-    await render();
-    await act(async () => container.querySelectorAll<HTMLButtonElement>(".locations__scene")[0].click());
-    await act(async () => container.querySelector<HTMLButtonElement>('[title="gps.jpg"]')!.click());
-    expect(maps.viewport.easeTo).toHaveBeenLastCalledWith({
-      center: [0, 0], zoom: 18, pitch: 0, bearing: 0, duration: 400,
-    });
   });
 
   it("clears photo focus and resets the camera when returning home", async () => {
@@ -662,36 +597,24 @@ describe("Locations", () => {
     await act(async () => container.querySelector<HTMLButtonElement>(".locations__map-home-control")!.click());
     expect(container.querySelector(".locations__details")).toBeNull();
     expect(container.querySelector('.locations__pin[aria-pressed="true"]')).toBeNull();
-    expect(container.querySelector("[data-map]")?.getAttribute("data-map-style"))
-      .toBe("mapbox://styles/mapbox/standard");
     expect(settings.open).toBe(false);
-    expect(maps.viewport.easeTo).toHaveBeenLastCalledWith({
-      center: [105, 21], zoom: 18, pitch: 0, bearing: 0,
-      padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 400,
+    expect(maps.viewport.jumpTo).toHaveBeenLastCalledWith({
+      center: [105, 21], zoom: 14,
     });
     await act(async () => container.querySelector<HTMLButtonElement>(".locations__map-home-control")!.click());
-    expect(maps.viewport.easeTo).toHaveBeenLastCalledWith({
-      center: [105, 21], zoom: 18, pitch: 0, bearing: 0,
-      padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 400,
+    expect(maps.viewport.jumpTo).toHaveBeenLastCalledWith({
+      center: [105, 21], zoom: 14,
     });
   });
 
-  it("switches between street and 3D views and closes settings after selection", async () => {
+  it("toggles photo markers and closes settings without moving the camera", async () => {
     await render();
     const settings = container.querySelector<HTMLDetailsElement>(".locations__scenes")!;
-    expect(settings.open).toBe(false);
     await act(async () => { settings.open = true; });
-    await act(async () => container.querySelectorAll<HTMLButtonElement>(".locations__scene")[0].click());
-    expect(container.querySelector("[data-map]")?.getAttribute("data-map-style"))
-      .toBe("mapbox://styles/mapbox/standard");
-    expect(maps.viewport.easeTo).toHaveBeenLastCalledWith({ pitch: 0, bearing: 0, duration: 400 });
+    await act(async () => container.querySelector<HTMLButtonElement>(".locations__scene")!.click());
     expect(settings.open).toBe(false);
-    await act(async () => { settings.open = true; });
-    await act(async () => container.querySelectorAll<HTMLButtonElement>(".locations__scene")[1].click());
-    expect(container.querySelector("[data-map]")?.getAttribute("data-map-style"))
-      .toBe("mapbox://styles/mapbox/standard");
-    expect(settings.open).toBe(false);
-    expect(container.querySelectorAll<HTMLButtonElement>(".locations__scene")[1].getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector('[title="gps.jpg"]')).toBeNull();
+    expect(maps.viewport.jumpTo).not.toHaveBeenCalled();
   });
 
   it("updates and saves the draft after dragging its marker", async () => {

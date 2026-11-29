@@ -8,7 +8,7 @@ import { MobileHomeLocationMarker } from "../../../../../../apps/mobile/src/plac
 import { MobileMapDraftMarker } from "../../../../../../apps/mobile/src/places/MobileMapDraftMarker";
 
 const clear = vi.hoisted(() => vi.fn());
-vi.mock("react-map-gl/mapbox", () => ({
+vi.mock("../../../../../../src/features/locations/components/TomTomMap", () => ({
   useMap: () => ({}),
   Marker: ({ children, onDragEnd }: { children: ReactNode; onDragEnd?: (event: unknown) => void }) => <div>{children}
     {onDragEnd && <button data-drag-end onClick={() => onDragEnd({ lngLat: { wrap: () => ({ lat: -12, lng: 45 }) } })}>Drag end</button>}</div>,

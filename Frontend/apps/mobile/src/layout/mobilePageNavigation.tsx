@@ -1,16 +1,11 @@
 import { useCallback, type KeyboardEvent, type MouseEvent } from "react";
-import { Link, type LinkProps, type Location, useLocation, useNavigate, useNavigation } from "react-router-dom";
+import { Link, type LinkProps, useLocation, useNavigate, useNavigation } from "react-router-dom";
 import { useAnimationStore } from "@/store/animationStore";
 
-type PageEntry = { fromKey: string; fromPathname?: string; homeIndex?: number };
 export type MobileAlbumCreateEntry = { albumDate: string; listLocationKey: string };
-type PageState = { mobileEntry?: PageEntry; mobileAlbumCreate?: MobileAlbumCreateEntry };
-type OpenPageOptions = { beforeNavigate?: () => void; replace?: boolean };
+type OpenPageOptions = { beforeNavigate?: () => void; replace?: boolean; viewTransition?: boolean };
 
-const entries = new Map<string, PageEntry>();
-const historyIndex = () => Number(window.history.state?.idx ?? 0);
-const pageState = (location: Location) => location.state as PageState | null;
-const entryFor = (location: Location) => pageState(location)?.mobileEntry ?? entries.get(location.key);
+export const hasMobileBackHistory = () => (window.history.state?.idx ?? 0) > 0;
 
 export function mobileSection(pathname: string) {
   const segment = pathname.split("/")[1];
@@ -20,28 +15,18 @@ export function mobileSection(pathname: string) {
 }
 
 export const isMobileAlbumDetail = (pathname: string) => /^\/album\/[^/]+\/?$/.test(pathname);
+export const isMobileNotifications = (pathname: string) => /^\/notifications\/?$/.test(pathname);
+export const isMobileProfile = (pathname: string) => /^\/profile\/?$/.test(pathname);
 const isGalleryList = (pathname: string) => /^\/album\/?$/.test(pathname);
-const albumTransitionEnabled = () => useAnimationStore.getState().enabled
+const pageTransitionEnabled = () => useAnimationStore.getState().enabled
   && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-export function rememberMobilePageEntry(previous: Location, next: Location, pop: boolean) {
-  if (pop || (previous.pathname === next.pathname &&
-    (pageState(previous)?.mobileAlbumCreate || pageState(next)?.mobileAlbumCreate))) return;
-  const previousEntry = entryFor(previous);
-  const nextEntry = pageState(next)?.mobileEntry;
-  const section = mobileSection(next.pathname);
-  const samePage = next.pathname === previous.pathname || (section && section === mobileSection(previous.pathname));
-
-  if (!nextEntry && previousEntry && samePage) {
-    entries.set(next.key, previousEntry);
-  }
-}
+const hasCollapsedMenuAction = (pathname: string) =>
+  !isMobileAlbumDetail(pathname) && !isMobileProfile(pathname) && !isMobileNotifications(pathname);
 
 export function useOpenMobilePage() {
   const location = useLocation();
   const navigation = useNavigation();
   const navigate = useNavigate();
-  const returnHome = useReturnFromMobilePage();
   return (to: string, event?: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>, options?: OpenPageOptions) => {
     if (event && (event.defaultPrevented || ("button" in event && event.button !== 0)
       || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
@@ -51,17 +36,11 @@ export function useOpenMobilePage() {
       if (navigation.state === "loading") void navigate(to, { replace: true, state: location.state });
       return;
     }
-    if (to === "/" && location.pathname !== "/") {
-      returnHome();
-      return;
-    }
-    const currentIndex = historyIndex();
-    const openingFromHome = location.pathname === "/";
-    const homeIndex = openingFromHome ? currentIndex : entryFor(location)?.homeIndex;
-    const mobileEntry = { fromKey: location.key, fromPathname: location.pathname, homeIndex };
-    const replace = options?.replace ?? (!openingFromHome && !mobileSection(location.pathname) && homeIndex === currentIndex - 1);
-    const viewTransition = isGalleryList(location.pathname) && isMobileAlbumDetail(to) && albumTransitionEnabled();
-    void navigate(to, { replace, state: { mobileEntry }, viewTransition });
+    const sharesMenuAction = (isMobileProfile(to) && hasCollapsedMenuAction(location.pathname))
+      || (isMobileProfile(location.pathname) && hasCollapsedMenuAction(to))
+      || (isGalleryList(location.pathname) && isMobileAlbumDetail(to));
+    const viewTransition = options?.viewTransition ?? (sharesMenuAction && pageTransitionEnabled());
+    void navigate(to, { replace: options?.replace, viewTransition });
   };
 }
 
@@ -76,37 +55,14 @@ export function MobilePageLink({ to, onClick, ...props }: MobilePageLinkProps) {
   }} />;
 }
 
-export function useReturnFromMobilePage() {
-  const location = useLocation();
-  const navigate = useNavigate();
-  return useCallback(() => {
-    if (location.pathname === "/") return;
-    const homeIndex = entryFor(location)?.homeIndex;
-    const delta = homeIndex === undefined ? 0 : homeIndex - historyIndex();
-    if (delta < 0) {
-      void navigate(delta);
-    } else {
-      void navigate("/", { replace: true });
-    }
-  }, [location, navigate]);
-}
-
 export function useMobileBack() {
-  const location = useLocation();
   const navigate = useNavigate();
-  const returnHome = useReturnFromMobilePage();
   return useCallback(() => {
     const immersiveViewer = document.querySelector<HTMLDialogElement>("dialog[data-immersive][open]");
     if (immersiveViewer) {
       if (immersiveViewer.dispatchEvent(new Event("cancel", { cancelable: true }))) immersiveViewer.close();
-    } else if (pageState(location)?.mobileAlbumCreate) {
+    } else if (hasMobileBackHistory()) {
       void navigate(-1);
-    } else if (!isMobileAlbumDetail(location.pathname)) {
-      returnHome();
-    } else if (isGalleryList(entryFor(location)?.fromPathname ?? "") && historyIndex() > 0) {
-      void navigate(-1);
-    } else {
-      void navigate("/album", { replace: true, viewTransition: albumTransitionEnabled() });
     }
-  }, [location, navigate, returnHome]);
+  }, [navigate]);
 }

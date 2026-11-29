@@ -1,0 +1,12 @@
+:root {
+  --sheet-handle-inset: 12px;
+}
+
+.sheet-handle {
+  display: block;
+  inline-size: 32px;
+  block-size: 3px;
+  border-radius: 999px;
+  background: var(--mobile-text-muted, #aaa);
+  pointer-events: none;
+}

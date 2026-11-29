@@ -1,4 +1,5 @@
 import "./user-avatar.css";
+import { LoadingImage } from "../ui/LoadingImage";
 
 interface UserAvatarProps {
   user: { id: string; username?: string; avatarSeed?: string | null };
@@ -18,7 +19,7 @@ export function UserAvatar({ user, className }: UserAvatarProps) {
       aria-hidden="true"
     >
       {hasSavedAvatar ? (
-        <img
+        <LoadingImage
           className="user-avatar__image"
           src={`https://api.dicebear.com/10.x/clay/svg?seed=${encodeURIComponent(seed)}`}
           alt=""

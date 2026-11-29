@@ -5,6 +5,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { MobileLocationMap } from "../../../../../../apps/mobile/src/places/MobileLocationMap";
 import { MobilePlaceMap } from "../../../../../../apps/mobile/src/places/MobilePlaceMap";
 
+vi.mock("@/features/locations/components/TomTomMap", () => ({ default: () => null, GeolocateControl: () => null }));
+vi.mock("@/features/locations/services/tomTomConfig", () => ({ tomTomKey: undefined }));
+
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 const maps = [
@@ -12,12 +15,11 @@ const maps = [
   ["places", <MobilePlaceMap {...({ places: [], selectedId: null } as unknown as Parameters<typeof MobilePlaceMap>[0])} />],
 ] as const;
 
-it.each(maps)("%s map explains a missing public token", async (_, element) => {
+it.each(maps)("%s map explains a missing API key", async (_, element) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubEnv("VITE_MAPBOX_ACCESS_TOKEN", "");
   const container = document.createElement("div");
   const root = createRoot(container);
   await act(async () => root.render(element));
-  expect(container.querySelector('[role="status"]')?.textContent).toContain("VITE_MAPBOX_ACCESS_TOKEN");
+  expect(container.querySelector('[role="status"]')?.textContent).toContain("VITE_TOMTOM_API_KEY");
   await act(async () => root.unmount());
 });

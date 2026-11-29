@@ -69,7 +69,7 @@ test("mobile place highlight keeps its chevron visible while switching tabs", as
     return route.fulfill({ json: { page: 1, offset: 0, limit: 30, total: 0, items: [], allCount: 0, pendingCount: 0, hasMore: false } });
   });
   await page.route("**/hubs/**", (route) => route.abort());
-  await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.fulfill({ json: { version: 8, sources: {}, layers: [] } }));
+  await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.fulfill({ json: { version: 8, sources: {}, layers: [] } }));
   await page.goto("/location/saved");
   const toggle = page.locator(".page-highlight__toggle");
   await expect(toggle).toBeVisible();
@@ -119,7 +119,7 @@ for (const width of [390, 1280]) {
       return route.fulfill({ json: { page: 1, offset: 0, limit: 30, total: 0, items: [], allCount: 0, pendingCount: 0, hasMore: false } });
     });
     await page.route("**/hubs/**", (route) => route.abort());
-    await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.fulfill({ json: { version: 8, sources: {}, layers: [] } }));
+    await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.fulfill({ json: { version: 8, sources: {}, layers: [] } }));
     const sizes: number[] = [];
     for (const path of ["/album", "/location/saved", "/users"]) {
       await page.goto(path);
@@ -158,7 +158,7 @@ test("mobile highlight collapse persists across page transitions", async ({ page
     return route.fulfill({ json: { page: 1, offset: 0, limit: 30, total: 0, items: [], allCount: 0, pendingCount: 0, hasMore: false } });
   });
   await page.route("**/hubs/**", (route) => route.abort());
-  await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.fulfill({ json: { version: 8, sources: {}, layers: [] } }));
+  await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.fulfill({ json: { version: 8, sources: {}, layers: [] } }));
   await page.goto("/album");
   await page.locator(".page-highlight__toggle").click();
   const nav = page.getByRole("navigation", { name: "Main navigation" });

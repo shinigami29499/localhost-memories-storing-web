@@ -2,9 +2,10 @@ import { addDays, eachDayOfInterval, endOfMonth, format, min, startOfDay, startO
 import { AvatarGroup, AvatarGroupTooltip, AvatarGroupTooltipArrow } from "@animate-ui/react/primitives/avatar-group";
 import { SlidingNumber } from "@animate-ui/react/primitives/texts/sliding-number";
 import { SwappingText } from "@animate-ui/react/primitives/texts/swapping";
-import { ArrowUpToLine, CalendarDays, Image, SendHorizontal, Video } from "lucide-react";
+import { CalendarDays, Globe, Image, Lock, SendHorizontal, Video } from "lucide-react";
+import { AlbumLocationPin } from "./AlbumLocationPin";
 import { AnimatePresence, motion, useIsPresent, usePresence, usePresenceData } from "motion/react";
-import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type PointerEvent, type ReactNode } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type PointerEvent, type ReactNode } from "react";
 import type { LinkProps } from "react-router-dom";
 import { UserAvatar } from "../../../components/common/UserAvatar";
 import { Heart } from "@/components/animate-ui/icons/heart";
@@ -18,6 +19,8 @@ import { useAnimationStore } from "../../../store/animationStore";
 import type { Album } from "../types";
 import { AlbumDateSheet, type AlbumDateHistory } from "./AlbumDateSheet";
 import { animateAlbumCarousel, captureAlbumCarousel, type AlbumCarouselMotion } from "./albumCarouselMotion";
+import { observeAlbumCoverContrast, retryAlbumCoverWithoutCors } from "./albumCoverContrast";
+import "./album-cover-overlay.css";
 import "./album-date-view.css";
 
 type AlbumDateViewProps = {
@@ -41,12 +44,13 @@ type AlbumDateViewProps = {
   onRetry: () => void;
 };
 
-function AlbumDateBar({ today, selectedDate, onDateChange, albumDateCounts, albumHistory, animate }:
-  Pick<AlbumDateViewProps, "today" | "selectedDate" | "onDateChange" | "albumDateCounts" | "albumHistory"> & { animate: boolean }) {
+function AlbumDateBar({ today, selectedDate, onDateChange, albumDateCounts, albumHistory, animate, mobileNavigation }:
+  Pick<AlbumDateViewProps, "today" | "selectedDate" | "onDateChange" | "albumDateCounts" | "albumHistory" | "mobileNavigation"> & { animate: boolean }) {
   const { t, language } = useLocale();
   const [pickerOpen, setPickerOpen] = useState(false);
   const monthTrigger = useRef<HTMLButtonElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
+  const positionedMonth = useRef<number>(undefined);
   const drag = useRef<{ pointerId: number; x: number; left: number } | null>(null);
   const dragged = useRef(false);
   const month = new Intl.DateTimeFormat(language, { month: "long", year: "numeric" });
@@ -60,10 +64,11 @@ function AlbumDateBar({ today, selectedDate, onDateChange, albumDateCounts, albu
   useLayoutEffect(() => {
     const strip = stripRef.current;
     const button = strip?.querySelector<HTMLElement>(`[data-date="${selectedKey}"]`);
-    if (!strip || !button) return;
+    if (!strip || !button || (mobileNavigation && positionedMonth.current === start)) return;
+    positionedMonth.current = start;
     const active = button.getBoundingClientRect();
     strip.scrollLeft += active.left - strip.getBoundingClientRect().left + (active.width - strip.clientWidth) / 2;
-  }, [days, selectedKey]);
+  }, [mobileNavigation, selectedKey, start]);
 
   useLayoutEffect(() => {
     const strip = stripRef.current;
@@ -179,10 +184,11 @@ function AlbumDateBar({ today, selectedDate, onDateChange, albumDateCounts, albu
   );
 }
 
-const AlbumFrameFade = forwardRef<HTMLDivElement, { className: string; children: ReactNode; instant: boolean }>(
-  function AlbumFrameFade({ className, children, instant }, ref) {
+const AlbumFrameFade = forwardRef<HTMLDivElement, { className: string; children: ReactNode; instant: boolean; entrance: boolean; delay: number; entrancePlaceholder?: ReactNode }>(
+  function AlbumFrameFade({ className, children, instant, entrance, delay, entrancePlaceholder }, ref) {
     const element = useRef<HTMLDivElement>(null);
     const [present, remove] = usePresence();
+    const [showEntrancePlaceholder, setShowEntrancePlaceholder] = useState(Boolean(entrancePlaceholder && entrance && !instant));
     const exitInstant = usePresenceData() as boolean;
     useImperativeHandle(ref, () => element.current!, []);
 
@@ -204,12 +210,22 @@ const AlbumFrameFade = forwardRef<HTMLDivElement, { className: string; children:
     }, [present, remove, exitInstant]);
 
     return (
-      <motion.div ref={element} className={className} inert={!present} aria-hidden={!present || undefined}
-        style={!present && exitInstant ? { display: "none" } : undefined}
-        initial={instant ? false : { opacity: 0 }} animate={{ opacity: 1 }}
-        transition={{ duration: 0.2, ease: "easeInOut" }}>
-        {children}
-      </motion.div>
+      <>
+        {present && showEntrancePlaceholder && (
+          <motion.div className={className} data-entrance-placeholder="" aria-hidden="true" inert
+            initial={{ opacity: 1 }} animate={{ opacity: 0 }}
+            transition={{ duration: 0.24, delay, ease: "easeInOut" }}
+            onAnimationComplete={() => setShowEntrancePlaceholder(false)}>
+            {entrancePlaceholder}
+          </motion.div>
+        )}
+        <motion.div ref={element} className={className} inert={!present} aria-hidden={!present || undefined}
+          style={!present && exitInstant ? { display: "none" } : undefined}
+          initial={instant ? false : { opacity: 0 }} animate={{ opacity: 1 }}
+          transition={{ duration: entrance ? 0.24 : 0.2, delay, ease: "easeInOut" }}>
+          {children}
+        </motion.div>
+      </>
     );
   },
 );
@@ -246,12 +262,15 @@ function AlbumFramePlaceholder({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function AlbumFrame({ animate, instant, className, frame, children }: {
+function AlbumFrame({ animate, instant, entrance, delay = 0, className, frame, children, entrancePlaceholder }: {
   animate: boolean;
   instant: boolean;
+  entrance: boolean;
+  delay?: number;
   className: string;
   frame: "placeholder" | "album" | null;
   children: ReactNode;
+  entrancePlaceholder?: ReactNode;
 }) {
   const wasAnimated = useRef(false);
   useLayoutEffect(() => { wasAnimated.current = animate; }, [animate]);
@@ -259,36 +278,39 @@ function AlbumFrame({ animate, instant, className, frame, children }: {
 
   return (
     <AnimatePresence mode="popLayout" custom={instant}>
-      {/* Skip the first frame fade without suppressing later character animations inside it. */}
-      {frame && <AlbumFrameFade key={frame} className={className} instant={instant || !wasAnimated.current}>{children}</AlbumFrameFade>}
+      {frame && <AlbumFrameFade key={frame} className={className} entrance={entrance}
+        delay={entrance && !instant ? delay : 0}
+        entrancePlaceholder={frame === "album" ? entrancePlaceholder : undefined}
+        instant={instant || (!wasAnimated.current && !entrance)}>{children}</AlbumFrameFade>}
     </AnimatePresence>
   );
 }
 
-function DatedAlbumCard({ album, action, onAdvance, swapText, showCoverLoading, revealText, dateKey }: {
+function DatedAlbumCard({ album, action, onAdvance, swapText, showCoverLoading, revealText, dateKey, mobileNavigation }: {
   album: Album;
   swapText: boolean;
   showCoverLoading?: boolean;
   revealText?: boolean;
   dateKey?: number;
+  mobileNavigation?: boolean;
   action?: {
     Link: AlbumDateViewProps["AlbumLink"];
     onOpen: () => void;
     onFavorite: () => void;
     favoriteBusy: boolean;
     animateCounts: boolean;
-    expanded: boolean;
-    onToggleExpanded: () => void;
   };
   onAdvance?: () => void;
 }) {
   const { t } = useLocale();
   const imageRef = useRef<HTMLImageElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const contributorsRef = useRef<HTMLDivElement>(null);
+  const avatarGroupRef = useRef<HTMLDivElement>(null);
+  const previousAvatars = useRef<{ id: string; left: number; top: number; node: HTMLElement }[] | undefined>(undefined);
   const isPresent = useIsPresent();
   const touchTooltipWasOpen = useRef<boolean | null>(null);
-  const previewClickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastPreviewClick = useRef(0);
-  const expanded = action?.expanded ?? false;
   const [result, setResult] = useState<{ src: string; status: "loaded" | "failed" }>();
   const src = album.previewMediaId ? mediaPreviewUrl(album.previewMediaId) : undefined;
   const status = result?.src === src ? result?.status : undefined;
@@ -306,11 +328,11 @@ function DatedAlbumCard({ album, action, onAdvance, swapText, showCoverLoading, 
     hasShownText.current = showText;
   }, [album.id, dateKey, showText]);
   const Title = action ? "h2" : "span";
-  const ownerLabel = `${t(album.isPublic ? "Public" : "Private")} · ${album.owner.username}`;
+  const VisibilityIcon = album.isPublic ? Globe : Lock;
+  const visibility = t(album.isPublic ? "Public" : "Private");
   const contributors = [album.owner, ...(album.contributors ?? []).filter((user) => user.id !== album.owner.id)].slice(0, 5);
+  const contributorIds = contributors.map((user) => user.id).join("\0");
   useLayoutEffect(() => () => {
-    if (previewClickTimer.current !== null) clearTimeout(previewClickTimer.current);
-    previewClickTimer.current = null;
     lastPreviewClick.current = 0;
   }, [album.id, dateKey, isPresent]);
 
@@ -321,6 +343,132 @@ function DatedAlbumCard({ album, action, onAdvance, swapText, showCoverLoading, 
     }
   }, [showCoverLoading, src]);
 
+  useLayoutEffect(() => {
+    const image = imageRef.current;
+    const preview = previewRef.current;
+    const overlay = contributorsRef.current;
+    if (mobileNavigation || !hasPreview || !image || !preview || !overlay) return;
+    return observeAlbumCoverContrast(image, preview, [{
+      target: overlay,
+      text: () => {
+        const rows = overlay.querySelectorAll(".album-date-card__media-counts > span");
+        return rows.length ? rows : [overlay];
+      },
+    }]);
+  }, [hasPreview, mobileNavigation, src]);
+
+  useLayoutEffect(() => {
+    const group = avatarGroupRef.current;
+    if (!group) return;
+    const elements = Array.from(group.children).filter((child): child is HTMLElement => child instanceof HTMLElement);
+    const groupBounds = group.getBoundingClientRect();
+    const current = elements.map((element) => {
+      const button = element.querySelector<HTMLElement>("[data-contributor-id]")!;
+      const rect = element.getBoundingClientRect();
+      return {
+        id: button.dataset.contributorId!, left: rect.left - groupBounds.right, top: rect.top - groupBounds.top,
+        node: element.cloneNode(true) as HTMLElement,
+      };
+    });
+    const previous = previousAvatars.current;
+    previousAvatars.current = current;
+    if (!previous || !action?.animateCounts) return;
+
+    const animations: Animation[] = [];
+    const exits: HTMLElement[] = [];
+    const moves = new Map<number, { animation: Animation; offset: number }>();
+    const options: KeyframeAnimationOptions = { duration: 360, easing: "cubic-bezier(.22, 1, .36, 1)" };
+    const secondMoved = previous[1] && current.some((avatar, index) => avatar.id === previous[1].id && index !== 1);
+    const anchor = (index: number) => {
+      const shared = current.map((avatar, i) => ({ avatar, i }))
+        .filter(({ avatar }) => previous.some((old) => old.id === avatar.id))
+        .sort((a, b) => Math.abs(a.i - index) - Math.abs(b.i - index))[0];
+      return shared?.avatar ?? current[Math.min(index, current.length - 1)];
+    };
+
+    current.forEach((avatar, index) => {
+      const oldIndex = previous.findIndex((old) => old.id === avatar.id);
+      const from = oldIndex >= 0 ? previous[oldIndex] : current[0];
+      if (!from) return;
+      const offset = from.left - avatar.left;
+      if (Math.abs(offset) < 0.5) {
+        if (oldIndex < 0) animations.push(elements[index].animate([{ opacity: 0 }, { opacity: 1 }], options));
+        return;
+      }
+      const animation = elements[index].animate(
+        [{ transform: `translateX(${offset}px)` }, { transform: "translateX(0)" }], options,
+      );
+      animations.push(animation);
+      moves.set(index, { animation, offset });
+    });
+
+    previous.forEach((avatar, index) => {
+      if (current.some((item) => item.id === avatar.id)) return;
+      const target = anchor(index);
+      if (!target) return;
+      const clone = avatar.node;
+      clone.setAttribute("aria-hidden", "true");
+      clone.setAttribute("inert", "");
+      Object.assign(clone.style, {
+        position: "absolute", left: `${avatar.left - groupBounds.width}px`, top: `${avatar.top}px`,
+        margin: "0", zIndex: "0", pointerEvents: "none",
+      });
+      group.append(clone);
+      exits.push(clone);
+      const slide = !current[index] || secondMoved;
+      animations.push(clone.animate(slide
+        ? [{ transform: "translateX(0)", opacity: 1 }, { transform: `translateX(${target.left - avatar.left}px)`, opacity: 0 }]
+        : [{ opacity: 1 }, { opacity: 0 }], options));
+    });
+
+    let active = true;
+    const cleanup = () => {
+      if (!active) return;
+      active = false;
+      if (previousAvatars.current === current) {
+        // The keyed group may already be detached, so preserve its animated position from timing.
+        moves.forEach(({ animation, offset }, index) => {
+          const progress = animation.effect?.getComputedTiming().progress;
+          if (progress != null) current[index].left += offset * (1 - progress);
+        });
+      }
+      animations.forEach((animation) => animation.cancel());
+      exits.forEach((exit) => exit.remove());
+    };
+    void Promise.allSettled(animations.map((animation) => animation.finished)).then(cleanup);
+    return cleanup;
+  }, [album.id, contributorIds, action?.animateCounts]);
+
+  const contributorGroup = action && (
+    <AvatarGroup ref={avatarGroupRef} key={album.id} className="album-date-card__avatar-group" invertOverlap sideOffset={19}>
+      {contributors.map((user) => (
+        <button key={user.id} type="button" className="album-date-card__contributor" aria-label={user.username} data-contributor-id={user.id}
+          onPointerDown={(event) => {
+            touchTooltipWasOpen.current = null;
+            if (event.pointerType !== "touch") return;
+            const trigger = event.currentTarget.closest('[data-slot="tooltip-trigger"]');
+            touchTooltipWasOpen.current = trigger?.getAttribute("data-state") === "open";
+            event.preventDefault();
+          }}
+          onPointerCancel={() => { touchTooltipWasOpen.current = null; }}
+          onClick={(event) => {
+            const wasOpen = touchTooltipWasOpen.current;
+            touchTooltipWasOpen.current = null;
+            if (wasOpen === null || event.detail === 0) return;
+            const button = event.currentTarget;
+            button.blur();
+            if (!wasOpen) button.focus();
+          }}>
+          <UserAvatar user={user} className="album-date-card__contributor-avatar user-avatar--bordered" />
+          <AvatarGroupTooltip className="album-date-card__contributor-tooltip">
+            <AvatarGroupTooltipArrow className="album-date-card__contributor-tooltip-arrow" />
+            <motion.span layout="preserve-aspect">{user.username}</motion.span>
+          </AvatarGroupTooltip>
+        </button>
+      ))}
+    </AvatarGroup>
+  );
+
   const content = (
     <>
       <div className="album-date-card__heading">
@@ -329,9 +477,21 @@ function DatedAlbumCard({ album, action, onAdvance, swapText, showCoverLoading, 
           <Title className="album-date-card__name">
             {swapText ? <SwappingText text={album.name} stagger={0.025} /> : album.name}
           </Title>
-          <span className="album-date-card__owner">
-            {swapText ? <SwappingText text={ownerLabel} stagger={0.025} /> : ownerLabel}
-          </span>
+          {mobileNavigation ? (
+            <span className="album-date-card__byline">
+              <span>
+                <VisibilityIcon className="album-date-card__metadata-icon" aria-hidden="true" />
+                {visibility}
+              </span>
+              {action && <span aria-hidden="true">|</span>}
+              <span className="album-date-card__location">
+                <AlbumLocationPin className="album-date-card__metadata-icon" />
+                {t("Hanoi, Vietnam")}
+              </span>
+            </span>
+          ) : (
+            <span className="album-date-card__owner">{visibility} · {album.owner.username}</span>
+          )}
         </div>
         {action && (
           <div className="album-date-card__actions">
@@ -339,7 +499,6 @@ function DatedAlbumCard({ album, action, onAdvance, swapText, showCoverLoading, 
               className="album-date-card__favorite"
               shape="circle"
               aria-label={t(album.isFavorited ? "Remove from favorites" : "Add to favorites")}
-              title={t(album.isFavorited ? "Remove from favorites" : "Add to favorites")}
               aria-pressed={album.isFavorited}
               aria-busy={action.favoriteBusy || undefined}
               disabled={action.favoriteBusy}
@@ -354,7 +513,7 @@ function DatedAlbumCard({ album, action, onAdvance, swapText, showCoverLoading, 
             <action.Link to={`/album/${album.id}`}
               className="icon-button icon-button--button icon-button--circle album-date-card__open"
               aria-label={t("Open album {name}", { name: album.name })}
-              title={t("Open album {name}", { name: album.name })} draggable={false}
+ draggable={false}
               onClick={(event) => {
                 if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
                   action.onOpen();
@@ -366,32 +525,24 @@ function DatedAlbumCard({ album, action, onAdvance, swapText, showCoverLoading, 
         )}
       </div>
       <div className="album-date-card__preview-slot">
-        <div className="album-date-card__preview" data-press-motion-target={!action || undefined}
-          role={action ? "button" : undefined} tabIndex={action ? 0 : undefined}
-          aria-label={action ? t("Show contributors") : undefined} aria-expanded={action ? expanded : undefined}
-          onKeyDown={action ? (event) => {
-            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); action.onToggleExpanded(); }
-          } : undefined}
+        <div ref={previewRef} className="album-date-card__preview" data-press-motion-target={!action || undefined}
           onClick={action ? () => {
             const now = Date.now();
             if (now - lastPreviewClick.current < 350) {
-              if (previewClickTimer.current) clearTimeout(previewClickTimer.current);
-              previewClickTimer.current = null;
               lastPreviewClick.current = 0;
               if (!action.favoriteBusy) action.onFavorite();
               return;
             }
             lastPreviewClick.current = now;
-            previewClickTimer.current = setTimeout(() => {
-              action.onToggleExpanded();
-              previewClickTimer.current = null;
-            }, 350);
           } : undefined}
           data-cover-loading={loading || undefined} data-cover-pending={waitingForCover || undefined} data-empty={!hasPreview || undefined}>
           {src && hasPreview && (
-            <img key={src} ref={imageRef} src={src} alt="" decoding="async" draggable={false}
+            <img key={src} ref={imageRef} crossOrigin={action ? "anonymous" : undefined}
+              src={src} alt="" decoding="async" draggable={false}
               onLoad={showCoverLoading ? () => setResult({ src, status: "loaded" }) : undefined}
-              onError={() => setResult({ src, status: "failed" })} />
+              onError={(event) => {
+                if (!retryAlbumCoverWithoutCors(event.currentTarget)) setResult({ src, status: "failed" });
+              }} />
           )}
           {(loading || !hasPreview) && (
             <span className="album-date-card__cover-placeholder">
@@ -400,131 +551,40 @@ function DatedAlbumCard({ album, action, onAdvance, swapText, showCoverLoading, 
             </span>
           )}
         </div>
-      </div>
-      {action && (
-        <div className="album-date-card__contributors-wrap" data-expanded={expanded || undefined} inert={!expanded}>
-          <div className="album-date-card__contributors">
-            {album.imageCount != null && album.videoCount != null && <div className="album-date-card__media-counts">
-              <span aria-label={`${album.imageCount} ${t("Images")}`}>
-                <Image aria-hidden="true" />
-                <strong>{expanded && action.animateCounts
-                  ? <SlidingNumber number={album.imageCount} fromNumber={album.imageCount === 0 ? 0 : undefined} initiallyStable />
-                  : album.imageCount}</strong>
-                {" "}{t("Images")}
-              </span>
-              <span aria-label={`${album.videoCount} ${t("Videos")}`}>
-                <Video aria-hidden="true" />
-                <strong>{expanded && action.animateCounts
-                  ? <SlidingNumber number={album.videoCount} fromNumber={album.videoCount === 0 ? 0 : undefined} initiallyStable />
-                  : album.videoCount}</strong>
-                {" "}{t("Videos")}
-              </span>
-            </div>}
-            <AvatarGroup key={`${album.id}:${expanded}`} className="album-date-card__avatar-group" invertOverlap sideOffset={19}>
-              {contributors.map((user) => (
-                <button key={user.id} type="button" className="album-date-card__contributor" aria-label={user.username}
-                  onPointerDown={(event) => {
-                    touchTooltipWasOpen.current = null;
-                    if (event.pointerType !== "touch") return;
-                    const trigger = event.currentTarget.closest('[data-slot="tooltip-trigger"]');
-                    touchTooltipWasOpen.current = trigger?.getAttribute("data-state") === "open";
-                    event.preventDefault();
-                  }}
-                  onPointerCancel={() => { touchTooltipWasOpen.current = null; }}
-                  onClick={(event) => {
-                    const wasOpen = touchTooltipWasOpen.current;
-                    touchTooltipWasOpen.current = null;
-                    if (wasOpen === null || event.detail === 0) return;
-                    const button = event.currentTarget;
-                    button.blur();
-                    if (!wasOpen) button.focus();
-                  }}>
-                  <UserAvatar user={user} className="album-date-card__contributor-avatar" />
-                  <AvatarGroupTooltip className="project-tooltip album-date-card__contributor-tooltip">
-                    <AvatarGroupTooltipArrow className="album-date-card__contributor-tooltip-arrow" />
-                    <motion.span layout="preserve-aspect">{user.username}</motion.span>
-                  </AvatarGroupTooltip>
-                </button>
-              ))}
-            </AvatarGroup>
+        {action && !mobileNavigation && (
+          <div className="album-date-card__contributors-wrap">
+            <div ref={contributorsRef} className="album-date-card__contributors album-cover-overlay album-cover-overlay--dark-bottom-shadow">
+              {album.imageCount != null && album.videoCount != null && <div className="album-date-card__media-counts">
+                <span aria-label={`${album.imageCount} ${t("Images")}`}>
+                  <Image aria-hidden="true" />
+                  <strong>{action.animateCounts
+                    ? <SlidingNumber number={album.imageCount} fromNumber={album.imageCount === 0 ? 0 : undefined} initiallyStable />
+                    : album.imageCount}</strong>
+                  {" "}{t("Images")}
+                </span>
+                <span aria-label={`${album.videoCount} ${t("Videos")}`}>
+                  <Video aria-hidden="true" />
+                  <strong>{action.animateCounts
+                    ? <SlidingNumber number={album.videoCount} fromNumber={album.videoCount === 0 ? 0 : undefined} initiallyStable />
+                    : album.videoCount}</strong>
+                  {" "}{t("Videos")}
+                </span>
+              </div>}
+              {contributorGroup}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </>
   );
 
   if (action) return <article className="album-date-card album-date-card--featured">{content}</article>;
   return (
     <button type="button" className="album-date-card album-date-card--compact"
-      aria-label={`${t("Next album")}: ${album.name}`} title={`${t("Next album")}: ${album.name}`}
+      aria-label={`${t("Next album")}: ${album.name}`}
       onClick={onAdvance}>
       {content}
     </button>
-  );
-}
-
-const MOVE_UP_CONFIRMATION_MS = 2000;
-
-function AlbumPositionButton({ position, total, dateKey, disabled, animate, onMoveUp }: {
-  position: number;
-  total: number;
-  dateKey: number;
-  disabled: boolean;
-  animate: boolean;
-  onMoveUp: () => void;
-}) {
-  const { t } = useLocale();
-  const maskId = useId();
-  const [armedUntil, setArmedUntil] = useState(0);
-  const armed = armedUntil > 0;
-  const totalText = t("of {total}", { total });
-  const [totalPrefix, totalSuffix] = t("of {total}", { total: "__total__" }).split("__total__");
-  const actionLabel = t(armed ? "Move up" : disabled ? "Album position" : "Show Move up");
-  const segment = 1 / Math.max(1, total);
-  const gap = total > 1 ? Math.min(0.018, segment * 0.25) : 0;
-  const emptyFraction = total ? (total - position) / total : 1;
-
-  useLayoutEffect(() => { setArmedUntil(0); }, [dateKey, position, total, disabled]);
-  useEffect(() => {
-    if (!armedUntil) return;
-    const timer = window.setTimeout(() => setArmedUntil(0), Math.max(0, armedUntil - performance.now()));
-    return () => window.clearTimeout(timer);
-  }, [armedUntil]);
-
-  return (
-    <IconButton className="album-date-view__move-up" size="fab" data-armed={armed || undefined}
-      disabled={disabled} aria-label={actionLabel} aria-description={`${position} ${totalText}`} title={actionLabel}
-      onClick={() => {
-        const now = performance.now();
-        if (now < armedUntil) {
-          setArmedUntil(0);
-          onMoveUp();
-        } else {
-          setArmedUntil(now + MOVE_UP_CONFIRMATION_MS);
-        }
-      }}>
-      <svg className="album-date-view__move-up-ring" viewBox="0 0 56 56" fill="none">
-        <defs>
-          <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="56" height="56">
-            <circle cx="28" cy="28" r="25.5" pathLength="1" stroke="white" strokeWidth="4"
-              strokeDasharray={gap ? `${segment - gap} ${gap}` : undefined} strokeDashoffset={-gap / 2} />
-          </mask>
-        </defs>
-        <g transform="rotate(-90 28 28)" mask={`url(#${maskId})`}>
-          <circle className="album-date-view__move-up-track" cx="28" cy="28" r="25.5" />
-          <circle className="album-date-view__move-up-progress" cx="28" cy="28" r="25.5"
-            pathLength="1" strokeDasharray="1 1" strokeDashoffset={emptyFraction}
-            visibility={position ? undefined : "hidden"} />
-        </g>
-      </svg>
-      <span className="album-date-view__move-up-count">
-        <span>{animate ? <SlidingNumber number={position} initiallyStable /> : position}</span>{" "}
-        <span className="album-date-view__move-up-total">
-          {animate ? <>{totalPrefix}<SlidingNumber number={total} initiallyStable />{totalSuffix}</> : totalText}
-        </span>
-      </span>
-      <ArrowUpToLine className="album-date-view__move-up-arrow" />
-    </IconButton>
   );
 }
 
@@ -541,7 +601,6 @@ export function AlbumDateView({
   const swapText = Boolean(mobileNavigation && animate);
   const dateKey = selectedDate.getTime();
   const cardKey = mobileNavigation ? undefined : dateKey;
-  const [detailsExpanded, setDetailsExpanded] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const pendingMotion = useRef<AlbumCarouselMotion | null>(null);
@@ -554,7 +613,13 @@ export function AlbumDateView({
   const next = albums[albumIndex + 1];
   const showError = !pending && failed && !featured;
   const showQueue = !showError && Boolean(mobileNavigation || pending || featured);
-  const showPlaceholders = useDelayedPlaceholder(pending);
+  const showPlaceholders = pending && !featured;
+  const initialDataSettled = useRef(false);
+  const entrance = Boolean(mobileNavigation && !initialDataSettled.current && !pending && featured && !revealFeaturedText);
+
+  useLayoutEffect(() => {
+    if (!pending) initialDataSettled.current = true;
+  }, [pending]);
 
   useLayoutEffect(() => {
     const push = datePush.current;
@@ -575,7 +640,7 @@ export function AlbumDateView({
     push.node.setAttribute("inert", "");
     push.node.dataset.datePushExit = "";
     viewport.append(push.node);
-    const options: KeyframeAnimationOptions = { duration: 500, easing: "cubic-bezier(.42, 0, .58, 1)" };
+    const options: KeyframeAnimationOptions = { duration: featured ? 200 : 500, easing: "cubic-bezier(.42, 0, .58, 1)" };
     const distance = bounds.width * push.direction;
     const incoming = stage.querySelectorAll<HTMLElement>(
       ".album-date-view__main-frame:not([inert]), .album-date-view__sub-frame:not([inert]), .empty-state",
@@ -583,7 +648,6 @@ export function AlbumDateView({
     const entering = Array.from(incoming, (frame) => frame.animate(
       [{ transform: `translateX(${distance}px)` }, { transform: "translateX(0)" }], options,
     ));
-    push.node.querySelector(".album-date-view__move-up")?.remove();
     const exit = push.node.animate([{ transform: "translateX(0)" }, { transform: `translateX(${-distance}px)` }], options);
     const cleanup = () => {
       entering.forEach((animation) => animation.cancel());
@@ -628,7 +692,7 @@ export function AlbumDateView({
     if (stage && animate && Math.abs(index - albumIndex) === 1 &&
       (!mobileNavigation || Boolean(next) === hasNextAtTarget)) {
       cancelMotion.current?.();
-      pendingMotion.current = captureAlbumCarousel(stage, index > albumIndex ? 1 : -1, {
+      pendingMotion.current = captureAlbumCarousel(stage, {
         hideQueue: !hasNextAtTarget,
         fadeCaptions: !mobileNavigation,
       });
@@ -646,26 +710,26 @@ export function AlbumDateView({
     if (date <= startOfDay(today)) changeDate(date);
   };
   const featuredCard = featured && (
-    <DatedAlbumCard album={featured} swapText={swapText} showCoverLoading revealText={revealFeaturedText} dateKey={cardKey} action={{
+    <DatedAlbumCard album={featured} swapText={swapText} showCoverLoading revealText={revealFeaturedText}
+      dateKey={cardKey} mobileNavigation={mobileNavigation} action={{
       Link: AlbumLink,
       onOpen: () => onAlbumOpen(albumIndex),
       onFavorite: () => onFavorite(featured.id, featured.isFavorited),
       favoriteBusy: favoriteBusyAlbumId === featured.id,
       animateCounts: animate,
-      expanded: detailsExpanded,
-      onToggleExpanded: () => setDetailsExpanded((current) => !current),
     }} />
   );
   const nextCard = next && (
     <>
       <h2 className="album-date-view__queue-title">{t("Next Album")}</h2>
-      <DatedAlbumCard key={cardKey} album={next} swapText={swapText} showCoverLoading onAdvance={() => move(1)} />
+      <DatedAlbumCard key={cardKey} album={next} swapText={swapText} showCoverLoading
+        mobileNavigation={mobileNavigation} onAdvance={() => move(1)} />
     </>
   );
 
   return (
     <>
-      <AlbumDateBar today={today} selectedDate={selectedDate} albumDateCounts={albumDateCounts} albumHistory={albumHistory} animate={animate}
+      <AlbumDateBar today={today} selectedDate={selectedDate} albumDateCounts={albumDateCounts} albumHistory={albumHistory} animate={animate} mobileNavigation={mobileNavigation}
         onDateChange={(date) => {
           if (mobileNavigation && date.getTime() === startOfDay(selectedDate).getTime()) moveTo(0);
           else changeDate(date);
@@ -682,8 +746,7 @@ export function AlbumDateView({
           onPointerDown={(event) => {
             if (!event.isPrimary || event.button !== 0 || (!featured && !mobileNavigation)) return;
             suppressClick.current = false;
-            const canStepDate = Boolean(mobileNavigation && event.target instanceof Element &&
-              event.target.closest(".album-date-view__main-frame, .album-date-view__sub-frame"));
+            const canStepDate = Boolean(mobileNavigation);
             pointerStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY, canStepDate };
           }}
           onPointerMove={(event) => {
@@ -720,7 +783,7 @@ export function AlbumDateView({
             event.stopPropagation();
           }}>
           {mobileNavigation && (
-            <AlbumFrame animate={animate} instant={Boolean(datePush.current)} className="album-date-view__main-frame"
+            <AlbumFrame animate={animate} instant={Boolean(datePush.current)} entrance={entrance} className="album-date-view__main-frame"
               frame={showPlaceholders ? "placeholder" : featured ? "album" : null}>
               {showPlaceholders ? <AlbumFramePlaceholder /> : featuredCard}
             </AlbumFrame>
@@ -734,7 +797,11 @@ export function AlbumDateView({
           ) : !mobileNavigation && featuredCard}
           {showQueue && <div className="album-date-view__queue">
             {mobileNavigation ? (
-              <AlbumFrame animate={animate} instant={Boolean(datePush.current)} className="album-date-view__sub-frame"
+              <AlbumFrame animate={animate} instant={Boolean(datePush.current)} entrance={entrance} delay={0.24} className="album-date-view__sub-frame"
+                entrancePlaceholder={<>
+                  <span className="album-date-view__queue-title album-date-view__placeholder-label" aria-hidden="true" />
+                  <AlbumFramePlaceholder compact />
+                </>}
                 frame={showPlaceholders ? "placeholder" : next ? "album" : null}>
                 {showPlaceholders ? (
                   <>
@@ -744,12 +811,6 @@ export function AlbumDateView({
                 ) : nextCard}
               </AlbumFrame>
             ) : pending ? showPlaceholders && <AlbumFramePlaceholder compact /> : nextCard}
-            {mobileNavigation && <AlbumPositionButton position={featured ? albumIndex + 1 : 0} total={albums.length}
-              dateKey={dateKey} disabled={!featured || pending} animate={animate}
-              onMoveUp={() => {
-                stageRef.current?.querySelector<HTMLElement>(".album-date-card__open")?.focus({ preventScroll: true });
-                moveTo(0);
-              }} />}
           </div>}
           <div ref={overlayRef} className="album-date-view__motion" aria-hidden="true" inert />
         </div>

@@ -39,7 +39,6 @@ export function PlaceDialog({ title, icon, subtitle, subtitleSecondLine, childre
                   <Dialog.Close
                     className="place__dialog-close"
                     aria-label={t("Cancel action")}
-                    title={t("Cancel action")}
                     disabled={closeDisabled}
                   >
                     <XIcon size={20} aria-hidden="true" />

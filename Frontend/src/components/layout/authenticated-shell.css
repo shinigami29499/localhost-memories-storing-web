@@ -31,7 +31,8 @@
 
 @media (max-width: 640px) {
   :root {
-    --page-gutter: 16px;
+    --page-gutter: 8px;
+    --panel-gutter: 16px;
     --page-padding-top: 16px;
     --page-padding-bottom: 24px;
     --page-section-gap: 24px;

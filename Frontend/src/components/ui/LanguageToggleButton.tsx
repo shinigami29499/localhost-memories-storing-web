@@ -13,7 +13,6 @@ export function LanguageToggleButton({ className = "" }: { className?: string })
         type="button"
         className={`language-toggler${className ? ` ${className}` : ""}`}
         aria-label={t("Switch language to {language}", { language: nextLanguageName })}
-        title={t("Switch language to {language}", { language: nextLanguageName })}
         onClick={toggleLanguage}
       >
         <Globe size={18} aria-hidden="true" />

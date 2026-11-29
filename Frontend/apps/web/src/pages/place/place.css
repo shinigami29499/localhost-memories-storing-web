@@ -49,7 +49,7 @@
   left: 50%;
   max-width: min(360px, calc(100% - 36px));
   min-height: 52px;
-  padding: 6px 14px 6px 16px;
+  padding: 6px 7px 6px 8px;
   position: absolute;
   transform: translateX(-50%);
   transition: transform 180ms ease, box-shadow 180ms ease;
@@ -1175,10 +1175,10 @@
 
 .place__chip {
   align-items: center;
-  background: radial-gradient(circle, color-mix(in srgb, var(--marker-color, var(--accent-strong)), white 70%), var(--marker-color, var(--accent-strong)));
+  background: var(--accent-strong);
   border: 1px solid var(--marker-color, var(--accent-strong));
   border-radius: 10px;
-  color: #F4F3EE;
+  color: var(--text-on-accent);
   display: inline-flex;
   flex: 0 0 56px;
   font-size: 2rem;

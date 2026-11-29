@@ -6,8 +6,7 @@ an ASP.NET Core 8 Web API backed by PostgreSQL; the frontend is React 18 + Vite 
 
 Everything runs on one machine — no cloud services are required.
 
-The optional Locations view uses [Mapbox](https://www.mapbox.com/), which requires
-internet access, a WebGL-capable browser, and a Mapbox account with a public access token.
+Locations uses [TomTom](https://docs.tomtom.com/map-display-api/) and requires internet access, a WebGL-capable browser, and a TomTom browser key.
 
 ### Photo locations
 
@@ -37,34 +36,23 @@ photos per request and report missing/unreadable files for retry. Already scanne
 photos and manual pins/removals are not overwritten. Metadata is stored in the
 existing `media_files.metadata` JSONB column; no schema migration is required.
 
-Create a public token (`pk.`) in your [Mapbox account](https://account.mapbox.com/access-tokens/)
-with the default public scopes needed to load styles, fonts, and tiles.
-Set `VITE_MAPBOX_ACCESS_TOKEN` in `Frontend/.env.local`, then restart Vite or rebuild.
-Restrict the token to your website URLs, including `http://localhost:3000` for
-development, and check your account's billing requirements and usage limits.
-Vite embeds this public token in the browser bundle; never use a secret (`sk.`)
-token or commit local tokens. Missing/invalid tokens show a map configuration error;
-manual coordinate entry still works. Mapbox receives map requests and coordinates,
-but the app does not send Mapbox photo files or media authentication tokens.
-Existing photo coordinates and saved locations are unchanged by the provider switch.
+Set a TomTom browser key with Orbis Map Display, Assets, and Search API access as
+`VITE_TOMTOM_API_KEY` in `Frontend/.env.local`, then restart Vite or rebuild.
+Both frontend builds read this file. Vite embeds the key in the client, so restrict
+allowed origins in TomTom for each deployment, including the mobile WebView origin.
+
+Places and Travel share one live renderer per signed-in frontend session. The map
+keeps its camera and last explicit GPS fix in memory when you leave the screen.
+It follows the app color scheme. Marker queries load independently of the map.
 
 ### Location search
 
-On Travel and Food maps, type at least three characters of a place name or address.
-After a 500 ms pause, the app searches Photon using OpenStreetMap data and shows up
-to five results below the input. Select a result to move the map to its coordinates.
-No API key, Google Maps link, or separate tab is needed.
-Photo editing and Home picking must be active to update those drafts; Food results
-open the existing place editor. Confirm and save through the existing workflow.
+Type at least three characters of a place name or address. After a 500 ms pause,
+TomTom Fuzzy Search returns up to five results. Select one to center the map and
+continue the current place, photo, or Home editing flow. Requests send the query
+text and browser key to TomTom. Photo files and app credentials stay in the app.
 
-Search text goes directly to `photon.komoot.io`; photos, media authentication tokens,
-and saved account locations are not sent. Search needs internet access.
-Photon's public demo allows reasonable usage but may throttle requests and offers
-no availability guarantee. Heavy usage requires a self-hosted service.
-Search results come from OpenStreetMap, not Google's place catalogue.
-Map display still requires the existing Mapbox token; Mapbox geocoding is not used.
-
-Backend city enrichment also uses Photon. It keeps successful lookups in memory
+Backend city enrichment uses Photon. It keeps successful lookups in memory
 and sends at most one lookup at a time. A timeout, HTTP failure, or invalid JSON
 pauses uncached lookups for 30 seconds and logs a warning; cached cities remain
 available. Missing cities do not prevent uploads, place saves, or gallery reads.
@@ -79,35 +67,6 @@ increasing the timeout does not restore connectivity. Configure
 `http://localhost:2322/` for a separately installed local instance, then restart
 the backend. The backend sends lookup coordinates to that instance, not photos
 or authentication tokens. This setting does not change browser location search.
-
-### Travel and food navigation
-
-Select a located travel photo or saved food place, then choose **Navigate**.
-Driving is the default; walking and cycling are also available.
-**Open Google Maps** opens directions on Google Maps, which determines the current
-location on the receiving device. This option remains available for selected saved
-destinations even if Mapbox is unconfigured or fails to load.
-**Preview with Mapbox** requests browser location
-permission and displays the route, distance, estimated duration, and turn-by-turn
-instructions. Select **Start navigation** after reviewing the route to enable live
-GPS guidance. Routes recalculate when a reliable GPS fix is more than 50 meters
-off-route (or twice the reported accuracy), at most once every 15 seconds.
-Rerouting failures stop guidance and show an error; preview again to retry.
-
-Location access requires HTTPS or localhost. Mapbox Directions uses the same public
-token and requires internet access and an account with Directions API access and
-available usage/billing allowance. Google Maps and Mapbox receive the current
-location and destination when their respective options are used. Navigation does
-not save GPS fixes to the app server or browser storage. Stop/close navigation,
-change the destination, or leave the page to release the GPS watch.
-
-Keep the page open and active: this browser feature is not background, offline, or
-voice navigation. Duration estimates are not live traffic predictions. Poor GPS
-accuracy pauses progress updates; follow road signs and local traffic rules.
-Mapbox may snap endpoints to nearby routable roads or paths.
-The preview shows any gap larger than 35 meters between the route endpoint and the
-saved destination. Reaching that endpoint completes the route without claiming
-arrival at a destination that is still farther away.
 
 The authenticated media API adds `ownerId` and nullable
 `location: { latitude, longitude }` to media responses. Owners/admins can

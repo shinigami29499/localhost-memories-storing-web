@@ -40,7 +40,7 @@ test("location switches keep one sliding highlight above the content transition"
 for (const width of [1280, 390]) {
 test(`location tabs do not restart the page loading overlay at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
-  await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.abort());
+  await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.abort());
   await page.goto("/location");
   const outer = page.locator("#main-content > .page-transition");
   await expect(outer).not.toHaveAttribute("data-transition-loading", "true");

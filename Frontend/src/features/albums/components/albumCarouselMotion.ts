@@ -1,13 +1,9 @@
 const previewSelector = ".album-date-card__preview";
 const captionSelector = ".album-date-card .album-date-card__text";
 const queueTitleSelector = ".album-date-view__queue > .album-date-view__queue-title";
-const duration = 360;
-const easing = "cubic-bezier(.22, 1, .36, 1)";
-
 type Snapshot = { node: HTMLElement; bounds: DOMRect };
 
 export type AlbumCarouselMotion = {
-  direction: 1 | -1;
   featured?: Snapshot;
   compact?: Snapshot;
   captions: Snapshot[];
@@ -38,14 +34,13 @@ function capture(element: HTMLElement): Snapshot {
   return { node, bounds: element.getBoundingClientRect() };
 }
 
-export function captureAlbumCarousel(stage: HTMLElement, direction: 1 | -1, { hideQueue, fadeCaptions }: {
+export function captureAlbumCarousel(stage: HTMLElement, { hideQueue, fadeCaptions }: {
   hideQueue: boolean;
   fadeCaptions: boolean;
 }): AlbumCarouselMotion {
   const featured = previewIn(stage, "featured");
   const compact = previewIn(stage, "compact");
   return {
-    direction,
     featured: featured ? capture(featured) : undefined,
     compact: compact ? capture(compact) : undefined,
     captions: fadeCaptions ? Array.from(stage.querySelectorAll<HTMLElement>(
@@ -57,7 +52,6 @@ export function captureAlbumCarousel(stage: HTMLElement, direction: 1 | -1, { hi
 }
 
 export function animateAlbumCarousel(stage: HTMLElement, overlay: HTMLElement, previous: AlbumCarouselMotion) {
-  const { direction } = previous;
   const bounds = overlay.getBoundingClientRect();
   const position = (rect: DOMRect) => ({
     left: `${rect.left - bounds.left}px`,
@@ -65,11 +59,21 @@ export function animateAlbumCarousel(stage: HTMLElement, overlay: HTMLElement, p
     width: `${rect.width}px`,
     height: `${rect.height}px`,
   });
-  const first = direction === 1 ? "featured" : "compact";
-  const second = direction === 1 ? "compact" : "featured";
-  const landing = previewIn(stage, first);
-  const incoming = previewIn(stage, second);
-  const travel = previous[second];
+  const featured = previewIn(stage, "featured");
+  const compact = previewIn(stage, "compact");
+  const hasCover = Boolean(
+    (previous.featured && !previous.featured.node.hasAttribute("data-empty"))
+    || (featured && !featured.hasAttribute("data-empty")),
+  );
+  const details = stage.querySelector<HTMLElement>(".album-date-card--featured .album-date-card__contributors");
+  if (details) {
+    const rect = details.getBoundingClientRect();
+    const left = rect.left - bounds.left;
+    const right = rect.right - bounds.left;
+    const top = rect.top - bounds.top;
+    const bottom = rect.bottom - bounds.top;
+    overlay.style.clipPath = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${left}px ${top}px, ${left}px ${bottom}px, ${right}px ${bottom}px, ${right}px ${top}px, ${left}px ${top}px)`;
+  }
   const animations: Animation[] = [];
   const animate = (element: HTMLElement, frames: Keyframe[], length: number, delay = 0, timing = "ease-in-out") => {
     animations.push(element.animate(frames, { duration: length, delay, easing: timing, fill: "both" }));
@@ -80,44 +84,20 @@ export function animateAlbumCarousel(stage: HTMLElement, overlay: HTMLElement, p
   const snapshots = [previous.featured, previous.compact, ...previous.captions];
   for (const snapshot of snapshots) {
     if (!snapshot) continue;
+    if (!hasCover && (snapshot === previous.featured || snapshot === previous.compact)) continue;
     const { node, bounds: from } = snapshot;
     Object.assign(node.style, position(from), { position: "absolute", margin: "0", aspectRatio: "auto" });
     overlay.append(node);
-    if (snapshot === travel && landing) {
-      node.style.zIndex = "1";
-      const landingStyle = getComputedStyle(landing);
-      animate(node, [{
-        ...position(from),
-        borderRadius: node.style.borderRadius,
-        backgroundColor: node.style.backgroundColor,
-      }, {
-        ...position(landing.getBoundingClientRect()),
-        borderRadius: landingStyle.borderRadius,
-        backgroundColor: landingStyle.backgroundColor,
-      }], duration, 0, easing);
-      animate(landing, [{ opacity: 0 }, { opacity: 0 }], duration);
-
-      const image = node.querySelector("img");
-      if (!image || image.src !== landing.querySelector("img")?.src) {
-        const addLayer = (content: HTMLElement) => {
-          const layer = document.createElement("div");
-          layer.className = "album-date-view__motion-cover-layer";
-          layer.append(...content.childNodes);
-          node.append(layer);
-          return layer;
-        };
-        const sourceLayer = addLayer(node);
-        const targetLayer = addLayer(capture(landing).node);
-        animate(sourceLayer, [{ opacity: 1 }, { opacity: 0 }], 210, 70);
-        animate(targetLayer, [{ opacity: 0 }, { opacity: 1 }], 210, 70);
-      }
-    } else {
-      fadeOut(node);
-    }
+    if (snapshot === previous.featured || snapshot === previous.compact) {
+      animate(node, [{ opacity: 1 }, { opacity: 0 }], 360);
+    } else fadeOut(node);
   }
 
-  if (landing && !travel) fadeIn(landing);
-  if (incoming) fadeIn(incoming);
+  if (hasCover) {
+    for (const preview of [featured, compact]) {
+      if (preview) animate(preview, [{ opacity: 0 }, { opacity: 1 }], 360);
+    }
+  }
   if (previous.fadeCaptions) {
     stage.querySelectorAll<HTMLElement>(previous.hasQueue ? captionSelector : `${captionSelector}, ${queueTitleSelector}`).forEach(fadeIn);
   }
@@ -128,6 +108,7 @@ export function animateAlbumCarousel(stage: HTMLElement, overlay: HTMLElement, p
     active = false;
     animations.forEach((animation) => animation.cancel());
     overlay.replaceChildren();
+    overlay.style.removeProperty("clip-path");
   };
   void Promise.allSettled(animations.map((animation) => animation.finished)).then(cleanup);
   return cleanup;

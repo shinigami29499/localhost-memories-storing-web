@@ -27,7 +27,9 @@ body,
 body {
   background-color: var(--bg);
   color: var(--text);
-  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  font-family: "DynaPuff", system-ui;
+  font-optical-sizing: auto;
+  font-variation-settings: "wdth" 100;
   font-size: 1rem;
   line-height: 1.5;
 }
@@ -73,6 +75,26 @@ textarea {
 
 button:focus-visible {
   border-color: var(--focus-ring);
+}
+
+select:focus:not(:focus-visible) {
+  border-color: var(--border-control);
+  outline: none;
+}
+
+select:focus-visible {
+  border-color: var(--focus-ring);
+}
+
+select option {
+  background-color: var(--surface-raised);
+  color: var(--text);
+}
+
+select option:checked,
+select option:hover {
+  background-color: var(--surface-hover);
+  color: var(--text);
 }
 
 :focus-visible svg {

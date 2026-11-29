@@ -1,5 +1,5 @@
-﻿import { useRef, useState, type PointerEvent } from "react";
-import { useMap } from "react-map-gl/mapbox";
+﻿import { useRef,useState,type PointerEvent } from "react";
+import { useMap } from "../components/TomTomMap";
 import { useEffect } from "react";
 
 export function useMarkerDrag(location: { latitude: number; longitude: number }, onMove: (location: { latitude: number; longitude: number }) => void, enabled = true, holdMs = 0) {
@@ -18,7 +18,7 @@ export function useMarkerDrag(location: { latitude: number; longitude: number },
   useEffect(() => {
     const element = ref.current;
     if (!element || !enabled || !map) return;
-    // Mapbox handles native mouse/touch events before React's delegated handlers.
+    // MapLibre handles native mouse/touch events before React's delegated handlers.
     const stopMapGesture = (event: MouseEvent | TouchEvent) => {
       if (event instanceof MouseEvent && event.button !== 0) return;
       event.stopPropagation();

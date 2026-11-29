@@ -80,7 +80,7 @@ export interface SavedPlacesListProps {
   onSelect: (place: Place) => void;
 }
 
-export function usePlacePageController() {
+export function usePlacePageController({ placesOnly = false } = {}) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
   const location = useLocation();
@@ -88,10 +88,12 @@ export function usePlacePageController() {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const isAdmin = ["admin", "superadmin"].includes(user?.role?.toLowerCase() ?? "");
-  const home = useHomeLocation(user?.id);
-  const view: PlaceView = location.pathname.replace(/\/$/, "").endsWith("/saved") ? "saved"
-    : location.pathname.replace(/\/$/, "").endsWith("/history") ? "history" : "map";
-  const actionBarFooter = usePageActionBarFooter();
+  const home = useHomeLocation(placesOnly ? undefined : user?.id);
+  const pathname = location.pathname.replace(/\/$/, "");
+  const view: PlaceView = pathname.endsWith("/history") ? "history"
+    : pathname.endsWith("/map") ? "map" : "saved";
+  const pageActionBarFooter = usePageActionBarFooter();
+  const actionBarFooter = placesOnly ? null : pageActionBarFooter;
   const animationsEnabled = useAnimationStore((state) => state.enabled);
   const viewTransition = useRef<{ sequence: number; animation?: Animation; entering: boolean; exit?: HTMLElement }>({ sequence: 0, entering: false });
   const [entryVersion, setEntryVersion] = useState(0);
@@ -108,13 +110,13 @@ export function usePlacePageController() {
     const footer = actionBarFooter;
     footer?.removeAttribute("data-location-view-transition");
     if (nextView === view) return;
-    const go = () => startTransition(() => { void navigate(nextView === "map" ? "/location" : `/location/${nextView}`); });
+    const go = () => startTransition(() => { void navigate(`/location/${nextView}`); });
     if (!footer || !animationsEnabled || !window.matchMedia("(max-width: 767px)").matches
       || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       go();
       return;
     }
-    const current = footer.querySelector<HTMLElement>(view === "map" ? ".page-action-bar__item > .map-navigation__toolbar" : ".page-action-bar__item > .place__action-bar");
+    const current = footer.querySelector<HTMLElement>(view === "map" ? ".page-action-bar__item > .map-action__toolbar" : ".page-action-bar__item > .place__action-bar");
     const bounds = current?.getBoundingClientRect();
     const exiting = current && bounds ? (view === "map" ? current.cloneNode(true) as HTMLElement : cloneMobileSearchFooter(footer, current, bounds)) : undefined;
     if (exiting && bounds) {
@@ -154,7 +156,7 @@ export function usePlacePageController() {
     const sequence = viewTransition.current.sequence;
     const footer = actionBarFooter;
     let frame = requestAnimationFrame(() => {
-      const incoming = actionBarFooter.querySelector<HTMLElement>(view === "map" ? ".map-navigation__toolbar" : ".place__action-bar");
+      const incoming = actionBarFooter.querySelector<HTMLElement>(view === "map" ? ".map-action__toolbar" : ".place__action-bar");
       viewTransition.current.animation?.cancel();
       footer.dataset.locationViewTransition = "entering";
       const animation = (view === "map" ? incoming : footer)?.animate(view === "map"
@@ -168,35 +170,9 @@ export function usePlacePageController() {
     });
     return () => cancelAnimationFrame(frame);
   }, [actionBarFooter, entryVersion, view]);
-  const mapSettings = useRef<PlaceMapSettings>({ scene: "3d", showMarkers: true, showPhotoMarkers: false });
+  const mapSettings = useRef<PlaceMapSettings>({ showMarkers: true, showPhotoMarkers: false });
   const saved = view !== "map";
-  const [mapStartReady, setMapStartReady] = useState(!animationsEnabled);
-  const [highlightMotionVersion, setHighlightMotionVersion] = useState(0);
   const [addToolbar, setAddToolbar] = useState<{ visible: boolean; disabled: boolean; add: () => void } | null>(null);
-  useEffect(() => {
-    if (saved) {
-      setMapStartReady(false);
-      return;
-    }
-    if (mapStartReady) return;
-    if (!animationsEnabled) {
-      setMapStartReady(true);
-      return;
-    }
-    let cancelled = false;
-    let pause: number | undefined;
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        const elements = [document.querySelector(highlightMotionVersion ? ".place__scroll-inner > .page-highlight" : ".place__view-switch"), actionBarFooter];
-        const animations = elements.flatMap((element) => element?.getAnimations({ subtree: true }) ?? [])
-          .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity);
-        void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
-          if (!cancelled) pause = window.setTimeout(() => setMapStartReady(true), 150);
-        });
-      });
-    });
-    return () => { cancelled = true; cancelAnimationFrame(frame); window.clearTimeout(pause); };
-  }, [actionBarFooter, animationsEnabled, highlightMotionVersion, mapStartReady, saved]);
   const [savedCity, setSavedCity] = useState("");
   const [savedOwner, setSavedOwner] = useState("");
   const [savedDateFrom, setSavedDateFrom] = useState("");
@@ -213,7 +189,7 @@ export function usePlacePageController() {
   const setDateFrom = view === "history" ? setHistoryDateFrom : setSavedDateFrom;
   const dateTo = view === "history" ? historyDateTo : savedDateTo;
   const setDateTo = view === "history" ? setHistoryDateTo : setSavedDateTo;
-  const hasLocationFilters = saved && !isMobile && (!!city || !!owner || !!dateFrom || !!dateTo);
+  const hasLocationFilters = !placesOnly && saved && !isMobile && (!!city || !!owner || !!dateFrom || !!dateTo);
   const [placeSearch, setPlaceSearch] = useState("");
   const debouncedSearch = useDebouncedValue(placeSearch);
   const [minimumRating, setMinimumRating] = useState(0);
@@ -227,9 +203,9 @@ export function usePlacePageController() {
   const historySentinel = useRef<HTMLDivElement>(null);
   const [photoSelection, setPhotoSelection] = useState<{ id: string; draft: PickedLocation | null; editing: boolean } | null>(null);
   const { bounds: mapBounds, update: handleMapBounds } = useMapBounds();
-  const { media: photos, query: photosQuery } = useLocations(!saved, photoSelection ? [photoSelection.id] : [], mapBounds);
+  const { media: photos, query: photosQuery } = useLocations(!placesOnly && !saved, photoSelection ? [photoSelection.id] : [], mapBounds);
   const savedPlaces = useInfinitePlaces(view === "saved" && !hasLocationFilters, debouncedSearch, debouncedRating);
-  const allPlaces = usePlaces(view === "saved" && !isMobile);
+  const allPlaces = usePlaces(!placesOnly && view === "saved" && !isMobile);
   const mapPlacesQuery = useInfiniteMapPlaces(!saved, mapBounds);
   const query = saved ? (hasLocationFilters ? allPlaces : savedPlaces) : mapPlacesQuery;
   const save = useSavePlace();
@@ -342,7 +318,7 @@ export function usePlacePageController() {
     const dismissPreview = (event: MouseEvent) => {
       if (!(event.target instanceof Element)
         || document.querySelector('[role="dialog"], [role="alertdialog"]')
-        || event.target.closest(".place__marker, .locations__marker, .locations__cluster-toggle, .place__card, .place__map-home-control, .map-navigation, .map-navigation__toolbar")) return;
+        || event.target.closest(".place__marker, .locations__marker, .locations__cluster-toggle, .place__card, .place__map-home-control, .map-action__toolbar")) return;
       clearPreview();
     };
     document.addEventListener("click", dismissPreview);
@@ -466,7 +442,7 @@ export function usePlacePageController() {
       if (!(event.target instanceof Node)
         || document.querySelector('[role="dialog"], [role="alertdialog"]')
         || workspaceRef.current?.contains(event.target)
-        || (event.target instanceof Element && event.target.closest(".place__notice, .map-navigation, .map-navigation__toolbar"))) return;
+        || (event.target instanceof Element && event.target.closest(".place__notice, .map-action__toolbar"))) return;
       if (editor || manualHomePick || photoSelection) cancel();
     };
     window.addEventListener("keydown", escape);
@@ -542,5 +518,5 @@ export function usePlacePageController() {
     if (editor?.id === placeToDelete.id) setEditor(null);
     showToast.delete(t("Place deleted."));
   };
-  return { t, location, isMobile, user, home, view, animationsEnabled, requestView, mapSettings, saved, mapStartReady, setMapStartReady, setHighlightMotionVersion, addToolbar, setAddToolbar, city, setCity, owner, setOwner, dateFrom, setDateFrom, dateTo, setDateTo, hasLocationFilters, placeSearch, setPlaceSearch, minimumRating, historySearch, setHistorySearch, historyMinimumRating, activeRating, setActiveRating, historySentinel, photoSelection, setPhotoSelection, handleMapBounds, photos, photosQuery, savedPlaces, mapPlacesQuery, query, save, remove, checkInMutation, removeVisitMutation, editor, setEditor, editorOpen, setEditorOpen, selectedId, setSelectedId, detailsOpen, setDetailsOpen, visitHistory, historyQuery, historyVisits, formError, setFormError, placeToDelete, setPlaceToDelete, confirmingDetailDeleteId, setConfirmingDetailDeleteId, placeToMove, setPlaceToMove, moveConfirmationOpen, setMoveConfirmationOpen, workspaceRef, manualHomePick, setManualHomePick, homeRelocationDraft, setHomeRelocationDraft, homeMoveConfirmationOpen, setHomeMoveConfirmationOpen, homeDialogOpen, setHomeDialogOpen, confirmHomeRemoval, setConfirmHomeRemoval, photoMoveConfirmationOpen, setPhotoMoveConfirmationOpen, places, filteredPlaces, cityOptions, ownerOptions, homePicking, selected, selectedVisits, selectedPhoto, photoRelocating, canEdit, canChangeMarker, mapPlaces, clearPreview, canMovePhoto, selectPhoto, movePhoto, confirmPhotoMove, pickHome, confirmHomeRelocation, cancelHomePick, startHomePick, openHomeDialog, removeHomeLocation, checkIn, removeVisit, startEdit, selectPlace, pickOnMap, cancelMapPick, movePlace, deletePlace, confirmMove, submit, confirmDelete };
+  return { t, location, isMobile, user, home, view, animationsEnabled, requestView, mapSettings, saved, addToolbar, setAddToolbar, city, setCity, owner, setOwner, dateFrom, setDateFrom, dateTo, setDateTo, hasLocationFilters, placeSearch, setPlaceSearch, minimumRating, historySearch, setHistorySearch, historyMinimumRating, activeRating, setActiveRating, historySentinel, photoSelection, setPhotoSelection, handleMapBounds, photos, photosQuery, savedPlaces, mapPlacesQuery, query, save, remove, checkInMutation, removeVisitMutation, editor, setEditor, editorOpen, setEditorOpen, selectedId, setSelectedId, detailsOpen, setDetailsOpen, visitHistory, historyQuery, historyVisits, formError, setFormError, placeToDelete, setPlaceToDelete, confirmingDetailDeleteId, setConfirmingDetailDeleteId, placeToMove, setPlaceToMove, moveConfirmationOpen, setMoveConfirmationOpen, workspaceRef, manualHomePick, setManualHomePick, homeRelocationDraft, setHomeRelocationDraft, homeMoveConfirmationOpen, setHomeMoveConfirmationOpen, homeDialogOpen, setHomeDialogOpen, confirmHomeRemoval, setConfirmHomeRemoval, photoMoveConfirmationOpen, setPhotoMoveConfirmationOpen, places, filteredPlaces, cityOptions, ownerOptions, homePicking, selected, selectedVisits, selectedPhoto, photoRelocating, canEdit, canChangeMarker, mapPlaces, clearPreview, canMovePhoto, selectPhoto, movePhoto, confirmPhotoMove, pickHome, confirmHomeRelocation, cancelHomePick, startHomePick, openHomeDialog, removeHomeLocation, checkIn, removeVisit, startEdit, selectPlace, pickOnMap, cancelMapPick, movePlace, deletePlace, confirmMove, submit, confirmDelete };
 }

@@ -11,9 +11,9 @@ Build a small, coherent palette with perceptually balanced shades, clear elevati
 
 ## Project defaults
 
-- Use `--mobile-bg` from `Frontend/apps/mobile/src/theme/mobile-theme.css` for mobile page backgrounds. It is warm gray `#eae7e3` in light mode and shares the raised fill `#1c1c1c` in dark mode.
-- Use `--mobile-surface-raised` for neutral raised surfaces. Its dark-mode fill is `#1c1c1c`.
-- Distinguish same-layer controls by their fill. Home's borderless notification and menu buttons use white in light mode and `#1c1c1c` in dark mode.
+- Use `--mobile-bg` from `Frontend/apps/mobile/src/theme/mobile-theme.css` for mobile page backgrounds. It is warm gray `#eae7e3` in light mode and `#1c1c1c` in dark mode.
+- Use `--mobile-surface-raised` for neutral raised surfaces. Its dark-mode fill is `#101010`.
+- Distinguish same-layer controls by their fill. Home's borderless notification and menu buttons use white in light mode and `#101010` in dark mode.
 - Use a uniform border lighter than the box fill for bordered boxes in dark mode. On Home, keep the username, icons, and current navigation label prominent. Use readable secondary contrast for the role and inactive tabs.
 
 ## Hover states

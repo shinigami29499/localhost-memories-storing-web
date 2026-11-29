@@ -1,8 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { Marker, useMap } from "react-map-gl/mapbox";
-import { AnimateIcon } from "../../../components/animate-ui/icons/icon";
-import { Home } from "../../../components/animate-ui/icons/home";
-import { ConfirmationDialog, showToast } from "../../../components/ui";
+import { useEffect,useRef,useState } from "react";
+import { useMap } from "./TomTomMap";
+import { showToast } from "../../../components/ui";
 import { useLocale } from "../../../context/LocaleContext";
 import { useAuthStore } from "../../../store/authStore";
 import { useHomeLocation } from "../hooks/useHomeLocation";
@@ -19,7 +17,7 @@ interface Props {
   onRelocate?: (location: HomeLocation) => void;
 }
 
-import type { PointerEvent as ReactPointerEvent, MouseEvent as ReactMouseEvent, KeyboardEvent as ReactKeyboardEvent } from "react";
+import type { PointerEvent as ReactPointerEvent,MouseEvent as ReactMouseEvent,KeyboardEvent as ReactKeyboardEvent } from "react";
 
 export function useHomeMarkerController({ location, variant, onClick, onHoverChange, onSelectionChange, onDragChange, onRelocate }: Props) {
   const { current: map } = useMap();
@@ -76,7 +74,7 @@ export function useHomeMarkerController({ location, variant, onClick, onHoverCha
   const resetGesture = () => {
     cancelHold();
     suppressClick.current = true;
-    // Replace the Mapbox marker to discard its native pending drag listeners.
+    // Replace the MapLibre marker to discard its native pending drag listeners.
     gestureVersion.current += 1;
     setMarkerVersion(gestureVersion.current);
   };

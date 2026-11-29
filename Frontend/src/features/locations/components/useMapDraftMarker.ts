@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { useMap } from "react-map-gl/mapbox";
+import { useEffect,useState } from "react";
+import { useMap } from "./TomTomMap";
 import type { PickedLocation } from "../../media/types";
 
 type DragEvent = { lngLat: { wrap: () => { lat: number; lng: number } } };

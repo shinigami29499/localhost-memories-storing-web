@@ -34,19 +34,19 @@ export function LocationEditor({ media, draft, onChange, onSaved, onCancel }: Pr
       <p className="locations__hint">{t("Locations are visible to everyone who can view the photo.")}</p>
       <div ref={actionsRef} className="locations__actions" data-compact={compactActions}>
         <Button type="submit" disabled={!draft} busy={mutation.isPending}
-          aria-label={saveLabel} title={saveLabel}>
+          aria-label={saveLabel}>
           {!mutation.isPending && <Check size={20} aria-hidden="true" />}
           <span className="locations__action-label">{saveLabel}</span>
         </Button>
         {media.location && (
           <Button type="button" variant="secondary" disabled={mutation.isPending}
-            aria-label={removeLabel} title={removeLabel} onClick={() => setConfirming("remove")}>
+            aria-label={removeLabel} onClick={() => setConfirming("remove")}>
             <Trash2 size={20} aria-hidden="true" />
             <span className="locations__action-label">{removeLabel}</span>
           </Button>
         )}
         <Button type="button" variant="secondary" disabled={mutation.isPending}
-          aria-label={cancelLabel} title={cancelLabel} onClick={onCancel}>
+          aria-label={cancelLabel} onClick={onCancel}>
           <X size={20} aria-hidden="true" />
           <span className="locations__action-label">{cancelLabel}</span>
         </Button>

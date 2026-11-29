@@ -23,13 +23,13 @@ import { LocaleProvider } from "@/context/LocaleContext";
 import { ToastProvider, showToast } from "@/components/ui";
 import { useLocale } from "@/context/LocaleContext";
 import { MobileSessionReplacedDialog } from "./MobileSessionReplacedDialog";
-import { isMobileAlbumDetail, rememberMobilePageEntry, useMobileBack } from "./layout/mobilePageNavigation";
+import { useMobileBack } from "./layout/mobilePageNavigation";
 import { MobilePageLoadingOverlay } from "./layout/MobilePageLoadingOverlay";
-import { StartupLoadingBoundary, StartupLoadingSignal } from "@/features/ui-resources/StartupLoadingBoundary";
-import { RouteLoadingProvider, useRouteLoadingOverlay } from "@/features/ui-resources/useRouteLoadingOverlay";
+import { StartupLoadingBoundary, StartupLoadingSignal, useDismissStartupOnNavigation } from "@/features/ui-resources/StartupLoadingBoundary";
 
 import { uiRoute } from "@/features/ui-resources/uiRoute";
 import { MobileGalleryLayout } from "./gallery/MobileGalleryLayout";
+import { MobileSearchLayout } from "./layout/MobileSearchLayout";
 const albumsRoute = uiRoute("MobileAlbumsPage.tsx", () => import("./gallery/MobileAlbumsPage").then((module) => module.MobileAlbumsPage));
 const albumDetailRoute = uiRoute("MobileAlbumPage.tsx", () => import("./gallery/MobileAlbumPage").then((module) => module.MobileAlbumPage));
 const usersRoute = uiRoute("MobileUsersPage.tsx", () => import("./users/MobileUsersPage").then((module) => module.MobileUsersPage));
@@ -40,12 +40,6 @@ const AuthenticatedLayout = lazy(registerUiModule("App navigation", () => import
 const loginRoute = uiRoute("MobileLoginPage.tsx", () => import("./MobileLoginPage").then((module) => module.LoginPage));
 const registerRoute = uiRoute("MobileRegisterPage.tsx", () => import("./MobileRegisterPage").then((module) => module.RegisterPage));
 
-function skipMobileRouteOverlay(from: string, to: string) {
-  const albumList = /^\/album\/?$/;
-  return (albumList.test(from) && isMobileAlbumDetail(to))
-    || (isMobileAlbumDetail(from) && albumList.test(to));
-}
-
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -55,14 +49,6 @@ const queryClient = new QueryClient({
     },
   },
 });
-
-function PublicPages() {
-  const { path: overlayPath, exiting } = useRouteLoadingOverlay();
-  return <>
-    <Outlet />
-    {overlayPath && <MobilePageLoadingOverlay key={overlayPath} pathname={overlayPath} pageTransition complete={exiting} />}
-  </>;
-}
 
 function LegacyLocationRedirect() {
   const location = useLocation();
@@ -89,6 +75,8 @@ const routes: RouteObject[] = [
         ),
         children: [
           { path: "/", ...uiRoute("MobileHomePage.tsx", () => import("./MobileHomePage").then((module) => module.HomePage)) },
+          { path: "/notifications", ...uiRoute("MobileNotificationsPage.tsx", () => import("./MobileNotificationsPage").then((module) => module.MobileNotificationsPage)) },
+          { path: "/notifications/settings", element: <Navigate replace to="/notifications" /> },
           {
             element: <MobileGalleryLayout />,
             children: [
@@ -132,11 +120,20 @@ const routes: RouteObject[] = [
           { path: "/upload", ...uiRoute("MobileUploadPage.tsx", () => import("./uploads/MobileUploadPage").then((module) => module.MobileUploadPage)) },
           { path: "/location/travel", ...uiRoute("MobileTravelPage.tsx", () => import("./places/MobileTravelPage").then((module) => module.MobileTravelPage)) },
           {
-            path: "/location",
-            ...uiRoute("MobilePlacePage.tsx", () => import("./places/MobilePlacePage").then((module) => module.MobilePlacePage)),
+            element: <MobileSearchLayout />,
             children: [
-              { path: "saved" },
-              { path: "history" },
+              {
+                path: "/location",
+                ...uiRoute("MobilePlacePage.tsx", () => import("./places/MobilePlacePage").then((module) => module.MobilePlacePage)),
+                children: [
+                  { path: "map" },
+                  { path: "saved" },
+                  { path: "history" },
+                ],
+              },
+              { path: "/user", ...usersRoute },
+              { path: "/user/pending", ...usersRoute },
+              { path: "/user/blocked", ...usersRoute },
             ],
           },
           { path: "/location/place", element: <LegacyLocationRedirect /> },
@@ -150,9 +147,6 @@ const routes: RouteObject[] = [
           { path: "/food", element: <Navigate replace to="/location" /> },
           { path: "/location/food", element: <Navigate replace to="/location" /> },
           { path: "/place", element: <Navigate replace to="/location" /> },
-          { path: "/user", ...usersRoute },
-          { path: "/user/pending", ...usersRoute },
-          { path: "/user/blocked", ...usersRoute },
           { path: "/users", element: <LegacyUserRedirect to="/user" /> },
           { path: "/users/pending", element: <LegacyUserRedirect to="/user/pending" /> },
           { path: "/users/blocked", element: <LegacyUserRedirect to="/user/blocked" /> },
@@ -160,7 +154,6 @@ const routes: RouteObject[] = [
         ],
       },
       {
-        element: <PublicPages />,
         children: [
           { path: "/login", ...loginRoute, errorElement: errorPage },
           { path: "/register", ...registerRoute, errorElement: errorPage },
@@ -176,12 +169,6 @@ let router: ReturnType<typeof createBrowserRouter> | undefined;
 function getRouter() {
   if (router) return router;
   router = createBrowserRouter(routes, { future: { v7_relativeSplatPath: true } });
-  let previousLocation = router.state.location;
-  router.subscribe(({ location, historyAction }) => {
-    if (location.key === previousLocation.key) return;
-    rememberMobilePageEntry(previousLocation, location, historyAction === "POP");
-    previousLocation = location;
-  });
   return router;
 }
 
@@ -191,6 +178,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
 }
 
 function RouteNotifications() {
+  useDismissStartupOnNavigation();
   const location = useLocation();
   const navigate = useNavigate();
   const goBack = useMobileBack();
@@ -205,20 +193,9 @@ function RouteNotifications() {
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
-    const listener = CapacitorApp.addListener("backButton", () => {
-      if (useAuthStore.getState().accessToken && location.pathname !== "/login" && location.pathname !== "/register") {
-        goBack();
-        return;
-      }
-      const historyIndex = window.history.state?.idx;
-      if (typeof historyIndex === "number" && historyIndex > 0) {
-        navigate(-1);
-      } else if (location.pathname !== "/") {
-        navigate("/", { replace: true });
-      }
-    });
+    const listener = CapacitorApp.addListener("backButton", goBack);
     return () => { void listener.then((handle) => handle.remove()); };
-  }, [location.pathname, navigate, goBack]);
+  }, [goBack]);
 
   useEffect(() => {
     const state = location.state as { authToast?: { type: "login" | "logout"; username?: string } } | null;
@@ -232,7 +209,7 @@ function RouteNotifications() {
     void navigate(location.pathname + location.search + location.hash, { replace: true, state: remainingState });
   }, [location, navigate, t]);
 
-  return <RouteLoadingProvider skipTransition={skipMobileRouteOverlay}><Outlet /></RouteLoadingProvider>;
+  return <Outlet />;
 }
 
 /** Session must carry the admin role; non-admins fall back to Home. */

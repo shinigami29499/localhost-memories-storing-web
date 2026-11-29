@@ -6,19 +6,16 @@ import { useAuthStore } from "../../../store/authStore";
 import type { AuthUser } from "../../auth/types";
 import { userService } from "../services/userService";
 
-export function useAvatarPicker(user: AuthUser) {
+export function useAvatarPicker(user: AuthUser, savedBatch?: number) {
   const { t } = useLocale();
   const queryClient = useQueryClient();
-  const [batch, setBatch] = useState(0);
+  const [browsedBatch, setBatch] = useState<number | null>(null);
+  const batch = browsedBatch ?? savedBatch ?? 0;
   const [draft, setDraft] = useState<string | null>(null);
   const savedSeed = user.avatarSeed ?? user.id;
   const selectedSeed = draft ?? savedSeed;
-  const seeds = [
-    savedSeed,
-    ...Array.from({ length: 8 }, (_, index) => `${user.id}:avatar:${batch}:${index}`)
-      .filter((seed) => seed !== savedSeed)
-      .slice(0, 7),
-  ];
+  const batchSeeds = Array.from({ length: 8 }, (_, index) => `${user.id}:avatar:${batch}:${index}`);
+  const seeds = [savedSeed, ...batchSeeds.filter((seed) => seed !== savedSeed).slice(0, 7)];
   const save = useMutation({
     mutationFn: userService.setAvatar,
     onMutate: () => queryClient.cancelQueries({ queryKey: ["profile", user.id] }),
@@ -27,6 +24,7 @@ export function useAvatarPicker(user: AuthUser) {
       useAuthStore.getState().updateUser(updated);
       queryClient.setQueryData(["profile", updated.id], updated);
       setDraft(null);
+      if (savedBatch !== undefined) setBatch(null);
       showToast.success(t("Avatar saved."));
       for (const key of ["users", "admin-users", "albums", "places"]) {
         void queryClient.invalidateQueries({ queryKey: [key] });
@@ -38,5 +36,5 @@ export function useAvatarPicker(user: AuthUser) {
   const submit = () => {
     if (selectedSeed !== savedSeed && !save.isPending) save.mutate(selectedSeed);
   };
-  return { t, batch, setBatch, savedSeed, selectedSeed, seeds, save, select, submit };
+  return { t, batch, setBatch, savedSeed, selectedSeed, seeds, batchSeeds, save, select, submit };
 }

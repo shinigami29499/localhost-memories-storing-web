@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
-import { Marker } from "react-map-gl/mapbox";
-import { usePlaceClusterMarkerController, type PlaceClusterMarkerProps } from "@/features/place/components/PlaceMapShared";
+import { Marker } from "@/features/locations/components/TomTomMap";
+import { usePlaceClusterMarkerController,type PlaceClusterMarkerProps } from "@/features/place/components/PlaceMapShared";
 import { MobilePlaceMarker as PlaceMarker } from "./MobilePlaceMarker";
 
 export function MobilePlaceClusterMarker(props: PlaceClusterMarkerProps) {
@@ -43,7 +43,7 @@ export function MobilePlaceClusterMarker(props: PlaceClusterMarkerProps) {
         <span className="place__cluster-count" aria-label={toggleLabel}>{count}</span>
       )}
       {expanded && pageCount > 1 && <button type="button" className="place__cluster-next"
-        aria-label={t("Show next markers")} title={t("Show next markers")}
+        aria-label={t("Show next markers")}
         onClick={(event) => { event.stopPropagation(); setPage((current) => (current + 1) % pageCount); }}>
         {currentPage + 1}/{pageCount} ›
       </button>}

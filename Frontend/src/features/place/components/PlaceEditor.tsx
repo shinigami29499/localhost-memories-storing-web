@@ -79,7 +79,6 @@ export function PlaceEditor({
               style={{ "--marker-color": color } as CSSProperties}
               aria-pressed={values.markerColor === color}
               aria-label={t("Select {color}", { color })}
-              title={color}
               disabled={busy}
               onClick={() => onChange({ ...values, markerColor: color })}
             />

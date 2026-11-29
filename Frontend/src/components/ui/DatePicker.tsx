@@ -153,7 +153,6 @@ export function DatePicker({ value, onChange, label, placeholder, className, com
                     type="button"
                     className="date-picker__icon-button"
                     aria-label={t("Previous month")}
-                    title={t("Previous month")}
                     onClick={() => setFocusedDate(addMonths(focusedDate, -1))}
                   >
                     <ChevronLeftIcon size={18} aria-hidden="true" />
@@ -164,7 +163,6 @@ export function DatePicker({ value, onChange, label, placeholder, className, com
                     type="button"
                     className="date-picker__icon-button"
                     aria-label={t("Next month")}
-                    title={t("Next month")}
                     onClick={() => setFocusedDate(addMonths(focusedDate, 1))}
                   >
                     <ChevronRightIcon size={18} aria-hidden="true" />
@@ -175,7 +173,7 @@ export function DatePicker({ value, onChange, label, placeholder, className, com
 
             <div className="date-picker__weekdays" aria-hidden="true">
               {weekdays.map((weekday) => (
-                <span key={weekday.long} title={weekday.long}>{weekday.short}</span>
+                <span key={weekday.long}>{weekday.short}</span>
               ))}
             </div>
 

@@ -9,11 +9,6 @@
   --ui-progress-fill: var(--mobile-primary);
 }
 
-.mobile-page-body > .mobile-page-loading {
-  z-index: 101;
-  padding-block-end: var(--mobile-nav-clearance);
-}
-
 :root[data-mobile-theme="dark"] .mobile-page-loading {
   --ui-progress-track: var(--mobile-border-subtle);
 }
@@ -28,7 +23,5 @@
   color: var(--mobile-text);
 }
 
-.mobile-page-loading__icon { display: grid; place-items: center; min-block-size: 3rem; }
-.mobile-page-loading .ui-resource-progress__title { font-size: 1.5rem; }
-.mobile-page-loading :is(progress, .ui-resource-progress__meter) { block-size: .25rem; }
+.mobile-page-loading progress { block-size: .25rem; }
 .mobile-page-loading[data-complete] { pointer-events: none; }

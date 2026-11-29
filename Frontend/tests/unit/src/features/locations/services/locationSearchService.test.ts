@@ -1,16 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { searchLocations } from "../../../../../../src/features/locations/services/locationSearchService";
 
+vi.mock(import("../../../../../../src/features/locations/services/tomTomConfig"), async (importOriginal) => ({
+  ...await importOriginal(),
+  tomTomKey: "fixture-key",
+}));
+
 const feature = {
-  type: "Feature",
-  geometry: { type: "Point", coordinates: [105.854041, 21.0283334] },
-  properties: { name: "Hà Nội", city: "Hà Nội", country: "Việt Nam" },
+  id: "hanoi",
+  position: { lon: 105.854041, lat: 21.0283334 },
+  address: { freeformAddress: "Hanoi, Vietnam" },
 };
 
 describe("searchLocations", () => {
   const fetch = vi.fn();
   const respond = (features: unknown[]) => fetch.mockResolvedValue({
-    ok: true, json: async () => ({ type: "FeatureCollection", features }),
+    ok: true, json: async () => ({ results: features }),
   });
 
   beforeEach(() => {
@@ -22,23 +27,25 @@ describe("searchLocations", () => {
     vi.unstubAllGlobals();
   });
 
-  it("searches Photon without an API key or application credentials and preserves coordinate order", async () => {
+  it("searches TomTom without application credentials and preserves coordinate order", async () => {
     expect(await searchLocations("  Hanoi & cafes  ")).toEqual([{
-      id: "photon:0:105.854041,21.0283334",
+      id: "hanoi",
       latitude: 21.0283334,
       longitude: 105.854041,
-      placeName: "Hà Nội, Việt Nam",
+      placeName: "Hanoi, Vietnam",
     }]);
     const [url, options] = fetch.mock.calls[0];
-    expect(url.origin).toBe("https://photon.komoot.io");
-    expect(url.pathname).toBe("/api/");
-    expect([...url.searchParams]).toEqual([["q", "Hanoi & cafes"], ["limit", "5"]]);
+    expect(url.origin).toBe("https://api.tomtom.com");
+    expect(url.pathname).toBe("/search/2/search/Hanoi%20%26%20cafes.json");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      key: "fixture-key", typeahead: "true", limit: "5", countrySet: "VN", language: "vi-VN",
+    });
     expect(options.credentials).toBe("omit");
     expect(options.headers).toBeUndefined();
   });
 
   it("includes street and house number to distinguish places with the same name", async () => {
-    respond([{ ...feature, properties: { name: "Cafe", housenumber: "12", street: "Main Street", city: "Hanoi" } }]);
+    respond([{ ...feature, poi: { name: "Cafe" }, address: { freeformAddress: "12 Main Street, Hanoi" } }]);
     expect(await searchLocations("Cafe")).toEqual([expect.objectContaining({
       placeName: "Cafe, 12 Main Street, Hanoi",
     })]);
@@ -58,19 +65,19 @@ describe("searchLocations", () => {
 
   it.each([
     null,
-    { ...feature, geometry: { type: "LineString", coordinates: [105, 21] } },
-    { ...feature, geometry: { type: "Point", coordinates: [181, 21] } },
-    { ...feature, geometry: { type: "Point", coordinates: [105, -91] } },
-    { ...feature, geometry: { type: "Point", coordinates: ["105", 21] } },
-    { ...feature, geometry: { type: "Point", coordinates: [105, NaN] } },
-    { ...feature, properties: {} },
+    { ...feature, position: null },
+    { ...feature, position: { lon: 181, lat: 21 } },
+    { ...feature, position: { lon: 105, lat: -91 } },
+    { ...feature, position: { lon: "105", lat: 21 } },
+    { ...feature, position: { lon: 105, lat: NaN } },
+    { ...feature, address: {} },
   ])("rejects malformed provider features instead of selecting an invalid point", async (invalid) => {
     respond([invalid]);
     await expect(searchLocations("Hanoi")).rejects.toThrow("invalid response");
   });
 
   it("rejects malformed response collections", async () => {
-    fetch.mockResolvedValue({ ok: true, json: async () => ({ features: {} }) });
+    fetch.mockResolvedValue({ ok: true, json: async () => ({ results: {} }) });
     await expect(searchLocations("Hanoi")).rejects.toThrow("invalid response");
   });
 

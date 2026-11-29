@@ -19,9 +19,9 @@ test("mobile location map action stays inset from the main area and exits toward
     return route.fulfill({ json: [] });
   });
   await page.route("**/hubs/**", (route) => route.abort());
-  await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.fulfill({ json: route.request().url().includes("/styles/v1/") ? { version: 8, sources: {}, layers: [] } : {} }));
+  await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.fulfill({ json: route.request().url().includes("/assets/styles/") ? { version: 8, sources: {}, layers: [] } : {} }));
   await page.goto("/location");
-  const action = page.locator(".page-action-bar__item > .map-navigation__toolbar--add");
+  const action = page.locator(".page-action-bar__item > .map-action__toolbar--add");
   await expect(action.getByRole("button", { name: "Add" })).toBeVisible();
   await expect(action).toHaveCSS("border-top-width", "2px");
   const surface = await page.evaluate(() => {
@@ -52,18 +52,18 @@ test("mobile location map action stays inset from the main area and exits toward
     const original = Element.prototype.animate;
     Element.prototype.animate = function (frames, options) {
       if (this.hasAttribute("data-collapsing-bar") && Array.isArray(frames)) (window as Window & { exitFrames: Keyframe[][] }).exitFrames.push(frames);
-      if (this.classList.contains("map-navigation__toolbar") && Array.isArray(frames)) (window as Window & { enterFrames: Keyframe[][] }).enterFrames.push(frames);
-      if (Array.isArray(frames) && frames[0]?.height && (this.hasAttribute("data-collapsing-bar") || this.classList.contains("map-navigation__toolbar"))) {
+      if (this.classList.contains("map-action__toolbar") && Array.isArray(frames)) (window as Window & { enterFrames: Keyframe[][] }).enterFrames.push(frames);
+      if (Array.isArray(frames) && frames[0]?.height && (this.hasAttribute("data-collapsing-bar") || this.classList.contains("map-action__toolbar"))) {
         const style = getComputedStyle(this);
         (window as Window & { outlineSamples: { width: string; color: string }[] }).outlineSamples.push({ width: style.borderTopWidth, color: style.borderTopColor });
       }
-      if ((this.classList.contains("map-navigation__toolbar") || this.classList.contains("page-action-bar")) && Array.isArray(frames)) {
+      if ((this.classList.contains("map-action__toolbar") || this.classList.contains("page-action-bar")) && Array.isArray(frames)) {
         (window as Window & { viewFrames: { kind: string; time: number; frames: Keyframe[] }[] }).viewFrames.push({ kind: this.classList.contains("page-action-bar") ? "search" : "map", time: performance.now(), frames });
       }
       if (this.classList.contains("page-action-bar") && Array.isArray(frames) && frames[0]?.transform === "translateY(100%)") {
         const start = performance.now();
         const sample = () => {
-          (window as Window & { ghostSamples: { time: number; count: number; html: string }[] }).ghostSamples.push({ time: performance.now() - start, count: document.querySelectorAll("[data-collapsing-bar], [data-exiting], .page-action-bar__item > .map-navigation__toolbar").length, html: document.querySelector("[data-collapsing-bar], [data-exiting], .page-action-bar__item > .map-navigation__toolbar")?.outerHTML.slice(0, 250) ?? "" });
+          (window as Window & { ghostSamples: { time: number; count: number; html: string }[] }).ghostSamples.push({ time: performance.now() - start, count: document.querySelectorAll("[data-collapsing-bar], [data-exiting], .page-action-bar__item > .map-action__toolbar").length, html: document.querySelector("[data-collapsing-bar], [data-exiting], .page-action-bar__item > .map-action__toolbar")?.outerHTML.slice(0, 250) ?? "" });
           if (performance.now() - start < 400) requestAnimationFrame(sample);
         };
         requestAnimationFrame(sample);
@@ -126,20 +126,20 @@ test("mobile location map action stays inset from the main area and exits toward
     animation.playState === "running" && animation.effect?.getTiming().iterations !== Infinity).length)).toBe(0);
   await page.evaluate(() => { (window as Window & { enterFrames: Keyframe[][]; exitFrames: Keyframe[][] }).enterFrames = []; (window as Window & { exitFrames: Keyframe[][] }).exitFrames = []; });
   await marker.dispatchEvent("click");
-  const selected = page.locator(".page-action-bar__item > .map-navigation__toolbar:not(.map-navigation__toolbar--add)");
-  await expect(selected.getByRole("button", { name: "Navigate" })).toBeVisible();
-  await expect.poll(async () => Math.round((await selected.boundingBox())!.height)).toBe(124);
-  await expect.poll(() => page.evaluate(() => (window as Window & { enterFrames: Keyframe[][] }).enterFrames.map((frames) => [frames[0]?.height, frames.at(-1)?.height]))).toContainEqual(["44px", "124px"]);
-  await expect(selected.getByRole("button", { name: "Navigate" }).locator("svg")).toBeVisible();
+  const selected = page.locator(".page-action-bar__item > .map-action__toolbar:not(.map-action__toolbar--add)");
+  await expect(selected.getByRole("button", { name: "Edit" })).toBeVisible();
+  await expect.poll(async () => Math.round((await selected.boundingBox())!.height)).toBe(84);
+  await expect.poll(() => page.evaluate(() => (window as Window & { enterFrames: Keyframe[][] }).enterFrames.map((frames) => [frames[0]?.height, frames.at(-1)?.height]))).toContainEqual(["44px", "84px"]);
+  await expect(selected.getByRole("button", { name: "Edit" }).locator("svg")).toBeVisible();
   await selected.getByRole("button", { name: "Cancel" }).click();
   await expect(action.getByRole("button", { name: "Add" })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => (window as Window & { exitFrames: Keyframe[][] }).exitFrames.some((frames) => frames[0]?.height === "124px" && frames.at(-1)?.height === "44px"))).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as Window & { exitFrames: Keyframe[][] }).exitFrames.some((frames) => frames[0]?.height === "84px" && frames.at(-1)?.height === "44px"))).toBe(true);
   const outlines = await page.evaluate(() => (window as Window & { outlineSamples: { width: string; color: string }[] }).outlineSamples);
   expect(outlines.length).toBeGreaterThanOrEqual(2);
   expect(outlines.every((outline) => outline.width === "2px" && outline.color === surface)).toBe(true);
 });
 
-test("mobile map waits for highlight motion and matches action sizing to map controls", async ({ page }) => {
+test("highlight motion keeps the canvas mounted and matches action sizing to map controls", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
     localStorage.setItem("shinigacim-auth", JSON.stringify({ state: { user: { id: "u1", username: "viewer", role: "admin", status: "active", createdAt: "" }, accessToken: "test", refreshToken: "test" }, version: 0 }));
@@ -150,18 +150,20 @@ test("mobile map waits for highlight motion and matches action sizing to map con
     return route.fulfill({ json: path === "/api/place/home-location" ? null : path.endsWith("/page") || path === "/api/place/travel/map" || path.startsWith("/api/library/album/media") ? { page: 1, offset: 0, limit: 30, total: 0, items: [], hasMore: false } : [] });
   });
   await page.route("**/hubs/**", (route) => route.abort());
-  await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.fulfill({ json: route.request().url().includes("/styles/v1/") ? { version: 8, sources: {}, layers: [] } : {} }));
+  await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.fulfill({ json: route.request().url().includes("/assets/styles/") ? { version: 8, sources: {}, layers: [] } : {} }));
   await page.goto("/location");
   const overlay = page.locator(".place__map-panel > .map-loading-overlay");
   await expect(page.locator(".page-highlight__toggle")).toBeVisible();
   await expect(overlay).toHaveCount(0);
+  const canvas = page.locator(".maplibregl-canvas");
+  await canvas.evaluate((element) => element.setAttribute("data-loaded-canvas", "true"));
   const toggle = page.locator(".page-highlight__toggle");
   await toggle.click();
-  await expect(overlay).toBeVisible();
+  await expect(canvas).toHaveAttribute("data-loaded-canvas", "true");
   await toggle.click();
-  await expect(overlay).toBeVisible();
+  await expect(canvas).toHaveAttribute("data-loaded-canvas", "true");
   await expect(overlay).toHaveCount(0);
-  const action = page.locator(".page-action-bar__item > .map-navigation__toolbar--add");
+  const action = page.locator(".page-action-bar__item > .map-action__toolbar--add");
   for (const [width, height] of [[320, 844], [390, 844], [390, 700], [640, 844], [641, 844], [767, 1024]]) {
     await page.setViewportSize({ width, height });
     await expect(overlay).toHaveCount(0);
@@ -184,6 +186,6 @@ test("mobile map waits for highlight motion and matches action sizing to map con
     await expect(action).toHaveCSS("padding", "0px");
     await expect(action).toHaveCSS("border-top-width", "2px");
     await expect(action.getByRole("button", { name: "Add" }).locator("svg")).toHaveCSS("width", width <= 640 ? "18px" : "20px");
-    expect(await action.evaluate((element) => element.closest(".mapboxgl-map, .map-controls"))).toBeNull();
+    expect(await action.evaluate((element) => element.closest(".maplibregl-map, .map-controls"))).toBeNull();
   }
 });

@@ -14,8 +14,8 @@ test("location action hover matches gallery", async ({ page }) => {
     return route.fulfill({ json: [] });
   });
   await page.route("**/hubs/**", (route) => route.abort());
-  await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.fulfill({ json:
-    route.request().url().includes("/styles/v1/") ? { version: 8, sources: {}, layers: [] } : {},
+  await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.fulfill({ json:
+    route.request().url().includes("/assets/styles/") ? { version: 8, sources: {}, layers: [] } : {},
   }));
 
   const colors = async (selector: string) => {
@@ -32,7 +32,7 @@ test("location action hover matches gallery", async ({ page }) => {
   await page.goto("/album");
   const gallery = await colors('.page-action-bar button[aria-label="New album"]');
   await page.goto("/location");
-  const location = await colors('.map-navigation__toolbar button[aria-label="Add"]');
+  const location = await colors('.map-action__toolbar button[aria-label="Add"]');
   expect(location.background).toBe(gallery.background);
   expect(location.color).toBe(gallery.color);
   expect(location.icon).toBe(gallery.icon);

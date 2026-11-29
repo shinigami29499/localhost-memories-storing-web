@@ -6,6 +6,7 @@ import { labelDayButton } from "react-day-picker";
 import { Button } from "@/components/ui/Button";
 import { Calendar } from "@/components/ui/calendar";
 import { SelectField } from "@/components/ui/SelectField";
+import { SheetHandle } from "@/components/ui/SheetHandle";
 import { useLocale } from "@/context/LocaleContext";
 import type { useInfiniteAlbums } from "../hooks/useAlbums";
 import "./album-date-sheet.css";
@@ -94,7 +95,7 @@ export function AlbumDateSheet({ today, selectedDate, albumDateCounts, history, 
         }}
         onTouchCancel={() => { touchStart.current = null; }}>
         <header className="album-date-sheet__header">
-          <span className="album-date-sheet__handle" aria-hidden="true" />
+          <SheetHandle />
           <h2 ref={title} id={titleId} tabIndex={-1}>{t("Select date")}</h2>
         </header>
         <div ref={scrollBody} className="album-date-sheet__body" aria-busy={pending}>

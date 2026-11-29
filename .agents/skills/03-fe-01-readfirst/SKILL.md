@@ -69,7 +69,8 @@ Preserve existing mobile navigation, action-bar animations, desktop sidebar beha
 - Pressable buttons use the shared smooth press-and-release scale feedback in `Frontend/src/utils/buttonPressMotion.ts`. Preserve other control transitions, and disable the feedback when Interface motion is off or reduced motion is requested.
 - Toasts use semantic palettes in `src/components/ui/toast.css`: red for error and delete, amber for warning, green for success, and blue for information. Pair a pale background and border with darker readable text and a solid accent icon.
 - Use `var(--surface-hover)` for neutral hover and focus highlights. The app has one light theme and five authored UI colors in `src/styles/global.css`; keep selected and destructive states distinct through text, icons, and boundaries.
-- Row-level actions are icon buttons with descriptive `aria-label` and `title`; show a spinner while busy. Hide decorative icons from assistive technology.
+- Row-level actions are icon buttons with descriptive accessible names. Show a spinner while busy. Hide decorative icons from assistive technology.
+- Add mobile tooltips only when explicitly requested, including native `title` hover hints. Show essential guidance inline.
 - For Delete inside an existing dialog, confirm inline: replace its action row with narrow Cancel and a solid destructive action, and show the target and consequence below. Focus Cancel and disable both actions while deleting; do not open another dialog.
 - Do not define a component inside another component's body.
 - Keep comments limited to necessary facts or non-obvious constraints.
@@ -91,7 +92,7 @@ Preserve existing mobile navigation, action-bar animations, desktop sidebar beha
 
 At widths up to 767px, reuse `PageActionBar` and its existing mobile transitions. Keep desktop behavior unchanged.
 
-- Gallery, Albums, Trash, album detail, and map navigation use a compact vertical icon bar, 12px from the main area's right and bottom edges. Put the primary/add action at the bottom. Use accessible labels and titles, and preserve the surface-colored outer border throughout motion.
+- Gallery, Albums, Trash, album detail, and map navigation use a compact vertical icon bar, 12px from the main area's right and bottom edges. Put the primary/add action at the bottom. Use accessible names and preserve the surface-colored outer border throughout motion.
 - When a vertical bar gains actions, expand upward from its bottom; when it loses actions, collapse downward. When the whole bar leaves, slide it right; when it enters, slide it left. Keep its border intact during expansion and collapse.
 - Saved, History, and Users use a horizontal search bar. Slide it upward from fully behind the bottom navigation on entry and downward behind it on exit. Keep its width stable; do not expose a sliver above the navigation before entry.
 - Between Saved, History, and Users, keep the same horizontal search bar visually continuous; do not animate its replacement or leave a blank frame. Saved-to-History and History-to-Saved also keep the bar in place.

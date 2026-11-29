@@ -204,6 +204,7 @@ public class ApplicationDbContext(
             entity.HasQueryFilter(item => item.DeletedAt == null);
         });
 
+
         modelBuilder.Entity<CollectionFavorite>(entity =>
         {
             entity.HasOne(favorite => favorite.Collection)

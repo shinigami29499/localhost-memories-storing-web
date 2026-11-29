@@ -1,9 +1,9 @@
 .album-date-view {
   --album-date-width: 40rem;
-  --album-date-gutter: clamp(1rem, 5vw, 1.5rem);
+  --album-date-gutter: clamp(.5rem, 2.5vw, .75rem);
   --album-date-gap: clamp(.25rem, 1vw, .5rem);
-  --album-page-fill: var(--mobile-bg, #1c1c1c);
-  --album-layer-fill: var(--mobile-surface-raised, #303030);
+  --album-page-fill: var(--mobile-bg, var(--bg, #1c1c1c));
+  --album-layer-fill: var(--mobile-surface-raised, var(--surface-raised, #080808));
   --album-frame-padding-inline: .75rem;
   --album-frame-padding-block: .75rem;
   --album-contrast-fill: #f5f5f5;
@@ -112,7 +112,7 @@
   align-content: center;
   justify-items: center;
   gap: .125rem;
-  padding: .875rem .125rem .625rem;
+  padding: .875rem 0.125rem .625rem;
   border: 1px solid var(--album-layer-fill);
   border-radius: .75rem;
   background: var(--album-layer-fill);
@@ -193,17 +193,13 @@
 }
 
 .album-date-view__body[data-has-queue] {
-  --album-preview-width: calc(min(100cqw, var(--album-date-width)) - 2 * (var(--album-date-gutter) + var(--album-frame-padding-inline)));
+  --album-preview-width: calc(min(100cqw, var(--album-date-width)) - 2 * var(--album-date-gutter));
   --album-cover-height: calc(var(--album-preview-width) / (var(--album-preview-ratio)));
   --album-header-height: max(3rem, calc(var(--album-title-size) * 1.15 + .25rem + .875rem * 1.35));
   grid-template-rows: minmax(0, 1fr) var(--album-queue-height);
   max-block-size: calc(var(--album-cover-height) + var(--album-header-height) +
-    2 * (var(--album-stage-padding) + var(--album-slot-gap) + var(--album-frame-padding-block)) +
-    var(--album-queue-height) + var(--mobile-nav-clearance, 0px) + var(--album-contributors-height, 0px));
-}
-
-.album-date-view__body:has(.album-date-card--featured .album-date-card__contributors-wrap[data-expanded]) {
-  --album-contributors-height: 3.25rem;
+    2 * (var(--album-stage-padding) + var(--album-slot-gap)) + var(--album-frame-padding-block) +
+    var(--album-queue-height) + var(--mobile-nav-clearance, 0px));
 }
 
 .album-date-view__body:not([data-has-queue]) > :is(.empty-state, .error-state) {
@@ -231,7 +227,7 @@
 
 .album-date-view__main-frame {
   display: grid;
-  grid-row: 1;
+  grid-area: 1 / 1;
   min-block-size: 0;
 }
 
@@ -249,6 +245,9 @@
 .album-date-view__sub-frame[inert] {
   grid-area: auto;
 }
+
+.album-date-view__main-frame[data-entrance-placeholder] { grid-area: 1 / 1; pointer-events: none; }
+.album-date-view__sub-frame[data-entrance-placeholder] { grid-area: 1 / 1 / 3 / 2; pointer-events: none; }
 
 .album-date-view__queue-title {
   grid-area: 1 / 1 / 2 / -1;
@@ -290,11 +289,6 @@
   overflow: clip;
 }
 
-.album-date-view__motion-cover-layer {
-  position: absolute;
-  inset: 0;
-}
-
 .album-date-card {
   display: grid;
   min-inline-size: 0;
@@ -304,10 +298,9 @@
 }
 
 .album-date-card--featured {
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
   min-block-size: 0;
   gap: 0;
-  padding: var(--album-frame-padding-block) var(--album-frame-padding-inline);
   border-radius: 1rem;
   background: var(--album-layer-fill);
   box-shadow: var(--album-frame-shadow);
@@ -319,7 +312,8 @@
   align-items: center;
   gap: var(--album-slot-gap);
   min-block-size: 3rem;
-  margin-block-end: var(--album-slot-gap);
+  margin-block: var(--album-frame-padding-block) var(--album-slot-gap);
+  margin-inline: var(--album-frame-padding-inline);
 }
 
 .album-date-card__actions {
@@ -392,7 +386,8 @@
   letter-spacing: -.025em;
 }
 
-.album-date-card__owner {
+.album-date-card__owner,
+.album-date-card__byline {
   display: block;
   color: var(--text-muted);
   font-size: .875rem;
@@ -400,6 +395,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.album-date-card__metadata-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: .375rem;
+  vertical-align: -.125em;
 }
 
 .album-date-card__text [data-slot="swapping-text"] {
@@ -426,17 +429,21 @@
 }
 
 .album-date-card--featured .album-date-card__preview-slot {
-  container-type: size;
   position: relative;
   z-index: 1;
   display: grid;
-  place-items: start center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   min-block-size: 0;
 }
 
+.album-date-card--featured :is(.album-date-card__preview, .album-date-card__contributors-wrap) {
+  grid-area: 1 / 1;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: 1rem;
+}
+
 .album-date-card--featured .album-date-card__preview {
-  inline-size: min(100%, calc(100cqh * (var(--album-preview-ratio))));
-  border-radius: .75rem;
   background: var(--album-layer-fill);
 }
 
@@ -451,7 +458,7 @@
   justify-content: center;
   gap: .5rem;
   block-size: 100%;
-  padding: .5rem;
+  padding: .5rem 0.5rem;
   color: var(--text-muted);
   font-size: .8125rem;
   text-align: center;
@@ -471,7 +478,7 @@
 @container (max-height: 4.5rem) {
   .album-date-card__cover-placeholder {
     gap: .25rem;
-    padding: .25rem;
+    padding: .25rem 0.25rem;
     font-size: .6875rem;
     line-height: 1.1;
   }
@@ -564,14 +571,15 @@
   inset: 0;
 }
 
-.album-date-card__text[data-cover-pending] > :is(.album-date-card__name, .album-date-card__owner),
+.album-date-card__text[data-cover-pending] > :is(.album-date-card__name, .album-date-card__owner, .album-date-card__byline),
 .album-date-card__preview[data-cover-pending] > img {
   opacity: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-motion="on"] .album-date-view :is(.album-date-card__text, .album-date-card__preview):not([data-cover-pending])
-    > :is(.album-date-card__name, .album-date-card__owner, img) {
+  :root[data-motion="on"] .album-date-view .album-date-card__text:not([data-cover-pending])
+    > :is(.album-date-card__name, .album-date-card__owner, .album-date-card__byline),
+  :root[data-motion="on"] .album-date-view .album-date-card__preview:not([data-cover-pending]) > img {
     transition: opacity 200ms ease-in-out;
   }
 }
@@ -666,24 +674,40 @@
   }
 }
 
-.album-date-card__contributors-wrap { position: relative; max-block-size: 0; overflow: clip; }
-.album-date-card__contributors-wrap[data-expanded] { z-index: 2; max-block-size: 3.25rem; overflow: visible; }
-.album-date-card__contributors { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 0; padding: .75rem .125rem 0; transform: translateY(-100%); }
-.album-date-card__media-counts { display: flex; flex-wrap: wrap; gap: .25rem .75rem; min-width: 0; color: var(--text-muted); font-size: .75rem; }
+.album-date-card__contributors-wrap {
+  z-index: 1;
+  display: grid;
+  align-items: end;
+  overflow: clip;
+  pointer-events: none;
+}
+.album-date-card__contributors {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: 1.5rem 0.75rem .5rem;
+}
+.album-date-card__media-counts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .25rem;
+  min-width: 0;
+  color: var(--album-cover-foreground, var(--text-muted));
+  text-shadow: var(--album-cover-text-shadow, none);
+  font-size: .75rem;
+}
 .album-date-card__media-counts > span { display: inline-flex; align-items: center; gap: .25rem; white-space: nowrap; }
 .album-date-card__media-counts svg { width: .875rem; height: .875rem; }
-.album-date-card__media-counts strong { color: var(--text); }
+.album-date-card__media-counts strong { color: var(--album-cover-foreground, var(--text)); }
 .album-date-card__media-counts [data-slot="sliding-number-display"] { overflow: hidden; }
-.album-date-card__avatar-group { margin-inline-start: auto; flex: none; isolation: isolate; }
-.album-date-card__avatar-group > [data-slot="tooltip-trigger"] + [data-slot="tooltip-trigger"] { margin-inline-start: -.5rem; }
+.album-date-card__avatar-group { position: relative; margin-inline-start: auto; flex: none; isolation: isolate; }
+.album-date-card__avatar-group > [data-slot="tooltip-trigger"] + [data-slot="tooltip-trigger"] { margin-inline-start: -.875rem; }
 /* Animate UI sets the resting stack order inline. */
 .album-date-card__avatar-group > [data-slot="tooltip-trigger"]:focus-within {
   z-index: 6 !important;
 }
-@media (hover: hover) {
-  .album-date-card__avatar-group > [data-slot="tooltip-trigger"]:hover { z-index: 7 !important; }
-}
-.album-date-card__contributors-wrap[data-expanded] .album-date-card__contributors { transform: translateY(0); }
 .album-date-card__contributor {
   display: grid;
   place-items: center;
@@ -694,13 +718,12 @@
   border-radius: 50%;
   background: transparent;
   cursor: pointer;
+  pointer-events: auto;
 }
 .album-date-card__contributor-avatar.user-avatar {
-  box-sizing: border-box;
   width: 2.25rem;
   height: 2.25rem;
-  border: 2px solid var(--album-layer-fill);
-  border-radius: 50%;
+  border-color: var(--album-cover-shadow-color);
   font-size: .625rem;
 }
 .album-date-card__contributor:focus-visible { outline: none; }
@@ -708,16 +731,25 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
-.project-tooltip.album-date-card__contributor-tooltip { position: relative; width: max-content; pointer-events: none; }
+.album-date-card__contributor-tooltip {
+  position: relative;
+  z-index: 2147483647;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 1rem));
+  padding: .375rem 0.625rem;
+  border-radius: .375rem;
+  background: #f5f5f5;
+  color: #222;
+  font-size: .75rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+:root[data-mobile-theme="light"] .album-date-card__contributor-tooltip { background: #222; color: #f5f5f5; }
 .album-date-card__contributor-tooltip-arrow { width: .625rem; height: .625rem; fill: #f5f5f5; }
 :root[data-mobile-theme="light"] .album-date-card__contributor-tooltip-arrow { fill: #222; }
 [data-slot="tooltip-overlay"]:has(> .album-date-card__contributor-tooltip) { pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) {
   :root[data-motion="on"] .album-date-view__body { transition: max-block-size 200ms ease; }
-  :root[data-motion="on"] .album-date-card__contributors-wrap { transition: max-block-size 200ms ease, overflow 0s; }
-  :root[data-motion="on"] .album-date-card__contributors-wrap[data-expanded] { transition: max-block-size 200ms ease, overflow 0s 200ms; }
-  :root[data-motion="on"] .album-date-card__contributors { transition: transform 200ms ease; }
-}
-@media (max-height: 420px) and (min-width: 32rem) {
-  .album-date-card--featured .album-date-card__contributors-wrap { grid-column: 1 / -1; }
 }

@@ -13,7 +13,7 @@ test("location action bar exits continuously when opening Home", async ({ page }
     return route.fulfill({ json: [] });
   });
   await page.route("**/hubs/**", (route) => route.abort());
-  await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.fulfill({ json: route.request().url().includes("/styles/v1/") ? { version: 8, sources: {}, layers: [] } : {} }));
+  await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.fulfill({ json: route.request().url().includes("/assets/styles/") ? { version: 8, sources: {}, layers: [] } : {} }));
   await page.goto("/location");
   await expect(page.getByRole("button", { name: "Add", exact: true })).toBeVisible();
   await page.waitForTimeout(400);
@@ -22,7 +22,7 @@ test("location action bar exits continuously when opening Home", async ({ page }
     (window as Window & { exitSamples: typeof samples }).exitSamples = samples;
     const start = performance.now();
     const sample = () => {
-      const element = document.querySelector<HTMLElement>("[data-collapsing-bar], .page-action-bar__item > .map-navigation__toolbar");
+      const element = document.querySelector<HTMLElement>("[data-collapsing-bar], .page-action-bar__item > .map-action__toolbar");
       const rect = element?.getBoundingClientRect();
       const style = element && getComputedStyle(element);
       const parent = element?.parentElement && getComputedStyle(element.parentElement);

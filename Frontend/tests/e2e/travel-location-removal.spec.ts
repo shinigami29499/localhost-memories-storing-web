@@ -25,8 +25,8 @@ test("owner can remove a located photo's location from its desktop deep link", a
     return route.fulfill({ json: [] });
   });
   await page.route("**/hubs/**", (route) => route.abort());
-  await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.fulfill({
-    json: route.request().url().includes("/styles/v1/") ? { version: 8, sources: {}, layers: [] } : {},
+  await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.fulfill({
+    json: route.request().url().includes("/assets/styles/") ? { version: 8, sources: {}, layers: [] } : {},
   }));
   await page.goto("/location/travel?mediaId=photo");
   const remove = page.getByRole("button", { name: "Remove location" });
@@ -65,8 +65,8 @@ test("other users cannot remove a photo location", async ({ page }) => {
     return route.fulfill({ json: [] });
   });
   await page.route("**/hubs/**", (route) => route.abort());
-  await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.fulfill({
-    json: route.request().url().includes("/styles/v1/") ? { version: 8, sources: {}, layers: [] } : {},
+  await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.fulfill({
+    json: route.request().url().includes("/assets/styles/") ? { version: 8, sources: {}, layers: [] } : {},
   }));
   await page.goto("/location/travel?mediaId=photo");
   await expect(page.getByText("Only the uploader or an administrator can change this location.")).toBeVisible();
@@ -90,8 +90,8 @@ test("owner can reach the editor from a focused photo marker", async ({ page }) 
     return route.fulfill({ json: [] });
   });
   await page.route("**/hubs/**", (route) => route.abort());
-  await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.fulfill({
-    json: route.request().url().includes("/styles/v1/") ? { version: 8, sources: {}, layers: [] } : {},
+  await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.fulfill({
+    json: route.request().url().includes("/assets/styles/") ? { version: 8, sources: {}, layers: [] } : {},
   }));
   await page.goto("/location/travel?focusMediaId=photo");
   await page.getByRole("button", { name: "photo.jpg", exact: true }).click();
@@ -116,8 +116,8 @@ test("web phone retains read-only photo locations", async ({ page }) => {
     return route.fulfill({ json: [] });
   });
   await page.route("**/hubs/**", (route) => route.abort());
-  await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.fulfill({
-    json: route.request().url().includes("/styles/v1/") ? { version: 8, sources: {}, layers: [] } : {},
+  await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.fulfill({
+    json: route.request().url().includes("/assets/styles/") ? { version: 8, sources: {}, layers: [] } : {},
   }));
   await page.goto("/location/travel?focusMediaId=photo");
   await page.getByRole("button", { name: "photo.jpg", exact: true }).click();
@@ -150,14 +150,14 @@ test("owner can retry a failed move to a changed map coordinate", async ({ page 
     return route.fulfill({ json: [] });
   });
   await page.route("**/hubs/**", (route) => route.abort());
-  await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.fulfill({
-    json: route.request().url().includes("/styles/v1/") ? { version: 8, sources: {}, layers: [] } : {},
+  await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.fulfill({
+    json: route.request().url().includes("/assets/styles/") ? { version: 8, sources: {}, layers: [] } : {},
   }));
   await page.goto("/location/travel?mediaId=photo");
   const coordinate = page.locator(".locations__picked strong").last();
   await expect(coordinate).toHaveText("0.000000, 0.000000", { timeout: 15_000 });
   await expect(page.getByRole("button", { name: "Confirm", exact: true })).toBeEnabled();
-  await page.locator(".mapboxgl-canvas").click({ position: { x: 100, y: 100 }, force: true });
+  await page.locator(".maplibregl-canvas").click({ position: { x: 100, y: 100 }, force: true });
   await expect(coordinate).not.toHaveText("0.000000, 0.000000");
   await page.getByRole("button", { name: "Confirm", exact: true }).click();
   const dialog = page.getByRole("alertdialog", { name: "Move this photo?" });

@@ -38,7 +38,6 @@ export function MobilePlaceDialog({ title, icon, subtitle, subtitleSecondLine, c
                   <Dialog.Close
                     className="place__dialog-close"
                     aria-label={t("Cancel action")}
-                    title={t("Cancel action")}
                     disabled={closeDisabled}
                   >
                     <XIcon size={20} aria-hidden="true" />

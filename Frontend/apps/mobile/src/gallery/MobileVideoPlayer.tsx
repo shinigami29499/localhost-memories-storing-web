@@ -11,6 +11,7 @@ import { timeLabel, useVideoPlayer, type VideoPlayerProps } from "@/features/med
 import { useAnimationStore } from "@/store/animationStore";
 
 const CONTROLS_IDLE_MS = 3000;
+const VOLUME_IDLE_MS = 3000;
 const SEEK_RESET_MS = 300;
 
 function VideoTime({ value, animated }: { value: number; animated: boolean }) {
@@ -30,9 +31,10 @@ export interface MobileVideoAudio {
 }
 
 export function MobileVideoPlayer({
-  immersive = false, audio, poster, stage, startTime = 0, ...props
+  immersive = false, audio, poster, stage, startTime = 0, onSurfaceTap, ...props
 }: VideoPlayerProps & {
   immersive?: boolean; audio?: MobileVideoAudio; poster?: string; stage?: HTMLElement | null; startTime?: number;
+  onSurfaceTap?: (toggleControls: () => void) => void;
 }) {
   const { src, name, onError } = props;
   const {
@@ -43,19 +45,25 @@ export function MobileVideoPlayer({
   const motionEnabled = useAnimationStore((state) => state.enabled);
   const animate = motionEnabled && !reduceMotion;
   const previousSrc = useRef(src);
+  const soundControls = useRef<HTMLDivElement>(null);
   const [surfaceHost] = useState(() => immersive ? document.createElement("div") : null);
   const [fullscreen, setFullscreen] = useState(false);
   const [localVolume, setLocalVolume] = useState(100);
   const [controlsShown, setControlsShown] = useState(true);
   const [activity, setActivity] = useState(0);
-  const [controlPointer, setControlPointer] = useState<number | null>(null);
+  const [controlPointer, setControlPointer] = useState<{ id: number; onVolume: boolean } | null>(null);
   const [keyboardFocus, setKeyboardFocus] = useState(false);
+  const [volumeActivity, setVolumeActivity] = useState(0);
+  const [volumeShown, setVolumeShown] = useState(false);
+  const [volumeKeyboardFocus, setVolumeKeyboardFocus] = useState(false);
   const [resettingSeek, setResettingSeek] = useState(false);
   const [failedSource, setFailedSource] = useState<string>();
   const fullView = immersive || fullscreen;
   const controlsVisible = !fullView || controlsShown;
   const muted = audio?.muted ?? localMuted;
   const volume = audio?.volume ?? localVolume;
+  const volumeVisible = fullView && !muted && volumeShown;
+  const volumeDragging = controlPointer?.onVolume ?? false;
   const VolumeIcon = muted || volume === 0 ? VolumeX : volume < 50 ? Volume1 : Volume2;
   const PlaybackIcon = playing ? Pause : Play;
   const FullscreenIcon = fullscreen ? Minimize : Maximize;
@@ -89,7 +97,9 @@ export function MobileVideoPlayer({
   useEffect(() => {
     if (immersive) return;
     const update = () => {
-      setFullscreen(document.fullscreenElement === player.current);
+      const enteredFullscreen = document.fullscreenElement === player.current;
+      setFullscreen(enteredFullscreen);
+      if (enteredFullscreen) setVolumeShown(false);
       showControls();
     };
     document.addEventListener("fullscreenchange", update);
@@ -103,9 +113,27 @@ export function MobileVideoPlayer({
   }, [activity, controlPointer, fullView, keyboardFocus, playing]);
 
   useEffect(() => {
+    if (!volumeVisible || volumeDragging || volumeKeyboardFocus) return;
+    const timer = window.setTimeout(() => setVolumeShown(false), VOLUME_IDLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [volumeActivity, volumeDragging, volumeKeyboardFocus, volumeVisible]);
+
+  useEffect(() => {
+    if (!volumeVisible) return;
+    const dismissOutside = (event: MouseEvent) => {
+      const control = event.target instanceof Element && event.target.closest(".mobile-video-player__volume, button");
+      if (control && soundControls.current?.contains(control)) return;
+      setVolumeShown(false);
+      setVolumeKeyboardFocus(false);
+    };
+    document.addEventListener("click", dismissOutside, true);
+    return () => document.removeEventListener("click", dismissOutside, true);
+  }, [volumeVisible]);
+
+  useEffect(() => {
     if (controlPointer === null) return;
     const release = (event: PointerEvent) => {
-      if (event.pointerId === controlPointer) setControlPointer(null);
+      if (event.pointerId === controlPointer.id) setControlPointer(null);
     };
     const blur = () => setControlPointer(null);
     window.addEventListener("pointerup", release, true);
@@ -128,7 +156,17 @@ export function MobileVideoPlayer({
     setActivity((previous) => previous + 1);
   }
 
-  function toggleSound() {
+  function showVolume() {
+    setVolumeShown(true);
+    setVolumeActivity((previous) => previous + 1);
+  }
+
+  function handleSound() {
+    if (fullView && !muted && !volumeVisible) {
+      showVolume();
+      return;
+    }
+    if (muted) showVolume();
     if (!audio) {
       onToggleMute();
       return;
@@ -140,13 +178,20 @@ export function MobileVideoPlayer({
   function changeVolume(level: number) {
     if (audio) audio.onChange(level, muted);
     else setLocalVolume(level);
+    showVolume();
     showControls();
+  }
+
+  function handleSurfaceClick() {
+    if (immersive && onSurfaceTap) onSurfaceTap(toggleControls);
+    else if (fullView) toggleControls();
+    else togglePlay();
   }
 
   const surface = (
     <>
       <video ref={video} src={src} poster={poster} preload="metadata" playsInline aria-label={name} muted={muted}
-        onClick={fullView ? toggleControls : togglePlay} onError={() => {
+        onClick={handleSurfaceClick} onError={() => {
           setFailedSource(src);
           onError?.();
         }} onLoadedMetadata={(event) => {
@@ -177,7 +222,10 @@ export function MobileVideoPlayer({
         onPointerDownCapture={(event) => {
           if (!fullView || !event.isPrimary || event.button !== 0) return;
           setKeyboardFocus(false);
-          setControlPointer(event.pointerId);
+          const onVolume = event.target instanceof Element &&
+            event.target.closest(".mobile-video-player__volume") !== null;
+          if (onVolume) setVolumeKeyboardFocus(false);
+          setControlPointer({ id: event.pointerId, onVolume });
         }}
         onPointerMove={fullView ? showControls : undefined} onClick={fullView ? showControls : undefined}
         onFocus={(event) => {
@@ -209,10 +257,14 @@ export function MobileVideoPlayer({
               <VideoTime value={current} animated={fullView && animate} /> / <VideoTime value={end} animated={fullView && animate} />
             </span>
           </div>
-          <div className="mobile-video-player__sound">
-            {fullView && !muted && (
+          <div className="mobile-video-player__sound" ref={soundControls}>
+            {fullView && (
               <Slider.Root className="mobile-video-player__volume" value={volume} min={0} max={100} step={1}
-                orientation="vertical" thumbAlignment="edge" onValueChange={changeVolume}>
+                data-visible={volumeVisible} aria-hidden={!volumeVisible} inert={!volumeVisible}
+                orientation="vertical" thumbAlignment="edge" onValueChange={changeVolume}
+                onPointerMove={showVolume}
+                onFocus={(event) => setVolumeKeyboardFocus(controlPointer === null && event.target.matches(":focus-visible"))}
+                onBlur={() => setVolumeKeyboardFocus(false)}>
                 <Slider.Control className="mobile-video-player__volume-control">
                   <Slider.Track className="mobile-video-player__volume-track">
                     <Slider.Indicator className="mobile-video-player__seek-fill" />
@@ -221,7 +273,8 @@ export function MobileVideoPlayer({
                 </Slider.Control>
               </Slider.Root>
             )}
-            <IconButton onClick={toggleSound} aria-label={t(muted ? "Unmute video" : "Mute video")}>
+            <IconButton onClick={handleSound} aria-expanded={fullView ? volumeVisible : undefined}
+              aria-label={t(muted ? "Unmute video" : fullView && !volumeVisible ? "Video volume" : "Mute video")}>
               <VolumeIcon />
             </IconButton>
           </div>

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
-import { Marker } from "react-map-gl/mapbox";
-import { usePhotoClusterMarkerController, type PhotoClusterMarkerProps } from "@/features/locations/components/LocationMapShared";
+import { Marker } from "@/features/locations/components/TomTomMap";
+import { usePhotoClusterMarkerController,type PhotoClusterMarkerProps } from "@/features/locations/components/LocationMapShared";
 import { photoMarkerColor } from "@/features/locations/components/LocationMapShared";
 import { MobilePhotoMarkerItem as PhotoMarkerItem } from "./MobilePhotoMarkerItem";
 
@@ -37,7 +37,7 @@ export function MobilePhotoClusterMarker(props: PhotoClusterMarkerProps) {
         <span className="locations__cluster-count" aria-label={t("{count} photos here", { count })}>{count}</span>
       )}
       {expanded && pageCount > 1 && <button type="button" className="place__cluster-next"
-        aria-label={t("Show next markers")} title={t("Show next markers")}
+        aria-label={t("Show next markers")}
         onClick={(event) => { event.stopPropagation(); setPage((current) => (current + 1) % pageCount); }}>
         {currentPage + 1}/{pageCount} ›
       </button>}

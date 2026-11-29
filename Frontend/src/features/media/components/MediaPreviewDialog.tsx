@@ -127,7 +127,6 @@ export function MediaPreviewDialog(props: MediaPreviewDialogProps) {
         type="button"
         className="viewer-icon-btn media-lightbox__close"
         aria-label={t("Close image preview")}
-        title={t("Close image preview")}
         onClick={close}
       >
         <X size={20} aria-hidden="true" />
@@ -142,7 +141,6 @@ export function MediaPreviewDialog(props: MediaPreviewDialogProps) {
               type="button"
               className="viewer-icon-btn media-preview-dialog__action"
               aria-label={t(imageCopied ? "Image copied" : "Copy image")}
-              title={t(imageCopied ? "Image copied" : "Copy image")}
               aria-busy={copyingImage || undefined}
               disabled={copyingImage}
               onClick={(event) => {
@@ -175,7 +173,6 @@ export function MediaPreviewDialog(props: MediaPreviewDialogProps) {
             type="button"
             className="viewer-icon-btn media-preview-dialog__action media-preview-dialog__album-action"
             aria-label={t("Save to album")}
-            title={t("Save to album")}
             aria-pressed={inAlbum}
             aria-busy={albums.isPending || undefined}
             onClick={() => setAlbumDialogOpen(true)}
@@ -194,7 +191,6 @@ export function MediaPreviewDialog(props: MediaPreviewDialogProps) {
               type="button"
               className="viewer-icon-btn media-preview-dialog__action"
               aria-label={t(current.location ? "View photo location" : "Set photo location")}
-              title={t(current.location ? "View photo location" : "Set photo location")}
               onClick={goToLocation}
             >
               <MapPin

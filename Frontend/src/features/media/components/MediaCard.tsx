@@ -38,7 +38,6 @@ export function MediaCard({
               type="button"
               className="viewer-icon-btn media-card__open-video"
               aria-label={t("Open media preview")}
-              title={t("Open media preview")}
               onClick={() => onOpen(media.id)}
             >
               <Eye size={18} aria-hidden="true" />
@@ -51,7 +50,6 @@ export function MediaCard({
             type="button"
             className="media-card__open"
             aria-label={t("Open media preview")}
-            title={t("Open media preview")}
             onClick={() => onOpen(media.id)}
           >
             <img className="media-card__preview" src={mediaPreviewUrl(media.id)} alt={media.originalFilename} loading="lazy" decoding="async" />
@@ -73,7 +71,6 @@ export function MediaCard({
               type="button"
               className={`media-card__favorite${media.isFavorited ? " media-card__favorite--active" : ""}`}
               aria-label={t(media.isFavorited ? "Remove from favorites" : "Add to favorites")}
-              title={t(media.isFavorited ? "Remove from favorites" : "Add to favorites")}
               aria-busy={favoriteBusy || undefined}
               disabled={favoriteDisabled || favoriteBusy}
               onClick={() => onToggleFavorite(media.id, media.isFavorited)}

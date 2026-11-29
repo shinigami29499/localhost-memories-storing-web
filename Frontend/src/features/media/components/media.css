@@ -35,7 +35,11 @@
   height: 100%;
   overflow: hidden;
   pointer-events: none;
-  background: linear-gradient(120deg, var(--surface), var(--surface-raised), var(--surface));
+  background: var(--surface-raised);
+}
+
+.media-tile__motion[data-preview-placeholder] {
+  background: color-mix(in srgb, var(--surface-raised), var(--text) 22%);
 }
 
 .media-tile__type {

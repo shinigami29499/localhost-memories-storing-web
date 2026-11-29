@@ -7,7 +7,7 @@
 }
 
 .mobile-gallery-page .gallery-page__fixed-layout {
-  --gallery-gutter: 20px;
+  --gallery-gutter: 10px;
   padding-top: 16px;
 }
 

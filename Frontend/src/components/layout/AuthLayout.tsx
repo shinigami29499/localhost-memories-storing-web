@@ -26,7 +26,7 @@ export function AuthLayout({ children, showSettings = true }: { children: ReactN
         <div className="login__header-actions control-bar">
           <LanguageToggleButton />
           {showSettings ? (
-            <button type="button" className="login__settings-button control-bar__action" aria-label={t("Settings")} title={t("Settings")}
+            <button type="button" className="login__settings-button control-bar__action" aria-label={t("Settings")}
               onClick={() => setSettingsOpen(true)}>
               <Settings size={18} aria-hidden="true" />
             </button>

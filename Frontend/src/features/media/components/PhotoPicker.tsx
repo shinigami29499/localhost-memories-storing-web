@@ -60,7 +60,7 @@ export function PhotoPicker(props: PhotoPickerProps) {
                       {images.map((image) => (
                         <button key={image.id} ref={picked?.id === image.id ? selectedRef : undefined} type="button"
                           className="place-picker__item" aria-pressed={picked?.id === image.id}
-                          aria-label={image.originalFilename} title={image.originalFilename}
+                          aria-label={image.originalFilename}
                           disabled={busy || (full && !selectedIds.includes(image.id))}
                           onClick={() => setPicked(image)}>
                           <img src={mediaPreviewUrl(image.id)} alt="" loading="lazy" />

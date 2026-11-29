@@ -25,8 +25,7 @@ import { SessionReplacedDialog } from "@/features/auth/SessionReplacedDialog";
 import { GalleryLayout } from "./pages/gallery/GalleryLayout";
 import { uiRoute, useUiRouteProgress } from "@/features/ui-resources/uiRoute";
 import { UiResourceProgress } from "@/features/ui-resources/UiResourceProgress";
-import { StartupLoadingBoundary, StartupLoadingSignal } from "@/features/ui-resources/StartupLoadingBoundary";
-import { RouteLoadingProvider, useRouteLoadingOverlay, useRouteOverlayFade } from "@/features/ui-resources/useRouteLoadingOverlay";
+import { StartupLoadingBoundary, StartupLoadingSignal, useDismissStartupOnNavigation } from "@/features/ui-resources/StartupLoadingBoundary";
 
 const ErrorPage = lazy(registerUiModule("Error page", () => import("./pages/ErrorPage").then((module) => ({ default: module.ErrorPage }))));
 const errorPage = <Suspense fallback={<main role="alert">Page unavailable.</main>}><ErrorPage /></Suspense>;
@@ -58,23 +57,12 @@ function LegacyLocationRedirect() {
   return <Navigate replace to="/location" state={location.state} />;
 }
 
-function WebUiRouteFallback({ pathname = window.location.pathname, complete = false, pageTransition }: {
-  pathname?: string; complete?: boolean; pageTransition?: boolean;
-}) {
+function WebUiRouteFallback({ complete }: { complete: boolean }) {
   const { t } = useLocale();
-  const progress = useUiRouteProgress(pathname);
-  const overlayRef = useRouteOverlayFade(Boolean(pageTransition && complete));
-  return <div ref={overlayRef} className="ui-resource-loading ui-resource-loading--public" data-complete={complete || undefined} aria-hidden={complete || undefined}>
-    <UiResourceProgress key={pathname} label={t("Loading page...")} loaded={progress?.loaded} total={progress?.total} stepped complete={complete} pageTransition={pageTransition} />
+  const progress = useUiRouteProgress(window.location.pathname);
+  return <div className="ui-resource-loading ui-resource-loading--public" data-complete={complete || undefined} aria-hidden={complete || undefined}>
+    <UiResourceProgress label={t("Loading page...")} loaded={progress?.loaded} total={progress?.total} stepped complete={complete} />
   </div>;
-}
-
-function PublicPages() {
-  const { path: overlayPath, exiting } = useRouteLoadingOverlay();
-  return <>
-    <Outlet />
-    {overlayPath && <WebUiRouteFallback pathname={overlayPath} pageTransition complete={exiting} />}
-  </>;
 }
 
 /** / is the protected Home page; unauthenticated visitors land on /login or /register. */
@@ -121,6 +109,7 @@ const routes: RouteObject[] = [
             path: "/location",
             ...PlacePage,
             children: [
+              { path: "map" },
               { path: "saved" },
               { path: "history" },
             ],
@@ -143,7 +132,6 @@ const routes: RouteObject[] = [
         ],
       },
       {
-        element: <PublicPages />,
         children: [
           { path: "/login", ...loginRoute, errorElement: errorPage },
           { path: "/register", ...registerRoute, errorElement: errorPage },
@@ -168,6 +156,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
 }
 
 function RouteNotifications() {
+  useDismissStartupOnNavigation();
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useLocale();
@@ -204,7 +193,7 @@ function RouteNotifications() {
     void navigate(location.pathname + location.search + location.hash, { replace: true, state: remainingState });
   }, [location, navigate, t]);
 
-  return <RouteLoadingProvider><Outlet /></RouteLoadingProvider>;
+  return <Outlet />;
 }
 
 /** Session must carry the admin role; non-admins fall back to Home. */

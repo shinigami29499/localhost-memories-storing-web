@@ -3,7 +3,7 @@
   place-items: center;
   min-block-size: 100dvh;
   padding: 1.25rem;
-  background: var(--mobile-bg, var(--surface));
+  background: var(--mobile-bg, var(--bg));
   color: var(--text);
 }
 

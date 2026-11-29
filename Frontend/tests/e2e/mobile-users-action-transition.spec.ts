@@ -17,7 +17,7 @@ test("mobile Users and Locations action bars transition in sequence", async ({ p
     return route.fulfill({ json: [] });
   });
   await page.route("**/hubs/**", (route) => route.abort());
-  await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.fulfill({ json: route.request().url().includes("/styles/v1/") ? { version: 8, sources: {}, layers: [] } : {} }));
+  await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.fulfill({ json: route.request().url().includes("/assets/styles/") ? { version: 8, sources: {}, layers: [] } : {} }));
   await page.goto("/location/saved");
   await expect(page.getByRole("searchbox", { name: "Search saved places" })).toBeVisible();
   await page.evaluate(() => {
@@ -26,7 +26,7 @@ test("mobile Users and Locations action bars transition in sequence", async ({ p
     (window as Window & { verticalExits: { right: number; width: number; height: number }[] }).verticalExits = [];
     (window as Window & { userMotion: { kind: string; samples: { elapsed: number; top: number; baseTop: number; width: number; left: number; parentWidth: number; overflow: string }[] }[] }).userMotion = [];
     Element.prototype.animate = function (frames, options) {
-      if (Array.isArray(frames) && (this.classList.contains("page-action-bar") || this.classList.contains("map-navigation__toolbar"))) {
+      if (Array.isArray(frames) && (this.classList.contains("page-action-bar") || this.classList.contains("map-action__toolbar"))) {
         const timing = typeof options === "object" ? options : undefined;
         (window as Window & { transitions: { name: string; time: number; frames: Keyframe[]; delay: number }[] }).transitions.push({
           name: this.hasAttribute("data-user-transition-exit") ? "exit" : "enter", time: performance.now(), frames, delay: timing?.delay ?? 0,
@@ -191,7 +191,7 @@ test("Users exit stays visible while sliding down to Locations and Gallery", asy
     return route.fulfill({ json: [] });
   });
   await page.route("**/hubs/**", (route) => route.abort());
-  await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.fulfill({ json: route.request().url().includes("/styles/v1/") ? { version: 8, sources: {}, layers: [] } : {} }));
+  await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.fulfill({ json: route.request().url().includes("/assets/styles/") ? { version: 8, sources: {}, layers: [] } : {} }));
   await page.goto("/users");
   await expect(page.getByRole("searchbox", { name: "Search users" })).toBeVisible();
   await page.waitForTimeout(300);

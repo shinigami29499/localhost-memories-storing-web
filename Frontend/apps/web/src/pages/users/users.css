@@ -1,7 +1,7 @@
 .admin-page {
   margin: 0 auto;
   max-width: 960px;
-  padding: 40px 24px 80px;
+  padding: 40px 12px 80px;
 }
 
 .app-shell__content:has(.admin-page--posts, .admin-page--users) {
@@ -914,7 +914,7 @@
 
 @media (max-width: 640px) {
   .admin-page {
-    padding: 16px 12px 48px;
+    padding: 16px 8px 48px;
   }
 
   .admin-page--posts,

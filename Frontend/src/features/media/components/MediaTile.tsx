@@ -7,6 +7,7 @@ import { Play } from "@/components/animate-ui/icons/play";
 import { RotateCcw } from "@/components/animate-ui/icons/rotate-ccw";
 import { memo } from "react";
 import { GalleryTileContent } from "../../../components/ui/GalleryTileContent";
+import { LoadingImage } from "../../../components/ui/LoadingImage";
 
 import { useMediaTile,type MediaTileProps } from "./useMediaTile";
 
@@ -26,8 +27,6 @@ export const MediaTile = memo(function MediaTile(props: MediaTileProps) {
         aria-label={t(isSelecting ? "Select {filename}" : failed || retrying
           ? failedActionLabel : "Open {filename}", { filename: media.originalFilename })}
         aria-disabled={!isSelecting && (checkingAvailability || (failed || retrying) && (retryGroup?.busy || retrying)) || undefined}
-        title={(failed || retrying) && !isSelecting
-          ? t(failedActionLabel, { filename: media.originalFilename }) : undefined}
         aria-busy={retrying || checkingAvailability || undefined}
         aria-pressed={isSelecting ? selected : undefined}
         aria-description={[t(selectionEnabled
@@ -44,9 +43,9 @@ export const MediaTile = memo(function MediaTile(props: MediaTileProps) {
           </span>
         </span>
       ) : null}
-      <GalleryTileContent preview={<><span className="media-tile__motion">
+      <GalleryTileContent preview={<><span className="media-tile__motion" data-preview-placeholder={!failed || undefined}>
         {failed || (requestedId !== media.id && !(retrying && currentMediaId.current === media.id)) || (!inView && !retrying && !preload) ? null : (
-          <img key={`${media.id}:${attempt}`} className="media-tile__preview" src={previewUrl} onLoad={() => finishPreview(false)} onError={() => finishPreview(true)} alt="" loading={retrying || preload ? "eager" : "lazy"} decoding="async" draggable={false} />
+          <LoadingImage key={`${media.id}:${attempt}`} className="media-tile__preview" src={previewUrl} onLoad={() => finishPreview(false)} onError={() => finishPreview(true)} alt="" loading={retrying || preload ? "eager" : "lazy"} decoding="async" draggable={false} />
         )}
       </span><span className="gallery-tile__badge media-tile__type" role="img" aria-label={t(media.mediaKind === "video" ? "Video" : "Image")}>
         {media.mediaKind === "video" ? <Clapperboard size={16} /> : <ImageIcon size={16} />}

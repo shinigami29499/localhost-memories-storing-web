@@ -7,7 +7,7 @@ If Windows reports `'vite' is not recognized` and `npm ci` fails with `EPERM` on
 From `Frontend/` on Windows, run `npm run android:apk` to build the debug APK. The command builds `apps/mobile`, copies its output into Android with Capacitor, then assembles the APK. The script below also exports a copy to `E:\Project\APK`.
 
 ```powershell
-$env:VITE_API_URL = "https://browser-arms-java-arrivals.trycloudflare.com"
+$env:VITE_API_URL = "https://pci-tours-weblog-flickr.trycloudflare.com"
 $env:ANDROID_HOME = "E:\JDK-SDK\Android\SDK"
 $env:JAVA_HOME = "E:\JDK-SDK\Java\jdk-21"
 if (-not (Test-Path (Join-Path $env:JAVA_HOME "bin\javac.exe"))) { throw "JDK 21 is required. Install it or update JAVA_HOME to its installation folder." }

@@ -47,7 +47,7 @@ for (const [source, selector] of [["/users", ".admin-users__table"], ["/location
       return route.fulfill({ json: [] });
     });
     await page.route("**/hubs/**", route => route.abort());
-    await page.route(/https:\/\/[^/]*mapbox\.com\//, route => route.fulfill({ json: route.request().url().includes("/styles/v1/") ? { version: 8, sources: {}, layers: [] } : {} }));
+    await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, route => route.fulfill({ json: route.request().url().includes("/assets/styles/") ? { version: 8, sources: {}, layers: [] } : {} }));
     await page.goto(source);
     const content = page.locator(selector).first();
     await expect(content).toBeVisible();
@@ -84,7 +84,7 @@ for (const width of [390, 1280]) test(`gallery day tiles retain their positions 
     return route.fulfill({ json: [] });
   });
   await page.route("**/hubs/**", route => route.abort());
-  await page.route(/https:\/\/[^/]*mapbox\.com\//, route => route.fulfill({ json: route.request().url().includes("/styles/v1/") ? { version: 8, sources: {}, layers: [] } : {} }));
+  await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, route => route.fulfill({ json: route.request().url().includes("/assets/styles/") ? { version: 8, sources: {}, layers: [] } : {} }));
   await page.goto("/album");
   const tiles = page.locator("[data-gallery-window-id]");
   await expect(tiles).toHaveCount(3);

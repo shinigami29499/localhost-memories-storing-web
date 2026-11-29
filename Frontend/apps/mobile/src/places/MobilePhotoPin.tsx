@@ -6,7 +6,7 @@ export function MobilePhotoPin(props: PhotoPinProps) {
   const { map, animateMarker, pinRef, offset, cancelGesture, handlePointerDown, handlePointerMove, handlePointerUp, handleClick } = usePhotoPinController(props);
 
   return (
-    <button ref={pinRef} type="button" className="map-marker__pin locations__pin" title={item.originalFilename}
+    <button ref={pinRef} type="button" className="map-marker__pin locations__pin"
       data-marker-motion={animateMarker}
       aria-label={item.originalFilename} aria-pressed={selected}
       data-movable={movable}

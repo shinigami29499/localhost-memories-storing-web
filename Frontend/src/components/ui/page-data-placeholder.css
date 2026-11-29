@@ -6,6 +6,26 @@
   gap: .75rem;
 }
 
+:root[data-mobile-theme="light"] .mobile-content-placeholder {
+  --placeholder-text: color-mix(in srgb, var(--placeholder-surface), var(--text) 31%);
+  --placeholder-preview: color-mix(in srgb, var(--placeholder-surface), var(--text) 36%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion="on"] .mobile-content-placeholder :is(
+    .mobile-content-placeholder__lines > span,
+    .mobile-content-placeholder__avatar,
+    .mobile-content-placeholder__preview
+  ),
+  :root[data-motion="on"] .mobile-content-placeholder[data-layout="map"] .mobile-content-placeholder__item {
+    animation: page-data-placeholder-pulse 1.6s ease-in-out infinite;
+  }
+
+  @keyframes page-data-placeholder-pulse {
+    50% { opacity: .72; }
+  }
+}
+
 .mobile-content-placeholder__item {
   display: flex;
   align-items: center;
@@ -44,7 +64,7 @@
 .mobile-content-placeholder[data-layout="rows"] .mobile-content-placeholder__item,
 .mobile-content-placeholder[data-layout="cards"] .mobile-content-placeholder__item {
   min-block-size: 3.5rem;
-  padding: .75rem;
+  padding: .75rem 0.75rem;
   border-radius: .75rem;
   background: var(--placeholder-surface);
 }
@@ -92,5 +112,5 @@
   align-content: start;
   gap: .75rem;
   overflow: auto;
-  padding: var(--page-gutter) var(--page-gutter) var(--mobile-nav-clearance);
+  padding: var(--page-padding-top) var(--page-gutter) var(--mobile-nav-clearance);
 }

@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
     return route.fulfill({ json: [] });
   });
   await page.route("**/hubs/**", (route) => route.abort());
-  await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.abort());
+  await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.abort());
 });
 
 async function checkSlide(page: Page, barSelector: string, targetName: string) {

@@ -3,6 +3,7 @@ import { Volume1, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ImageIcon } from "@/components/animate-ui/icons/image";
 import { IconButton } from "@/components/ui";
+import { LoadingImage } from "@/components/ui/LoadingImage";
 import { useLocale } from "@/context/LocaleContext";
 import { useInfiniteAlbumMedia } from "@/features/albums/hooks/useAlbums";
 import { useAnimationStore } from "@/store/animationStore";
@@ -177,7 +178,7 @@ export function MobileAlbumImageCarousel({ albumId, mediaCount }: { albumId: str
           {failedImages.has(item.id) ? (
             <span className="mobile-album-carousel__empty"><ImageIcon size={24} aria-hidden="true" />{t("No cover available")}</span>
           ) : (
-            <img src={mediaPreviewUrl(item.id)} alt="" draggable={false} loading={i <= 1 ? "eager" : "lazy"}
+            <LoadingImage src={mediaPreviewUrl(item.id)} alt="" draggable={false} loading={i <= 1 ? "eager" : "lazy"}
               onError={() => setFailedImages((previous) => new Set(previous).add(item.id))} />
           )}
         </button>
@@ -220,7 +221,7 @@ export function MobileAlbumImageCarousel({ albumId, mediaCount }: { albumId: str
     </span>}
     {isFetchNextPageError && <button type="button" className="btn btn--secondary mobile-album-carousel__retry"
       onClick={loadMore}>{t("Try again")}</button>}
-    {previewId && <MobileMediaPreviewDialog immersive videoAudio={{ ...sound, onChange: changeSound }}
+    {previewId && <MobileMediaPreviewDialog immersive initialVideoAudio={{ volume: volume || DEFAULT_VOLUME, muted: false }}
       initialVideoTime={previewStartTime} media={media} initialMediaId={previewId}
       total={total} loadingMore={isFetching} loadMoreError={isFetchNextPageError} onLoadMore={loadMore} onClose={closePreview} />}
   </section>;

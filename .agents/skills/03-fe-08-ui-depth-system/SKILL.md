@@ -34,7 +34,7 @@ For same-layer items, use a distinct fill and keep the treatment flat and border
 
 ## Gallery album depth
 
-Mobile dark mode and the dark Gallery share the page and raised fill `#1c1c1c`. Use a soft gray highlight and deeper gray shadow to show elevation. Gallery uses exterior shadows for the main frame, idle date tiles, and Move Up, and inset shadows for the selected date. The Send Horizontal control shares the main frame's fill and elevation. Keep both previews flat and passive. Animate the icons when Interface motion and icon motion are enabled and the system allows motion.
+Mobile dark mode and the dark Gallery use page fill `#1c1c1c` and raised fill `#101010`. Use a soft gray highlight and deeper gray shadow to show elevation. Gallery uses exterior shadows for the main frame, idle date tiles, and Move Up, and inset shadows for the selected date. The Send Horizontal control shares the main frame's fill and elevation. Keep both previews flat and passive. Animate the icons when Interface motion and icon motion are enabled and the system allows motion.
 
 For Gallery date tiles and mobile Users search and filters, match raised borders to the component fill at rest. Highlight interactive borders on hover and keep contrasting borders on inset surfaces. Keep keyboard focus indicators visible at every depth.
 

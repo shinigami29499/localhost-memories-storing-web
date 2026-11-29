@@ -1,4 +1,4 @@
-.mobile-settings { min-height: 100%; padding: 24px 20px 48px; color: var(--mobile-text); }
+.mobile-settings { min-height: 100%; padding: 24px 10px 48px; color: var(--mobile-text); }
 .mobile-settings__inner { max-width: 720px; margin: 0 auto; }
 .mobile-settings__section, .mobile-settings__mobile-notifications { margin-bottom: 32px; }
 .mobile-settings__section h2, .mobile-settings__mobile-notifications h2 { margin: 0 0 12px; font-size: 1.125rem; line-height: 1.3; }

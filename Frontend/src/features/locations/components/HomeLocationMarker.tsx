@@ -1,12 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { Marker, useMap } from "react-map-gl/mapbox";
+import { Marker } from "./TomTomMap";
 import { AnimateIcon } from "../../../components/animate-ui/icons/icon";
 import { Home } from "../../../components/animate-ui/icons/home";
-import { ConfirmationDialog, showToast } from "../../../components/ui";
-import { useLocale } from "../../../context/LocaleContext";
-import { useAuthStore } from "../../../store/authStore";
-import { useHomeLocation } from "../hooks/useHomeLocation";
-import { useMarkerDrag } from "../hooks/useMarkerDrag";
+import { ConfirmationDialog } from "../../../components/ui";
 import type { HomeLocation } from "../types";
 
 interface Props {
@@ -50,7 +45,6 @@ export function HomeLocationMarker(props: Props) {
               className={`map-marker__pin ${variant === "place" ? "place__home-pin" : "locations__home-pin"}`}
               aria-label={t("Home location")}
               aria-pressed={selected}
-              title={t("Hold briefly, then drag to move home. Hold longer or right-click to remove.")}
               aria-haspopup="dialog"
               onPointerDown={handlePointerDown}
               onPointerMove={drag.onPointerMove}

@@ -1,6 +1,6 @@
 .mobile-register {
   min-height: 100dvh;
-  padding: calc(20px + env(safe-area-inset-top, 0px)) 24px calc(40px + env(safe-area-inset-bottom, 0px));
+  padding: calc(20px + env(safe-area-inset-top, 0px)) 12px calc(40px + env(safe-area-inset-bottom, 0px));
   background: var(--mobile-bg);
   color: var(--mobile-text);
 }

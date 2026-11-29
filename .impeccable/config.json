@@ -48,6 +48,15 @@
         ],
         "createdAt": "2026-11-22T11:52:55.536Z",
         "reason": "Reviewed: generated Android bundle repeats the mobile header gradient already covered by the source-file exception."
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "Frontend/android/app/src/main/assets/public/index.html"
+        ],
+        "createdAt": "2026-11-27T18:24:15.074Z",
+        "reason": "Agent review: Capacitor-generated entry resolves a bundled gradient clipped to title text or applied to buttons. The mobile page background is solid."
       }
     ]
   }

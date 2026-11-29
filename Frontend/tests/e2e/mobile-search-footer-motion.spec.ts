@@ -14,7 +14,7 @@ for (const [from, to] of [["/users", "/album"], ["/album", "/users"], ["/locatio
       return route.fulfill({ json: [] });
     });
     await page.route("**/hubs/**", (route) => route.abort());
-    await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.fulfill({ json: route.request().url().includes("/styles/v1/") ? { version: 8, sources: {}, layers: [] } : {} }));
+    await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.fulfill({ json: route.request().url().includes("/assets/styles/") ? { version: 8, sources: {}, layers: [] } : {} }));
     await page.goto(from);
     if (from === "/users") await expect(page.getByRole("searchbox", { name: "Search users" })).toBeVisible();
     if (from === "/location/saved") await expect(page.getByRole("searchbox", { name: "Search saved places" })).toBeVisible();

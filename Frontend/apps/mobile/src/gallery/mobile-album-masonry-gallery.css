@@ -1,0 +1,106 @@
+.mobile-album-masonry {
+  container-type: inline-size;
+  padding-block-start: .5rem;
+}
+
+.mobile-album-masonry__grid {
+  --album-tile-gap: .5rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: calc((100cqw - var(--album-tile-gap)) / 2);
+  gap: var(--album-tile-gap);
+}
+
+/* Exiting tiles use coordinates measured from the entire grid. */
+.mobile-album-masonry__tile[data-motion-pop-id] {
+  grid-area: auto !important;
+}
+
+.mobile-album-masonry__tile {
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--mobile-surface-raised), var(--text) 22%);
+}
+
+.mobile-album-masonry__content {
+  width: 100%;
+  height: 100%;
+}
+
+.mobile-album-masonry__open {
+  --control-radius: 4px;
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--control-radius);
+  border: 1px solid var(--mobile-border-subtle);
+  background: var(--mobile-surface-raised);
+  cursor: pointer;
+}
+
+.mobile-album-masonry__open img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mobile-album-masonry__open:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.mobile-album-masonry__placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--mobile-surface-raised);
+  color: var(--mobile-text-muted);
+}
+
+.mobile-album-masonry__video {
+  position: absolute;
+  inset-block-end: .5rem;
+  inset-inline-end: .5rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--mobile-surface-raised);
+  color: var(--mobile-text);
+  pointer-events: none;
+}
+
+.mobile-album-masonry__video svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.mobile-album-masonry__more {
+  display: flex;
+  margin: 1rem auto 0;
+}
+
+.mobile-album-masonry__sentinel { block-size: 1px; }
+
+.mobile-album-masonry__open:active {
+  border-color: var(--mobile-text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mobile-album-masonry__open:hover:not(:active) {
+    border-color: var(--mobile-text-muted);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion="on"] .mobile-album-masonry__open {
+    transition: border-color var(--mobile-action-color-duration, 320ms) ease;
+  }
+}
+

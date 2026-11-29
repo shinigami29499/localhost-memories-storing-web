@@ -36,8 +36,8 @@ for (const width of [1280, 390]) {
         return route.fulfill({ json: [] });
       });
       await page.route("**/hubs/**", (route) => route.abort());
-      await page.route(/https:\/\/[^/]*mapbox\.com\//, (route) => route.fulfill({ json:
-        route.request().url().includes("/styles/v1/")
+      await page.route(/https:\/\/api\.tomtom\.com\/maps\/orbis\/assets\/styles\//, (route) => route.fulfill({ json:
+        route.request().url().includes("/assets/styles/")
           ? { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#1c1f23" } }] }
           : {},
       }));

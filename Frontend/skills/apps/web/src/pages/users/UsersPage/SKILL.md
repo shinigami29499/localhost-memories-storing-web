@@ -9,4 +9,4 @@ Search waits 300 ms after typing before loading or filtering the directory.
 
 The shared page hook combines fetched users with live SignalR presence. Explicit offline events clear the online indicator immediately; last-seen age remains the fallback.
 
-The directory shows avatar and text rows while its initial result is pending.
+The directory shows shared `PageDataPlaceholder` avatar and text rows after 200 ms while its initial result is pending. They pulse when Interface motion is enabled and the system allows motion.

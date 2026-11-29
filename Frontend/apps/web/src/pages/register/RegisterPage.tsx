@@ -70,7 +70,6 @@ export function RegisterPage() {
             minLength={3}
             maxLength={64}
             pattern="[a-zA-Z0-9_.\-]+"
-            title={t("Letters, digits, '_', '.' and '-' only.")}
             aria-label={t("Username")}
             aria-describedby="register-username-help"
           />

@@ -9,6 +9,10 @@ namespace Infrastructures.Data.Implementations;
 
 public sealed class CollectionRepository(ApplicationDbContext db) : ICollectionRepository
 {
+    public Task<Collection?> LockCollectionAsync(Guid collectionId, CancellationToken cancellationToken = default)
+        => db.Collections.FromSqlInterpolated($"SELECT * FROM collections WHERE id = {collectionId} FOR UPDATE")
+            .FirstOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyList<CollectionSource>> GetCollectionsPageAsync(
         Guid viewerId, string scope, Guid? mediaId, int limit, DateTime? cursorDate, Guid? cursorId, string? search,
         CancellationToken cancellationToken = default)

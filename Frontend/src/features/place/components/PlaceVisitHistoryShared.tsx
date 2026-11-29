@@ -61,7 +61,7 @@ export function PlaceVisitHistoryShared(props: PlaceVisitHistoryProps) {
                 </div>
               </div>
               <div className="place__history-member" role="cell">
-                <span className="place__history-visitor-name" title={visit.username}>{visit.username}</span>
+                <span className="place__history-visitor-name">{visit.username}</span>
               </div>
               <span className="place__history-rating" role="cell"><StarRating value={visit.rating} size="sm" /></span>
               <time className="place__history-visited" role="cell" dateTime={visit.visitedAt}>
@@ -88,10 +88,10 @@ export function PlaceVisitHistoryShared(props: PlaceVisitHistoryProps) {
                 showVisitorName ? (
                   <>
                     <UserAvatar user={{ id: visit.userId, username: visit.username, avatarSeed: visit.avatarSeed }} className="place__history-visitor-avatar" />
-                    <span className="place__history-visitor-name" title={visit.username}>{visit.username}</span>
+                    <span className="place__history-visitor-name">{visit.username}</span>
                   </>
                 ) : (
-                  <div className="place__history-visitor" title={visit.username}>
+                  <div className="place__history-visitor">
                     <UserAvatar user={{ id: visit.userId, username: visit.username, avatarSeed: visit.avatarSeed }} className="place__history-visitor-avatar" />
                   </div>
                 )
@@ -119,7 +119,7 @@ export function PlaceVisitHistoryShared(props: PlaceVisitHistoryProps) {
         subtitleSecondLine={new Date(selectedVisit.visitedAt).toLocaleString(language, { dateStyle: "long", timeStyle: "short" })}
         icon={onShowOnMap ? (
           <AnimateIcon animateOnHover animateOnTap completeOnStop asChild>
-            <button type="button" className="place__visit-marker-action" aria-label={t("Show on map")} title={t("Show on map")}
+            <button type="button" className="place__visit-marker-action" aria-label={t("Show on map")}
               onClick={() => onShowOnMap(selectedVisit)}>
               <span className="place__chip place__history-icon" style={{ "--marker-color": selectedVisit.markerColor } as CSSProperties} aria-hidden="true">{selectedVisit.markerIcon}</span>
             </button>
@@ -153,7 +153,6 @@ export function PlaceVisitHistoryShared(props: PlaceVisitHistoryProps) {
               onClick={() => void confirmRemove(selectedVisit)}>{t("Yes, remove checkin!")}</Button>
           </> : <>
           {onRemove && <Button type="button" variant="danger" className="dialog-action dialog-action--danger place__visit-remove"
-            title={t(canRemove(selectedVisit, now) ? "Remove this check in" : "Check ins older than one day cannot be removed.")}
             disabled={removingVisitId === selectedVisit.id || !canRemove(selectedVisit, now)}
             busy={removingVisitId === selectedVisit.id}
             onClick={() => requestRemove(selectedVisit)}>

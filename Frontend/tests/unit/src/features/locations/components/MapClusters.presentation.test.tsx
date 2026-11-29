@@ -9,7 +9,7 @@ import { MobilePlaceClusterMarker } from "../../../../../../apps/mobile/src/plac
 import type { MediaFile } from "../../../../../../src/features/media/types";
 import type { Place } from "../../../../../../src/features/place/types";
 
-vi.mock("react-map-gl/mapbox", () => ({ Marker: ({ children }: { children: ReactNode }) => <div>{children}</div>, useMap: () => ({}) }));
+vi.mock("../../../../../../src/features/locations/components/TomTomMap", () => ({ Marker: ({ children }: { children: ReactNode }) => <div>{children}</div>, useMap: () => ({}) }));
 afterEach(() => vi.unstubAllGlobals());
 
 it.each([["web", PhotoClusterMarker], ["mobile", MobilePhotoClusterMarker]] as const)("%s photo cluster pages through its markers", async (_, Cluster) => {

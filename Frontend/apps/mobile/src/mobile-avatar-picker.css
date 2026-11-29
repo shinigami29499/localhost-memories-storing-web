@@ -11,12 +11,16 @@
   gap: .5rem;
 }
 
+.mobile-avatar-picker .mobile-avatar-picker__options {
+  touch-action: pan-y pinch-zoom;
+}
+
 .mobile-avatar-picker__option,
 .mobile-avatar-picker__placeholder {
   display: grid;
   min-height: 48px;
   place-items: center;
-  padding: .5rem;
+  padding: .5rem 0.5rem;
   border: 1px solid var(--mobile-border);
   border-radius: var(--radius);
   background: var(--mobile-surface);
@@ -85,72 +89,74 @@
   display: grid;
 }
 
-.mobile-avatar-picker__actions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-  column-gap: .5rem;
+.mobile-avatar-picker__pagination {
   margin-top: 1rem;
 }
 
-.mobile-avatar-picker__actions > .pagination {
+.mobile-avatar-picker__pagination > .pagination {
   --control-radius: .25rem;
   padding: 0;
 }
 
-.mobile-avatar-picker__actions .pagination__controls {
+.mobile-avatar-picker__pagination .pagination__controls {
   max-width: 100%;
   overflow-x: auto;
-  gap: .25rem;
+  gap: .125rem;
   margin: 0;
-  padding: .25rem;
+  padding: .25rem 0.25rem;
   font-variant-numeric: tabular-nums;
 }
 
-.mobile-avatar-picker__actions .pagination-page {
+.mobile-avatar-picker__pagination .pagination__controls > :first-child {
+  margin-inline-end: .5rem;
+}
+
+.mobile-avatar-picker__pagination .pagination__controls > :last-child {
+  margin-inline-start: .5rem;
+}
+
+.mobile-avatar-picker__pagination .pagination-page {
   width: 1.75rem;
   min-width: 1.75rem;
   height: 1.75rem;
   padding: 0;
+  border-radius: var(--control-radius);
+  transition: border-color var(--mobile-action-color-duration) ease, scale 140ms ease-out;
 }
 
-.mobile-avatar-picker__actions .pagination-page--active {
-  background: var(--mobile-surface-raised);
+.mobile-avatar-picker__pagination button.pagination-page {
+  padding-block-start: 1px;
+}
+
+.mobile-avatar-picker__pagination .pagination-page:hover:not(:disabled) {
+  background-color: transparent;
+}
+
+.mobile-avatar-picker__pagination .pagination-page--active:hover:not(:disabled),
+.mobile-avatar-picker__pagination .pagination-page--active {
+  background-color: var(--mobile-surface-raised);
   box-shadow: none;
 }
 
 @media (hover: hover) {
-  .mobile-avatar-picker__actions .pagination-page--active:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--mobile-surface-raised), var(--mobile-text) 8%);
+  .mobile-avatar-picker__pagination .pagination-page:hover:not(:disabled) {
+    border-color: var(--mobile-border);
   }
 }
 
-.mobile-avatar-picker__actions .pagination-btn.icon-button {
+.mobile-avatar-picker__pagination .pagination-btn.icon-button {
   width: 2.5rem;
   height: 2.5rem;
   padding: 0;
 }
 
-.mobile-avatar-picker__actions .pagination-btn:dir(rtl) svg {
+.mobile-avatar-picker__pagination .pagination-btn:dir(rtl) svg {
   transform: scaleX(-1);
 }
 
-.mobile-avatar-picker__actions .pagination-ellipsis {
+.mobile-avatar-picker__pagination .pagination-ellipsis {
   min-width: .75rem;
   padding-inline: 0;
-}
-
-.mobile-avatar-picker__draft {
-  grid-column: 2;
-  grid-row: 1;
-  justify-self: end;
-}
-
-.mobile-avatar-picker .mobile-avatar-picker__preview {
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 50%;
-  background: var(--mobile-surface);
 }
 
 .mobile-avatar-picker__error {

@@ -10,7 +10,7 @@
   --mobile-border-subtle: #e8e6e3;
   --mobile-primary: #b9344c;
   --mobile-on-primary: #ffffff;
-  --mobile-focus: #1763b0;
+  --mobile-focus: var(--mobile-text);
   --mobile-danger: #b3261e;
   --mobile-paused-on-light: #b3261e;
   --mobile-paused-on-dark: #ee6969;
@@ -32,7 +32,7 @@
   --mobile-bg: #1c1c1c;
   --mobile-surface: #222222;
   --mobile-surface-muted: #292929;
-  --mobile-surface-raised: #303030;
+  --mobile-surface-raised: #080808;
   --mobile-surface-inset: var(--mobile-surface-raised);
   --mobile-surface-flat-control: var(--mobile-bg);
   --mobile-text: #f5f5f5;
@@ -41,7 +41,7 @@
   --mobile-border-subtle: #484848;
   --mobile-primary: #ff9aaa;
   --mobile-on-primary: #351018;
-  --mobile-focus: #91c6ff;
+  --mobile-focus: var(--mobile-text);
   --mobile-danger: #ffb4ab;
   --mobile-success: #8ad5a8;
   --mobile-warning: #f5c66e;

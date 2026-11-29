@@ -43,6 +43,8 @@ For full-stack work, load both overviews. Do not load skills for an unaffected s
 
 For UI implementation, layout changes, or visual refinement, use [`03-fe-09-ui-spacing-system`](.agents/skills/03-fe-09-ui-spacing-system/SKILL.md) as the primary spacing, grouping, alignment, and padding guidance. Establish spacing hierarchy before color, depth, and decoration, subject to accessibility, explicit user requirements, and project constraints.
 
+For mobile UI, add tooltips only when the user explicitly asks for them. This rule covers native `title` attributes used as hover hints. Give icon-only controls accessible names and show essential guidance inline.
+
 ## Feature logic skills
 
 Document the main logic of frontend features and backend endpoints in stack-local skills. Keep these skills aligned with the code they describe.

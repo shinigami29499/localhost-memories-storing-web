@@ -19,7 +19,7 @@ vi.mock("../../../../../../src/context/LocaleContext", () => ({
 }));
 
 const place: LocationSearchResult = {
-  id: "photon:0:105.854041,21.0283334",
+  id: "hanoi",
   latitude: 21.0283334, longitude: 105.854041, placeName: "Hanoi, Vietnam",
 };
 
@@ -104,7 +104,7 @@ describe("LocationSearch", () => {
     await change("Ha");
     await advance();
     expect(search).not.toHaveBeenCalled();
-    expect(container.querySelector('[role="status"]')?.textContent).toContain("at least 3");
+    expect(container.querySelector('[role="status"]')?.textContent).toContain("Enter 3 characters");
     await change("Han");
     await advance(200);
     await change("Hanoi");

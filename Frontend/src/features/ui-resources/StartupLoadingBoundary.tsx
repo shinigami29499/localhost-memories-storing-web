@@ -1,11 +1,21 @@
-import { createContext, useCallback, useContext, useLayoutEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useLocation, useNavigation } from "react-router-dom";
 import { useLoadingOverlay } from "../../hooks/useLoadingOverlay";
 
 const PendingFallbacks = createContext<Dispatch<SetStateAction<number>> | null>(null);
 const DismissStartup = createContext<(() => void) | null>(null);
 
-export function useDismissStartupOverlay() {
-  return useContext(DismissStartup);
+export function useDismissStartupOnNavigation() {
+  const { pathname } = useLocation();
+  const pendingPath = useNavigation().location?.pathname;
+  const initialPath = useRef(pathname);
+  const dismiss = useContext(DismissStartup);
+
+  useLayoutEffect(() => {
+    if (pathname !== initialPath.current || (pendingPath && pendingPath !== initialPath.current)) {
+      dismiss?.();
+    }
+  }, [dismiss, pathname, pendingPath]);
 }
 
 export function StartupLoadingSignal() {

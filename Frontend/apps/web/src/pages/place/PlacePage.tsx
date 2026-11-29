@@ -4,10 +4,7 @@ import { PushTransition } from "@/hooks/PushTransition";
 import { useLocation, useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo, type ComponentType, type CSSProperties } from "react";
-import { HighlightItem } from "@animate-ui/react/primitives/effects/highlight";
-import { NavigationHighlight, SwapLabel } from "@/components/ui";
-import { PageHighlightBar } from "@/components/ui/PageHighlightBar";
+import { lazy, Suspense, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo, type CSSProperties } from "react";
 import { cloneMobileSearchFooter, PageActionBar, usePageActionBarFooter } from "@/components/layout/PageActionBar";
 import {
   Button,
@@ -39,7 +36,7 @@ import { useMapPanelLoading } from "@/features/locations/components/useMapPanelL
 import { MapLoadingOverlay } from "@/features/locations/components/MapLoadingOverlay";
 import "../../../../../src/features/locations/components/mapControls.css";
 import type { PlaceMapSettings } from "@/features/place/components/PlaceMap";
-import { AddNavigationToolbar } from "@/features/navigation/components/AddNavigationToolbar";
+import { AddMapToolbar } from "@/features/locations/components/AddMapToolbar";
 import { placeService } from "@/features/place/services/placeService";
 import { PlaceDialog } from "@/features/place/components/PlaceDialog";
 import { SinglePlaceVisitHistory } from "@/features/place/components/SinglePlaceVisitHistory";
@@ -77,32 +74,11 @@ const PlaceMap = lazy(registerUiModule("Place map", () => import("@/features/pla
 export type PlaceView = "map" | "saved" | "history";
 export interface PlaceViewSwitchProps { view: PlaceView; onChange: (view: PlaceView) => void }
 
-function PlaceViewSwitch({ view, onChange }: PlaceViewSwitchProps) {
-  const { t } = useLocale();
-
-  return (
-    <div className="navigation-highlight-bar place__view-switch" role="group" aria-label={t("Place view")}>
-      <NavigationHighlight value={view}>
-        {([ ["map", "Map"], ["saved", "Saved"], ["history", "History"] ] as const).map(([value, label], index) => (
-          <HighlightItem key={value} value={value} asChild>
-            <button type="button" aria-pressed={view === value}
-              onClick={() => onChange(value)}>
-              <SwapLabel text={t(label)} index={index} />
-            </button>
-          </HighlightItem>
-        ))}
-      </NavigationHighlight>
-    </div>
-  );
-}
-
 import { emptyValues, usePlacePageController } from "@/pages/place/usePlacePageController";
 
-export function PlacePage({ ViewSwitch = PlaceViewSwitch }: {
-  ViewSwitch?: ComponentType<PlaceViewSwitchProps>;
-} = {}) {
-  const { t, location, isMobile, user, home, view, animationsEnabled, requestView, mapSettings, saved, mapStartReady, setMapStartReady, setHighlightMotionVersion, addToolbar, setAddToolbar, city, setCity, owner, setOwner, dateFrom, setDateFrom, dateTo, setDateTo, hasLocationFilters, placeSearch, setPlaceSearch, minimumRating, historySearch, setHistorySearch, historyMinimumRating, activeRating, setActiveRating, historySentinel, photoSelection, setPhotoSelection, handleMapBounds, photos, photosQuery, savedPlaces, mapPlacesQuery, query, save, remove, checkInMutation, removeVisitMutation, editor, setEditor, editorOpen, setEditorOpen, selectedId, setSelectedId, detailsOpen, setDetailsOpen, visitHistory, historyQuery, historyVisits, formError, setFormError, placeToDelete, setPlaceToDelete, confirmingDetailDeleteId, setConfirmingDetailDeleteId, placeToMove, setPlaceToMove, moveConfirmationOpen, setMoveConfirmationOpen, workspaceRef, manualHomePick, setManualHomePick, homeRelocationDraft, setHomeRelocationDraft, homeMoveConfirmationOpen, setHomeMoveConfirmationOpen, homeDialogOpen, setHomeDialogOpen, confirmHomeRemoval, setConfirmHomeRemoval, photoMoveConfirmationOpen, setPhotoMoveConfirmationOpen, places, filteredPlaces, cityOptions, ownerOptions, homePicking, selected, selectedVisits, selectedPhoto, photoRelocating, canEdit, canChangeMarker, mapPlaces, clearPreview, canMovePhoto, selectPhoto, movePhoto, confirmPhotoMove, pickHome, confirmHomeRelocation, cancelHomePick, startHomePick, openHomeDialog, removeHomeLocation, checkIn, removeVisit, startEdit, selectPlace, pickOnMap, cancelMapPick, movePlace, deletePlace, confirmMove, submit, confirmDelete } = usePlacePageController();
-  const mapLoading = useMapPanelLoading(mapStartReady && !saved);
+export function PlacePage() {
+  const { t, location, isMobile, user, home, view, animationsEnabled, requestView, mapSettings, saved, addToolbar, setAddToolbar, city, setCity, owner, setOwner, dateFrom, setDateFrom, dateTo, setDateTo, hasLocationFilters, placeSearch, setPlaceSearch, minimumRating, historySearch, setHistorySearch, historyMinimumRating, activeRating, setActiveRating, historySentinel, photoSelection, setPhotoSelection, handleMapBounds, photos, photosQuery, savedPlaces, mapPlacesQuery, query, save, remove, checkInMutation, removeVisitMutation, editor, setEditor, editorOpen, setEditorOpen, selectedId, setSelectedId, detailsOpen, setDetailsOpen, visitHistory, historyQuery, historyVisits, formError, setFormError, placeToDelete, setPlaceToDelete, confirmingDetailDeleteId, setConfirmingDetailDeleteId, placeToMove, setPlaceToMove, moveConfirmationOpen, setMoveConfirmationOpen, workspaceRef, manualHomePick, setManualHomePick, homeRelocationDraft, setHomeRelocationDraft, homeMoveConfirmationOpen, setHomeMoveConfirmationOpen, homeDialogOpen, setHomeDialogOpen, confirmHomeRemoval, setConfirmHomeRemoval, photoMoveConfirmationOpen, setPhotoMoveConfirmationOpen, places, filteredPlaces, cityOptions, ownerOptions, homePicking, selected, selectedVisits, selectedPhoto, photoRelocating, canEdit, canChangeMarker, mapPlaces, clearPreview, canMovePhoto, selectPhoto, movePhoto, confirmPhotoMove, pickHome, confirmHomeRelocation, cancelHomePick, startHomePick, openHomeDialog, removeHomeLocation, checkIn, removeVisit, startEdit, selectPlace, pickOnMap, cancelMapPick, movePlace, deletePlace, confirmMove, submit, confirmDelete } = usePlacePageController();
+  const mapLoading = useMapPanelLoading(!saved);
   const navigateToAlbums = useNavigate();
 
 
@@ -115,14 +91,14 @@ export function PlacePage({ ViewSwitch = PlaceViewSwitch }: {
             <div className="place__rating-controls" style={{ flexBasis: `${40 + Math.max(0, activeRating - 1) * 8}px` }}>
               {activeRating > 0 && (
                 <button type="button" className="place__rating-filter-clear" aria-label={t("Clear rating filter")}
-                  title={t("Clear rating filter")} onClick={() => setActiveRating(0)}>
+ onClick={() => setActiveRating(0)}>
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
                   </svg>
                 </button>
               )}
               <button type="button" className="place__rating-filter" aria-label={`${t("Filter places by average rating")}: ${activeRating}`}
-                title={t("Filter places by average rating")} aria-pressed={activeRating > 0}
+ aria-pressed={activeRating > 0}
                 onClick={() => setActiveRating((rating) => rating === 5 ? 0 : rating + 1)}>
                 {Array.from({ length: Math.max(1, activeRating) }, (_, index) => (
                   <Star key={index} className={animationsEnabled ? "place__rating-star--animated" : undefined}
@@ -134,7 +110,7 @@ export function PlacePage({ ViewSwitch = PlaceViewSwitch }: {
               <>
                 <span className="place__search-divider" aria-hidden="true" />
                 <button type="button" className="place__search-clear" aria-label={t("Clear search")}
-                  title={t("Clear search")} onClick={() => view === "history" ? setHistorySearch("") : setPlaceSearch("")}>
+ onClick={() => view === "history" ? setHistorySearch("") : setPlaceSearch("")}>
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
                   </svg>
@@ -170,13 +146,7 @@ export function PlacePage({ ViewSwitch = PlaceViewSwitch }: {
               </div>
             )}
 
-            <PageHighlightBar id="place-navigation" label="location navigation" onToggle={() => {
-              if (!saved && animationsEnabled && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-                setMapStartReady(false);
-                setHighlightMotionVersion((version) => version + 1);
-              }
-            }}><ViewSwitch view={view} onChange={requestView} /></PageHighlightBar>
-            {!saved && !homeRelocationDraft && (!addToolbar || addToolbar.visible) && <AddNavigationToolbar onAdd={addToolbar?.add ?? (() => {})} disabled={addToolbar?.disabled ?? true} />}
+            {!saved && !homeRelocationDraft && (!addToolbar || addToolbar.visible) && <AddMapToolbar onAdd={addToolbar?.add ?? (() => {})} disabled={addToolbar?.disabled ?? true} />}
             <div className="place__view-content" data-push-page-content aria-busy={view === "history" && historyQuery.isPending || undefined}>
             <PushTransition transitionKey={view} />
             <>
@@ -187,7 +157,7 @@ export function PlacePage({ ViewSwitch = PlaceViewSwitch }: {
                 ) : null}
                 <div ref={workspaceRef} className="place__workspace">
                   <div className="place__map-panel">
-                    {mapStartReady && <Suspense fallback={null}><PlaceMap
+                    <Suspense fallback={null}><PlaceMap
                       onLoadingSettledChange={mapLoading.setReady}
                       onAddToolbarChange={setAddToolbar}
                       settingsRef={mapSettings}
@@ -256,7 +226,7 @@ export function PlacePage({ ViewSwitch = PlaceViewSwitch }: {
                         else if (placeToMove) setPlaceToMove((current) => current ? { ...current, coordinate } : current);
                         else pickOnMap(coordinate, placeName);
                       }}
-                    /></Suspense>}
+                    /></Suspense>
                     <MapLoadingOverlay ready={mapLoading.ready} className="map-loading-overlay" />
                   </div>
                 </div>
@@ -323,8 +293,7 @@ export function PlacePage({ ViewSwitch = PlaceViewSwitch }: {
                   <EmptyState title={placeSearch || minimumRating || hasLocationFilters ? "No matching places" : "No saved places yet"}
                     hint={placeSearch || minimumRating || hasLocationFilters
                       ? "Try a different search to find a saved place."
-                      : "Saved places will appear here."}
-                    action={!placeSearch && !minimumRating && !hasLocationFilters ? <Button type="button" variant="secondary" onClick={() => requestView("map")}>{t("Open map")}</Button> : undefined} />
+                      : "Saved places will appear here."} />
                 ) : (
                   <>
                     <ul className="place__list">

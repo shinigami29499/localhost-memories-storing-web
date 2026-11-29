@@ -20,7 +20,7 @@ export function StarRating({ value, onChange, disabled, filledOnly = false, hide
 
   if (!onChange) {
     return (
-      <span className={`star-rating star-rating--${size}`} role="img" aria-label={label} title={label}>
+      <span className={`star-rating star-rating--${size}`} role="img" aria-label={label}>
         {STARS.filter((star) => !filledOnly || star <= value).map((star) => {
           const fill = Math.max(0, Math.min(1, value - star + 1));
           const isFull = fill === 1;
@@ -53,7 +53,6 @@ export function StarRating({ value, onChange, disabled, filledOnly = false, hide
           disabled={disabled}
           aria-pressed={star <= value}
           aria-label={t("Rate {rating} of 5 stars", { rating: star })}
-          title={t("Rate {rating} of 5 stars", { rating: star })}
           onClick={() => onChange(value === star ? 0 : star)}
         >
           <Star fill={star <= value ? "currentColor" : "none"} aria-hidden="true" />

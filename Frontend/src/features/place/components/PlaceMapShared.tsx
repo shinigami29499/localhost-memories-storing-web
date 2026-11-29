@@ -1,34 +1,30 @@
 import type { PointerEvent as ReactPointerEvent, MouseEvent as ReactMouseEvent, KeyboardEvent as ReactKeyboardEvent } from "react";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type RefObject } from "react";
-import { Marker, useMap, type MapRef } from "react-map-gl/mapbox";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties, type RefObject } from "react";
+import { Marker, requestMapPosition, useMap, type MapRef } from "../../locations/components/TomTomMap";
 import { useShouldReduceMotion } from "@animate-ui/react/utils/motion";
-import "mapbox-gl/dist/mapbox-gl.css";
 import { showToast } from "../../../components/ui";
+import { LoadingImage } from "../../../components/ui/LoadingImage";
 import { useLocale } from "../../../context/LocaleContext";
-import { useMediaQuery } from "../../../hooks/useMediaQuery";
 import { useAnimationStore } from "../../../store/animationStore";
 import { mediaPreviewUrl } from "../../../utils/media";
 import {
-  clusterMapMarkers,
-  isMarkerInViewport,
-  mapMarkersOverlap,
-  type MapCoordinate,
-  type MapMarkerGroup,
-  type MapProjector,
+clusterMapMarkers,
+isMarkerInViewport,
+mapMarkersOverlap,
+type MapCoordinate,
+type MapMarkerGroup,
+type MapProjector,
 } from "../../../utils/mapMarkerGroups";
-import { useMapAppearance } from "../../locations/components/mapAppearance";
 import { StarRating } from "./StarRating";
 import type { PlaceDialogProps } from "./PlaceDialog";
 import { useHomeMarkerHover } from "../../locations/hooks/useHomeMarkerHover";
 import type { LocationSearchResult } from "../../locations/services/locationSearchService";
-import { findPlaceAt } from "../../locations/utils/findPlaceAt";
 import type { HomeLocation } from "../../locations/types";
 import type { PlaceCoordinate, Place } from "../types";
 import type { MediaFile } from "../../media/types";
 import type { PhotoMarkerPreviewProps } from "../../locations/components/LocationMapShared";
 import { usePlace } from "../hooks/usePlaces";
 import type { PlaceMapBounds } from "../services/placeService";
-import { viewportBounds } from "../../locations/utils/mapBounds";
 
 export interface Props {
   onLoadingSettledChange?: (settled: boolean) => void;
@@ -78,15 +74,10 @@ export interface Props {
   onPick: (coordinate: PlaceCoordinate, placeName?: string, source?: "search") => void;
 }
 
-type MapScene = "streets" | "3d";
-
 export interface PlaceMapSettings {
-  scene: MapScene;
   showMarkers: boolean;
   showPhotoMarkers: boolean;
 }
-
-const MOBILE_PREVIEW_PADDING = { top: 300, bottom: 0, left: 0, right: 0 };
 
 export interface PlaceMarkerPreviewProps { place: Place; mediaIds: string[] }
 
@@ -95,7 +86,7 @@ function PlaceMarkerPreview({ place, mediaIds }: PlaceMarkerPreviewProps) {
   return <>
     <div className="place__popup-cover">
       {mediaIds.length ? <>
-        <img src={mediaPreviewUrl(mediaIds[0], false, 320)} alt="" />
+        <LoadingImage src={mediaPreviewUrl(mediaIds[0], false, 320)} alt="" />
         {mediaIds.length > 1 && <span className="place__popup-count">+{mediaIds.length - 1}</span>}
       </> : <span className="place__popup-placeholder" aria-hidden="true">{place.markerIcon}</span>}
     </div>
@@ -104,173 +95,6 @@ function PlaceMarkerPreview({ place, mediaIds }: PlaceMarkerPreviewProps) {
     <small className="place__popup-author">{t("By {username}", { username: place.owner.username })}</small>
     <StarRating value={place.rating} size="sm" />
   </>;
-}
-
-export function MapViewport({ places, selected, ready, allowFit }: {
-  places: Place[];
-  selected: Place | undefined;
-  ready: boolean;
-  allowFit: boolean;
-}) {
-  const { current: map } = useMap();
-  const fitted = useRef(false);
-  const hadSelection = useRef(false);
-  useEffect(() => {
-    if (selected) hadSelection.current = true;
-    if (hadSelection.current) return;
-    if (!map || !ready || !allowFit || selected || !places.length) return;
-    if (fitted.current) return;
-    fitted.current = true;
-    const first = places[0];
-    let west = first.longitude, east = first.longitude;
-    let south = first.latitude, north = first.latitude;
-    for (const place of places) {
-      west = Math.min(west, place.longitude);
-      east = Math.max(east, place.longitude);
-      south = Math.min(south, place.latitude);
-      north = Math.max(north, place.latitude);
-    }
-    map.fitBounds([[west, south], [east, north]], { padding: 64, maxZoom: 16, duration: 0 });
-  }, [map, ready, allowFit, places, selected]);
-
-  return null;
-}
-
-export function InitialLocationCenter({
-  homeLocation,
-  homeLocationReady,
-  ready,
-  onResolved,
-}: {
-  homeLocation: HomeLocation | null;
-  homeLocationReady: boolean;
-  ready: boolean;
-  onResolved: (hasCenter: boolean) => void;
-}) {
-  const { current: map } = useMap();
-  const resolved = useRef(false);
-
-  useEffect(() => {
-    if (!map || !ready || !homeLocationReady || resolved.current) return;
-    let cancelled = false;
-    const center = (location: HomeLocation) => {
-      if (cancelled) return;
-      resolved.current = true;
-      map.easeTo({ center: [location.longitude, location.latitude], zoom: 14, duration: 0 });
-      onResolved(true);
-    };
-    const fallback = () => {
-      if (cancelled) return;
-      if (homeLocation) center(homeLocation);
-      else {
-        resolved.current = true;
-        onResolved(false);
-      }
-    };
-
-    if (homeLocation) {
-      center(homeLocation);
-      return;
-    }
-
-    if (!navigator.geolocation) {
-      fallback();
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      (position) => center({
-        latitude: position.coords.latitude,
-        longitude: position.coords.longitude,
-      }),
-      fallback,
-      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
-    );
-    return () => { cancelled = true; };
-  }, [map, ready, homeLocationReady, homeLocation, onResolved]);
-
-  return null;
-}
-
-/** Mapbox keeps its canvas size until told otherwise; the panel resizes when the sidebar collapses. */
-export function MapResizer() {
-  const { current: map } = useMap();
-  useEffect(() => {
-    if (!map) return;
-    const container = map.getContainer();
-    const observer = new ResizeObserver(() => map.resize());
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, [map]);
-  return null;
-}
-
-export function MapCameraScene({ scene, selected, draft, ready, homeLocation, homeRequest, focusRequest }: {
-  scene: MapScene;
-  selected: Place | undefined;
-  draft: PlaceCoordinate | null;
-  ready: boolean;
-  homeLocation: HomeLocation | null;
-  homeRequest: number;
-  focusRequest: number;
-}) {
-  const shouldReduceMotion = useShouldReduceMotion();
-  const isMobile = useMediaQuery("(max-width: 640px)");
-  const { current: map } = useMap();
-  const handledHomeRequest = useRef(homeRequest);
-  const previousScene = useRef(scene);
-  const handledFocusRequest = useRef(focusRequest);
-  const hasBeenReady = useRef(false);
-  const pausedAfterReady = useRef(false);
-  useEffect(() => {
-    if (!map) return;
-    if (!ready) {
-      if (hasBeenReady.current) pausedAfterReady.current = true;
-      return;
-    }
-    hasBeenReady.current = true;
-    if (pausedAfterReady.current) {
-      pausedAfterReady.current = false;
-      previousScene.current = scene;
-      handledHomeRequest.current = homeRequest;
-      return;
-    }
-    const sceneChanged = previousScene.current !== scene;
-    previousScene.current = scene;
-    const shouldFocusDraft = focusRequest !== handledFocusRequest.current;
-    handledFocusRequest.current = focusRequest;
-    if (homeRequest !== handledHomeRequest.current && homeLocation) {
-      handledHomeRequest.current = homeRequest;
-      map.easeTo({
-        center: [homeLocation.longitude, homeLocation.latitude],
-        zoom: Math.max(map.getZoom(), 18),
-        pitch: 0,
-        bearing: 0,
-        padding: { top: 0, bottom: 0, left: 0, right: 0 },
-        duration: shouldReduceMotion ? 0 : 400,
-      });
-      return;
-    }
-    if (!selected && !(shouldFocusDraft && draft) && !sceneChanged) return;
-    map.easeTo({
-      ...(selected
-        ? {
-            center: [selected.longitude, selected.latitude] as [number, number],
-            zoom: Math.max(map.getZoom(), 18),
-          }
-        : shouldFocusDraft && draft
-          ? {
-              center: [draft.longitude, draft.latitude] as [number, number],
-              zoom: Math.max(map.getZoom(), 18),
-            }
-        : {}),
-      pitch: scene === "3d" && (selected || (shouldFocusDraft && draft)) ? 55 : 0,
-      bearing: scene === "3d" && (selected || (shouldFocusDraft && draft)) ? -20 : 0,
-      duration: shouldReduceMotion ? 0 : 400,
-      ...(isMobile && (selected || (shouldFocusDraft && draft)) ? { padding: MOBILE_PREVIEW_PADDING, retainPadding: false } : {}),
-    });
-  }, [map, ready, scene, selected?.id, selected?.latitude, selected?.longitude, draft?.latitude, draft?.longitude, shouldReduceMotion, isMobile, homeLocation, homeRequest, focusRequest]);
-  return null;
 }
 
 export type PlaceMarkerProps = {
@@ -416,7 +240,6 @@ export function PlaceMarker(props: PlaceMarkerProps) {
         className="map-marker__pin place__pin"
       data-marker-motion={animateMarker}
         data-changeable={changeable}
-        title={changeable ? t("Drag to move this place. Hold or right-click to delete.") : place.name}
         aria-label={place.name}
         aria-pressed={selected}
         aria-haspopup="dialog"
@@ -510,7 +333,7 @@ export function PlaceClusterMarker(props: PlaceClusterMarkerProps) {
         <span className="place__cluster-count" aria-label={toggleLabel}>{count}</span>
       )}
       {expanded && pageCount > 1 && <button type="button" className="place__cluster-next"
-        aria-label={t("Show next markers")} title={t("Show next markers")}
+        aria-label={t("Show next markers")}
         onClick={(event) => { event.stopPropagation(); setPage((current) => (current + 1) % pageCount); }}>
         {currentPage + 1}/{pageCount} ›
       </button>}
@@ -519,10 +342,10 @@ export function PlaceClusterMarker(props: PlaceClusterMarkerProps) {
   );
 }
 
-export function PlaceMarkers({ places, selectedId, ready, onSelect, canChange, onMove, onDelete, onDragChange, homeLocation, homeHovered, onHomeHoverChange, hidePreview, hideCount = false, MarkerPreview, MarkerComponent, ClusterComponent = PlaceClusterMarker }: {
-  homeLocation: HomeLocation | null;
-  homeHovered: boolean;
-  onHomeHoverChange: (hovered: boolean) => void;
+export function PlaceMarkers({ places, selectedId, ready, onSelect, canChange, onMove, onDelete, onDragChange, homeLocation, homeHovered = false, onHomeHoverChange, hidePreview, hideCount = false, MarkerPreview, MarkerComponent, ClusterComponent = PlaceClusterMarker }: {
+  homeLocation?: HomeLocation | null;
+  homeHovered?: boolean;
+  onHomeHoverChange?: (hovered: boolean) => void;
   hidePreview: boolean;
   onDragChange?: (dragging: boolean) => void;
   hideCount?: boolean;
@@ -538,23 +361,24 @@ export function PlaceMarkers({ places, selectedId, ready, onSelect, canChange, o
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
   const [project, setProject] = useState<MapProjector | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!map || !ready || typeof map.project !== "function") return;
     const update = () => setProject(() => (location: MapCoordinate) => map.project([location.longitude, location.latitude]));
     update();
     if (typeof map.on !== "function") return;
-    map.on("move", update);
+    map.on("moveend", update);
     map.on("resize", update);
-    return () => { map.off("move", update); map.off("resize", update); };
+    return () => { map.off("moveend", update); map.off("resize", update); };
   }, [map, ready]);
 
   const groups = useMemo(
     () => {
+      if (!ready) return [];
       const container = map?.getContainer();
       const visible = places.filter((place) => isMarkerInViewport(place, project, container?.clientWidth ?? 0, container?.clientHeight ?? 0));
       return clusterMapMarkers(visible, (place) => place, project);
     },
-    [places, project, map],
+    [places, project, map, ready],
   );
   const homeGroups = homeLocation
     ? groups.filter((group) => group.items.some((place) => mapMarkersOverlap(place, homeLocation, project)))
@@ -617,27 +441,19 @@ export function usePlaceMapController({
   PhotoMarkerPreview,
   places, photos = [], selectedPhoto, photoRelocating = false, selectedId, draft, picking, editorOpen, relocatingPlace, homeLocation,
   homeLocationReady, homePicking, homeRelocationDraft, homeActionDisabled, onSelect, onPick, onPickHome, onMoveHome, onConfirmHomeRelocation, onCancelHomeRelocation,
-  onHomeClick, onCreateAtCurrentLocation, onBrowseAlbums, token,
+  onHomeClick, onCreateAtCurrentLocation, onBrowseAlbums,
   canChange, onMove, onDelete, onEdit, onEditDraft, onConfirmRelocation, onCancelRelocation, onCancelSelection, onCancelDraft,
   canMovePhoto, onSelectPhoto, onMovePhoto, onEditPhoto, onConfirmPhotoMove, settingsRef, onBoundsChange, onAddToolbarChange,
-}: Props & { token: string }) {
+}: Props) {
   const { t } = useLocale();
   const shouldReduceMotion = useShouldReduceMotion();
   const mapRef = useRef<MapRef>(null);
   const scenesRef = useRef<HTMLDetailsElement>(null);
-  const appearanceRef = useRef<HTMLDetailsElement>(null);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [navigationOpen, setNavigationOpen] = useState(false);
-  const [mapboxPreview, setMapboxPreview] = useState(false);
-  const [initialLocationResolved, setInitialLocationResolved] = useState(false);
-  const [hasInitialCenter, setHasInitialCenter] = useState(false);
-  const [scene, setScene] = useState<MapScene>(() => settingsRef?.current.scene ?? "3d");
   const [showMarkers, setShowMarkers] = useState(() => settingsRef?.current.showMarkers ?? true);
   const [showPhotoMarkers, setShowPhotoMarkers] = useState(() => settingsRef?.current.showPhotoMarkers ?? false);
   const [addChoiceOpen, setAddChoiceOpen] = useState(false);
-  const mapAppearance = useMapAppearance();
-  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [homeRequest, setHomeRequest] = useState(0);
   const { homeHovered, onHomeHoverChange } = useHomeMarkerHover();
   const [homeSelected, setHomeSelected] = useState(false);
@@ -648,14 +464,15 @@ export function usePlaceMapController({
     && (draft.latitude !== selectedPhoto.location.latitude || draft.longitude !== selectedPhoto.location.longitude);
   const mapPlaces = relocatingPlace ? places.filter((place) => place.id === relocatingPlace.id) : places;
   const addPlace = () => {
-    if (!navigator.geolocation) {
-      showToast.error(t("Could not determine your current location. Check location permission and try again."));
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => onCreateAtCurrentLocation({ latitude: coords.latitude, longitude: coords.longitude }),
-      () => showToast.error(t("Could not determine your current location. Check location permission and try again.")),
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    const map = mapRef.current;
+    if (!map) return;
+    requestMapPosition(
+      ({ coords }) => {
+        if (mapRef.current === map) onCreateAtCurrentLocation({ latitude: coords.latitude, longitude: coords.longitude });
+      },
+      () => {
+        if (mapRef.current === map) showToast.error(t("Could not determine your current location. Check location permission and try again."));
+      },
     );
   };
   const add = () => {
@@ -667,16 +484,9 @@ export function usePlaceMapController({
     mapRef.current?.easeTo({
       center: [coordinate.longitude, coordinate.latitude],
       zoom: Math.max(mapRef.current.getZoom(), 18),
-      pitch: scene === "3d" ? 55 : 0,
-      bearing: scene === "3d" ? -20 : 0,
       duration: shouldReduceMotion ? 0 : 400,
-      ...(window.matchMedia("(max-width: 640px)").matches ? { padding: MOBILE_PREVIEW_PADDING, retainPadding: false } : {}),
     });
   };
-  const resolveInitialLocation = useCallback((hasCenter: boolean) => {
-    setHasInitialCenter(hasCenter);
-    setInitialLocationResolved(true);
-  }, []);
   const selected = useMemo(
     () => places.find((place) => place.id === selectedId),
     [places, selectedId],
@@ -692,15 +502,13 @@ export function usePlaceMapController({
   useEffect(() => {
     const closeOnOutsideClick = (event: PointerEvent) => {
       if (!(event.target instanceof Node)) return;
-      if (scenesRef.current?.contains(event.target) || appearanceRef.current?.contains(event.target)) return;
+      if (scenesRef.current?.contains(event.target)) return;
       if (scenesRef.current) scenesRef.current.open = false;
-      if (appearanceRef.current) appearanceRef.current.open = false;
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      const activeControl = [scenesRef.current, appearanceRef.current].find((control) => control?.open);
+      const activeControl = scenesRef.current?.open ? scenesRef.current : null;
       if (event.key === "Escape" && activeControl) {
         if (scenesRef.current) scenesRef.current.open = false;
-        if (appearanceRef.current) appearanceRef.current.open = false;
         activeControl.querySelector("summary")?.focus();
       }
     };
@@ -716,7 +524,7 @@ export function usePlaceMapController({
   const selectSearchResult = (result: LocationSearchResult) => {
     mapRef.current?.easeTo({
       center: [result.longitude, result.latitude],
-      zoom: 15,
+      zoom: Math.max(mapRef.current.getZoom(), 15),
       duration: shouldReduceMotion ? 0 : 400,
     });
     const coordinate = { latitude: result.latitude, longitude: result.longitude };
@@ -724,5 +532,5 @@ export function usePlaceMapController({
     else if (homePicking) onPickHome(coordinate);
     else onPick(coordinate, result.placeName, "search");
   };
-  return { t, shouldReduceMotion, mapRef, scenesRef, appearanceRef, loaded, setLoaded, failed, setFailed, navigationOpen, setNavigationOpen, mapboxPreview, setMapboxPreview, initialLocationResolved, hasInitialCenter, setHasInitialCenter, scene, setScene, showMarkers, setShowMarkers, showPhotoMarkers, setShowPhotoMarkers, addChoiceOpen, setAddChoiceOpen, mapAppearance, appearanceOpen, setAppearanceOpen, homeRequest, setHomeRequest, homeHovered, onHomeHoverChange, homeSelected, setHomeSelected, markerDragging, setMarkerDragging, focusRequest, setFocusRequest, relocating, photoDraftChanged, mapPlaces, addPlace, focusCoordinate, resolveInitialLocation, selected, selectSearchResult };
+  return { t, shouldReduceMotion, mapRef, scenesRef, loaded, setLoaded, failed, setFailed, showMarkers, setShowMarkers, showPhotoMarkers, setShowPhotoMarkers, addChoiceOpen, setAddChoiceOpen, homeRequest, setHomeRequest, homeHovered, onHomeHoverChange, homeSelected, setHomeSelected, markerDragging, setMarkerDragging, focusRequest, setFocusRequest, relocating, photoDraftChanged, mapPlaces, addPlace, focusCoordinate, selected, selectSearchResult };
 }

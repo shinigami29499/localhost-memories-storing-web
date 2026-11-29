@@ -11,7 +11,7 @@
   max-width: 1280px;
   width: 100%;
   margin: 0 auto;
-  padding: 28px 48px;
+  padding: 28px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -60,7 +60,7 @@
   min-height: calc(100dvh - 192px);
   flex: 1;
   margin: 0 auto;
-  padding: 64px 48px;
+  padding: 64px 24px;
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr);
   align-items: center;
@@ -171,7 +171,7 @@
 @media (max-width: 1000px) {
   .login {
     gap: 36px;
-    padding: 44px 32px;
+    padding: 44px 16px;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
@@ -183,7 +183,7 @@
 @media (max-width: 720px) {
   .login__header,
   .login__footer {
-    padding: 22px 24px;
+    padding: 22px 12px;
   }
 
   .login__header {
@@ -198,7 +198,7 @@
   .login {
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
-    padding: 32px 24px 48px;
+    padding: 32px 12px 48px;
     gap: 32px;
     max-width: 520px;
     min-height: auto;
@@ -214,7 +214,7 @@
 @media (max-width: 480px) {
   .login__header,
   .login__footer {
-    padding: 16px;
+    padding: 16px 8px;
   }
 
   .login__header {
@@ -226,7 +226,7 @@
   }
 
   .login {
-    padding: 16px 16px 32px;
+    padding: 16px 8px 32px;
     gap: 24px;
   }
 

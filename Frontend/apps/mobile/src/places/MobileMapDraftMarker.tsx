@@ -1,4 +1,4 @@
-import { Marker } from "react-map-gl/mapbox";
+import { Marker } from "@/features/locations/components/TomTomMap";
 import { useMapDraftMarker } from "@/features/locations/components/useMapDraftMarker";
 import type { PickedLocation } from "@/features/media/types";
 
@@ -30,7 +30,7 @@ export function MobileMapDraftMarker({ location, label, draggable, onPick, onCli
       onDrag={drag}
       onDragEnd={dragEnd}
     >
-      <div className="map-marker map-marker--draft map-draft-marker" role="img" aria-label={label} title={label}>
+      <div className="map-marker map-marker--draft map-draft-marker" role="img" aria-label={label}>
         <span className="map-marker__pin map-draft-marker__pin" aria-hidden="true"><span className="map-marker__center" /></span>
       </div>
     </Marker>

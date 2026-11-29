@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { MobileTravelPage } from "../../../../../apps/mobile/src/places/MobileTravelPage";
@@ -24,7 +25,7 @@ it("renders the mobile travel map and loads the next page", async () => {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  await act(async () => root.render(<MobileTravelPage />));
+  await act(async () => root.render(<MemoryRouter><MobileTravelPage /></MemoryRouter>));
   expect(container.querySelector('[data-testid="travel-map"]')).not.toBeNull();
   const more = [...container.querySelectorAll("button")].find((button) => button.textContent === "Load more photos");
   expect(more).toBeDefined();

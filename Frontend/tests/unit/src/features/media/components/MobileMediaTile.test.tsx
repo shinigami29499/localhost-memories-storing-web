@@ -32,8 +32,11 @@ it("recycles failed previews without carrying failure to the next item", () => {
   const render = (item: typeof media) => act(() => root.render(<MobileMediaTile media={item} selectionMode={false} selected={false} onSelect={onSelect} onOpen={onOpen} />));
   render(media);
   const button = container.querySelector("button")!;
+  expect(button.querySelector("img")?.dataset.imageState).toBe("loading");
+  expect(button.querySelector(".media-tile__motion")?.hasAttribute("data-preview-placeholder")).toBe(true);
   act(() => button.querySelector("img")!.dispatchEvent(new Event("error")));
   expect(button.querySelector("img")).toBeNull();
+  expect(button.querySelector(".media-tile__motion")?.hasAttribute("data-preview-placeholder")).toBe(false);
   render({ ...media, id: "second", originalFilename: "second.jpg" });
   expect(container.querySelector("button")).toBe(button);
   expect(button.getAttribute("aria-label")).toBe("Open second.jpg");

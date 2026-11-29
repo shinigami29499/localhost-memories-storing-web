@@ -125,7 +125,7 @@
 .file-upload-progress__details { font-size: 0.875rem; }
 .file-upload-progress__detail-meta { margin-block-start: 0.25rem; }
 
-.local-upload-history { min-height: 0; height: 100%; overflow: auto; padding: 0.5rem var(--page-gutter, 1rem); }
+.local-upload-history { min-height: 0; height: 100%; overflow: auto; padding: 0.5rem var(--panel-gutter, 1rem); }
 .local-upload-history__list { display: grid; max-width: 76rem; margin-inline: auto; container-type: inline-size; }
 
 @container (min-width: 36rem) {

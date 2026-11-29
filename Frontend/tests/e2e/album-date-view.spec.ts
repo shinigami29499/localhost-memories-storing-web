@@ -1,21 +1,215 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-function observeCaptionSwap(card: Locator) {
+test("mobile album overview navigates dates, rotates previews, and creates for today", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install({ time: new Date("2026-11-21T12:00:00") });
+  const owner = { id: "viewer", username: "Alex", role: "user", status: "active" };
+  await page.addInitScript((user) => {
+    localStorage.setItem("shinigacim-auth", JSON.stringify({ state: { user, accessToken: "test", refreshToken: "test" }, version: 0 }));
+    localStorage.setItem("shinigacim.animations-enabled", "true");
+  }, owner);
+  const albums = [
+    { id: "first", name: "First", albumDate: "2026-11-05", createdAt: "2026-11-05T12:00:00Z", owner, isPublic: true, previewMediaId: null },
+    { id: "latest", name: "Latest", albumDate: "2026-11-19", createdAt: "2026-11-19T12:00:00Z", owner, isPublic: true, previewMediaId: null },
+  ];
+  let createdDate: string | undefined;
+  await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+  await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/library/album/page") {
+      return route.fulfill({ json: url.searchParams.has("cursor")
+        ? { items: [albums[1]], hasMore: false }
+        : { items: [albums[0]], nextCursor: "next", hasMore: true } });
+    }
+    if (url.pathname === "/api/library/album" && route.request().method() === "POST") {
+      createdDate = route.request().postDataJSON().albumDate;
+      return route.fulfill({ json: { ...albums[0], id: "created", albumDate: createdDate } });
+    }
+    if (url.pathname === "/api/library/album/created") return route.fulfill({ json: { ...albums[0], id: "created", albumDate: createdDate } });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto("/album");
+  await expect(page.locator(".mobile-menu-bar")).toHaveCSS("transition-duration", "0.5s, 0.5s");
+  const contentGap = () => page.locator(".mobile-albums-page").evaluate((content) => {
+    const menu = document.querySelector(".mobile-menu-bar__add")!;
+    return menu.getBoundingClientRect().top - content.getBoundingClientRect().bottom;
+  });
+  await expect.poll(contentGap).toBeCloseTo(12, 0);
+  await expect(page.getByLabel("Year")).toHaveValue("2026");
+  await expect(page.getByRole("button", { name: "December", exact: true })).toBeDisabled();
+  await page.getByLabel("Year").selectOption("2025");
+  await expect(page.getByRole("button", { name: /November 5, 2025, 0 albums/ })).toBeVisible();
+  await page.getByRole("button", { name: "November", exact: true }).click();
+  await expect(page).toHaveURL(/date=2025-11-30/);
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByLabel("Year").selectOption("2026");
+  const november = page.getByRole("group", { name: "November", exact: true });
+  await expect(november.getByRole("button", { name: /November 19, 2026, 1 album/ })).toHaveAttribute("data-level", "1");
+  await expect(page.locator(".mobile-album-overview__cover")).toContainText("First");
+  await page.clock.fastForward(5000);
+  await expect(page.locator(".mobile-album-overview__cover")).toContainText("Latest");
+  await page.getByRole("button", { name: "November", exact: true }).click();
+  await expect(page).toHaveURL(/date=2026-11-19/);
+  await expect.poll(contentGap).toBeCloseTo(12, 0);
+  await expect(page.locator(".mobile-menu-bar")).toHaveAttribute("inert", "");
+  await expect.poll(() => page.locator(".mobile-menu-bar").evaluate((element) => element.getBoundingClientRect().right)).toBeLessThanOrEqual(0);
+  await expect(page.locator(".mobile-menu-bar__add")).toHaveAttribute("data-album-ring", "true");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByRole("group", { name: "November", exact: true }).getByRole("button", { name: /November 5, 2026/ }).click();
+  await expect(page).toHaveURL(/date=2026-11-05/);
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByRole("button", { name: "Add album" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Today");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect.poll(() => createdDate).toBe("2026-11-21");
+});
+
+test("mobile album overview respects reduced motion and retries feed errors", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install({ time: new Date("2026-11-21T12:00:00") });
+  await page.addInitScript(() => localStorage.setItem("shinigacim-auth", JSON.stringify({
+    state: { user: { id: "viewer", username: "Alex", role: "user", status: "active" }, accessToken: "test", refreshToken: "test" }, version: 0,
+  })));
+  let failing = true;
+  const album = { name: "First", albumDate: "2026-11-01", createdAt: "2026-11-01T12:00:00Z",
+    owner: { id: "viewer", username: "Alex" }, isPublic: true, previewMediaId: null };
+  await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+  await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
+    if (new URL(route.request().url()).pathname === "/api/library/album/page") {
+      return failing ? route.fulfill({ status: 500, json: { title: "Error" } })
+        : route.fulfill({ json: { items: [{ ...album, id: "first" }, { ...album, id: "second", name: "Second" }], hasMore: false } });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.goto("/album");
+  await page.clock.fastForward(3000);
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  failing = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator(".mobile-album-overview__cover")).toContainText("First");
+  await page.clock.fastForward(10000);
+  await expect(page.locator(".mobile-album-overview__cover")).toContainText("First");
+  await page.getByRole("button", { name: "Next album" }).click();
+  await expect(page.locator(".mobile-album-overview__cover")).toContainText("Second");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("gallery images show independent placeholders until each request settles", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const createdAt = "2026-11-21T04:00:00Z";
+  const owner = { id: "viewer", username: "Alex", role: "user", status: "active", createdAt };
+  await page.addInitScript((user) => {
+    localStorage.setItem("shinigacim-auth", JSON.stringify({
+      state: { user, accessToken: "test", refreshToken: "test" }, version: 0,
+    }));
+    localStorage.setItem("shinigacim.animations-enabled", "true");
+  }, owner);
+  await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+  let releaseFirst!: () => void;
+  let releaseSecond!: () => void;
+  const first = new Promise<void>((resolve) => { releaseFirst = resolve; });
+  const second = new Promise<void>((resolve) => { releaseSecond = resolve; });
+  await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/library/album/loading") return route.fulfill({ json: {
+      id: "loading", name: "Loading album", owner, createdAt, isPublic: true, mediaCount: 2, previewMediaId: null,
+    } });
+    if (path === "/api/library/album/loading/media") return route.fulfill({ json: {
+      offset: 0, total: 2, items: ["first", "second"].map((id) => ({
+        id, mediaKind: "image", originalFilename: `${id}.png`, createdAt,
+      })),
+    } });
+    if (path.endsWith("/first/file") || path.endsWith("/second/file")) {
+      await (path.endsWith("/first/file") ? first : second);
+      return route.fulfill({ contentType: "image/svg+xml", body:
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="teal"/></svg>' });
+    }
+    return route.fulfill({ json: { items: [] } });
+  });
+  try {
+    await page.goto("/album/loading");
+    await page.getByRole("tab", { name: "Gallery" }).click();
+    const gallery = page.getByRole("tabpanel", { name: "Gallery" });
+    const firstImage = gallery.getByRole("button", { name: "first.png" }).locator("img");
+    const secondImage = gallery.getByRole("button", { name: "second.png" }).locator("img");
+    await expect(firstImage).toHaveAttribute("data-image-state", "loading");
+    await expect(secondImage).toHaveAttribute("data-image-state", "loading");
+    await expect(firstImage).toHaveCSS("animation-name", "none");
+    await page.evaluate(() => { document.documentElement.dataset.mobileTheme = "light"; });
+    const placeholder = await firstImage.evaluate((image) => ({
+      background: getComputedStyle(image).backgroundColor,
+      width: image.getBoundingClientRect().width,
+      height: image.getBoundingClientRect().height,
+    }));
+    expect(placeholder.background).not.toBe("rgba(0, 0, 0, 0)");
+    expect(placeholder.width).toBeGreaterThan(0);
+    expect(placeholder.height).toBeGreaterThan(0);
+    await page.evaluate(() => { document.documentElement.dataset.mobileTheme = "dark"; });
+    await expect.poll(() => firstImage.evaluate((image) => getComputedStyle(image).backgroundColor))
+      .not.toBe(placeholder.background);
+    releaseFirst();
+    await expect(firstImage).toHaveAttribute("data-image-state", "loaded");
+    await expect(secondImage).toHaveAttribute("data-image-state", "loading");
+    releaseSecond();
+    await expect(secondImage).toHaveAttribute("data-image-state", "loaded");
+  } finally {
+    releaseFirst();
+    releaseSecond();
+  }
+});
+
+function observeTitleSwap(card: Locator) {
   return card.evaluate((element) => new Promise<boolean>((resolve) => {
     const deadline = performance.now() + 3000;
     function sample() {
-      const captions = Array.from(element.querySelectorAll(".album-date-card__name, .album-date-card__owner"));
-      const swapping = captions.length === 2 && captions.every((caption) => {
-        const incoming = caption.querySelector('[data-slot="swapping-text-in"]');
-        return incoming && Number(getComputedStyle(caption).opacity) > 0
-          && getComputedStyle(incoming).transform !== "none";
-      });
+      const title = element.querySelector(".album-date-card__name");
+      const incoming = title?.querySelector('[data-slot="swapping-text-in"]');
+      const swapping = Boolean(title && incoming && Number(getComputedStyle(title).opacity) > 0
+        && getComputedStyle(incoming).transform !== "none");
       if (swapping || performance.now() >= deadline) resolve(swapping);
       else requestAnimationFrame(sample);
     }
     sample();
   }));
 }
+
+test("album calendar keeps square days and clear selection outlines", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-21T12:00:00"));
+  await page.addInitScript(() => localStorage.setItem("shinigacim-auth", JSON.stringify({
+    state: { user: { id: "viewer", username: "Alex", role: "user", status: "active" },
+      accessToken: "test", refreshToken: "test" }, version: 0,
+  })));
+  await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+  await page.route(/^https?:\/\/[^/]+\/api\//, (route) => route.fulfill({
+    json: new URL(route.request().url()).pathname === "/api/library/album/page" ? { items: [], hasMore: false } : [],
+  }));
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/album?date=2026-11-21");
+    await page.getByRole("group", { name: "Album dates" }).getByRole("button", { name: "November 2026" }).click();
+    const sheet = page.getByRole("dialog", { name: "Select date" });
+    await expect(sheet.getByRole("grid")).toBeVisible();
+    const geometry = await sheet.locator(".rdp-week").evaluateAll((weeks) => weeks.map((week) =>
+      Array.from(week.querySelectorAll<HTMLButtonElement>(".rdp-day_button"), (button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    ));
+    expect(geometry.length).toBeGreaterThanOrEqual(4);
+    for (const [rowIndex, row] of geometry.entries()) {
+      expect(row).toHaveLength(7);
+      for (const [columnIndex, day] of row.entries()) {
+        expect(Math.abs(day.width - day.height)).toBeLessThan(1);
+        const right = row[columnIndex + 1];
+        const below = geometry[rowIndex + 1]?.[columnIndex];
+        if (right) expect(right.x - (day.x + day.width)).toBeGreaterThanOrEqual(6);
+        if (below) expect(below.y - (day.y + day.height)).toBeGreaterThanOrEqual(6);
+      }
+    }
+  }
+});
 
 test("mobile date push keeps frames adjacent and swipes from the cover", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium");
@@ -54,7 +248,7 @@ test("mobile date push keeps frames adjacent and swipes from the cover", async (
   const featuredCard = mobile.locator(".album-date-card--featured:not([inert] *)");
   const compactCard = mobile.locator(".album-date-card--compact:not([inert] *)");
   await expect(compactCard.locator(".album-date-card__text")).toHaveAttribute("data-cover-pending", "true");
-  const swaps = [featuredCard, compactCard].map(observeCaptionSwap);
+  const swaps = [featuredCard, compactCard].map(observeTitleSwap);
   await featuredCard.evaluate((element) => element.setAttribute("data-test-card", "original"));
   await bar.getByRole("button", { name: "Thursday, November 19, 2026" }).click();
   expect(await Promise.all(swaps)).toEqual([true, true]);
@@ -68,7 +262,7 @@ test("mobile date push keeps frames adjacent and swipes from the cover", async (
   releaseSecondCover();
   await bar.getByRole("button", { name: "Saturday, November 21, 2026" }).click();
   await expect(featuredCard).toHaveAttribute("data-test-card", "original");
-  const checkPush = async () => {
+  const checkPush = async (expectedDuration: number) => {
     const exit = mobile.locator("[data-date-push-exit]");
     await expect(exit).toHaveCount(1);
     const measurements = await mobile.evaluate((root) => {
@@ -77,33 +271,30 @@ test("mobile date push keeps frames adjacent and swipes from the cover", async (
       const frames = Array.from(incoming.querySelectorAll<HTMLElement>(
         ".album-date-view__main-frame:not([inert]), .album-date-view__sub-frame:not([inert]), .empty-state",
       ));
-      const counter = incoming.querySelector(".album-date-view__move-up")!;
-      for (const element of [outgoing, ...frames]) {
+      const durations = [outgoing, ...frames].map((element) => {
         const animation = element.getAnimations().find((item) => item.effect instanceof KeyframeEffect && item.effect.getKeyframes().some((frame) => frame.transform))!;
+        const duration = animation.effect!.getComputedTiming().endTime;
         animation.pause();
-        animation.currentTime = 250;
-      }
+        animation.currentTime = duration / 2;
+        return duration;
+      });
       const a = outgoing.getBoundingClientRect();
       const b = incoming.getBoundingClientRect();
       const offset = new DOMMatrixReadOnly(getComputedStyle(frames[0]).transform).m41;
-      const counterX = counter.getBoundingClientRect().x;
       outgoing.getAnimations().forEach((animation) => animation.finish());
       return {
         gap: Math.max(a.left, b.left + offset) - Math.min(a.right, b.right + offset),
         width: Math.abs(a.width - b.width),
-        counterX,
-        copiedCounter: Boolean(outgoing.querySelector(".album-date-view__move-up")),
+        durations,
       };
     });
     expect(Math.abs(measurements.gap)).toBeLessThan(1);
     expect(measurements.width).toBeLessThan(1);
-    expect(measurements.copiedCounter).toBe(false);
+    expect(measurements.durations.every((duration) => duration === expectedDuration)).toBe(true);
     await expect(exit).toHaveCount(0);
-    const counter = await mobile.locator(".album-date-view__move-up").boundingBox();
-    expect(counter!.x).toBeCloseTo(measurements.counterX);
   };
   await bar.getByRole("button", { name: "Friday, November 20, 2026" }).click();
-  await checkPush();
+  await checkPush(500);
   await expect(mobile.locator(".album-date-view__main-frame, .album-date-view__sub-frame")).toHaveCount(0);
   await expect(mobile.locator(".empty-state")).toBeVisible();
   const empty = mobile.locator(".empty-state");
@@ -113,9 +304,9 @@ test("mobile date push keeps frames adjacent and swipes from the cover", async (
   await expect(empty).toHaveAttribute("data-test-empty", "original");
   await bar.getByRole("button", { name: "Friday, November 20, 2026" }).click();
   await bar.getByRole("button", { name: "Saturday, November 21, 2026" }).click();
-  await checkPush();
+  await checkPush(200);
   await bar.getByRole("button", { name: "Friday, November 20, 2026" }).click();
-  await checkPush();
+  await checkPush(500);
   await bar.getByRole("button", { name: "Saturday, November 21, 2026" }).click();
   await expect(mobile.locator("[data-date-push-exit]")).toHaveCount(1);
   await featuredCard.evaluate((element) => element.setAttribute("data-test-card", "during-push"));
@@ -130,9 +321,9 @@ test("mobile date push keeps frames adjacent and swipes from the cover", async (
   await page.mouse.move(bounds.x + bounds.width * .4 + 85, bounds.y + bounds.height / 2, { steps: 5 });
   await page.mouse.up();
   await expect(bar.getByRole("button", { name: "Friday, November 20, 2026" })).toHaveAttribute("aria-pressed", "true");
-  await checkPush();
+  await checkPush(500);
   await bar.getByRole("button", { name: "Saturday, November 21, 2026" }).click();
-  await checkPush();
+  await checkPush(200);
   const cover = (await image.boundingBox())!;
   const touch = await page.context().newCDPSession(page);
   const x = cover.x + cover.width / 2;
@@ -142,7 +333,7 @@ test("mobile date push keeps frames adjacent and swipes from the cover", async (
     await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + delta, y }] });
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect(bar.getByRole("button", { name: "Friday, November 20, 2026" })).toHaveAttribute("aria-pressed", "true");
-  await checkPush();
+  await checkPush(500);
   await touch.detach();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await bar.getByRole("button", { name: "Saturday, November 21, 2026" }).click();
@@ -150,11 +341,110 @@ test("mobile date push keeps frames adjacent and swipes from the cover", async (
   await expect(mobile.locator(".album-date-card--featured img")).toBeVisible();
 });
 
+test("mobile album data can be swiped from an empty date", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium");
+  await page.setViewportSize({ width: 390, height: 520 });
+  await page.clock.setFixedTime(new Date("2026-11-21T04:00:00Z"));
+  const owner = { id: "viewer", username: "Alex", role: "user", status: "active", createdAt: "" };
+  await page.addInitScript((user) => {
+    localStorage.setItem("shinigacim-auth", JSON.stringify({ state: { user, accessToken: "test", refreshToken: "test" }, version: 0 }));
+    localStorage.setItem("shinigacim.animations-enabled", "false");
+  }, owner);
+  await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+  await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({ json: path === "/api/library/album/page" ? { items: [{
+      id: "one", name: "One", owner, createdAt: "2026-11-21T03:00:00Z", mediaCount: 1, isPublic: false,
+    }], hasMore: false } : [] });
+  });
+  await page.goto("/album");
+  const mobile = page.locator(".mobile-albums-page");
+  const bar = page.getByRole("group", { name: "Album dates" });
+  await expect(mobile.getByRole("heading", { name: "One" })).toBeVisible();
+  await bar.getByRole("button", { name: "Friday, November 20, 2026" }).click();
+  const empty = mobile.locator(".empty-state");
+  await expect(empty).toBeVisible();
+  await expect(empty).toBeInViewport();
+  const bounds = (await empty.boundingBox())!;
+  const touch = await page.context().newCDPSession(page);
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height / 2;
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  for (let delta = 20; delta <= 100; delta += 20)
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - delta, y }] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(bar.getByRole("button", { name: "Saturday, November 21, 2026" })).toHaveAttribute("aria-pressed", "true");
+  await expect(mobile.getByRole("heading", { name: "One" })).toBeVisible();
+  await touch.detach();
+});
+
+test.describe("mobile album touch action", () => {
+test.use({ hasTouch: true, isMobile: true });
+
+test("mobile album add ring supports swipe, hold, keyboard and idle reset", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium");
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.clock.setFixedTime(new Date("2026-11-21T04:00:00Z"));
+  const owner = { id: "viewer", username: "Alex", role: "user", status: "active", createdAt: "" };
+  await page.addInitScript((user) => {
+    localStorage.setItem("shinigacim-auth", JSON.stringify({ state: { user, accessToken: "test", refreshToken: "test" }, version: 0 }));
+  }, owner);
+  await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+  await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({ json: path === "/api/library/album/page" ? { items: Array.from({ length: 5 }, (_, index) => ({
+      id: `album-${index}`, name: `Album ${index + 1}`, owner, createdAt: `2026-11-21T0${4 - index}:00:00Z`,
+      mediaCount: 1, isPublic: false,
+    })), hasMore: false } : [] });
+  });
+  await page.goto("/album");
+  const action = page.locator(".mobile-menu-bar__add");
+  const ring = action.locator(".mobile-menu-bar__album-progress");
+  await expect(action).toHaveAccessibleDescription(/Album 1 of 5/);
+  await expect(ring).toHaveAttribute("stroke-dashoffset", "0.8");
+  await action.focus();
+  await action.press("ArrowUp");
+  await expect(action).toHaveAccessibleName("Add album");
+  await page.getByRole("button", { name: "Next album: Album 2" }).click();
+  await expect(action).toHaveAccessibleDescription(/Album 2 of 5/);
+  await expect(ring).toHaveAttribute("stroke-dashoffset", "0.6");
+  const bounds = (await action.boundingBox())!;
+  const touch = await page.context().newCDPSession(page);
+  await touch.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const x = bounds.x + bounds.width / 2;
+  const y = bounds.y + bounds.height / 2;
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - 45 }] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(action).toHaveAccessibleName("Move up");
+  await expect(action.locator(".mobile-menu-bar__move-up")).toHaveCSS("opacity", "1");
+  await page.touchscreen.tap(x, y);
+  await expect(action).toHaveAccessibleDescription(/Album 1 of 5/);
+  await page.getByRole("button", { name: "Next album: Album 2" }).click();
+  await action.focus();
+  await action.press("ArrowUp");
+  await expect(action).toHaveAccessibleName("Move up");
+  await expect(action).toHaveAccessibleName("Add album", { timeout: 3000 });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  await page.waitForTimeout(550);
+  await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(action).toHaveAccessibleName("Move up");
+  await action.press("Enter");
+  await expect(action).toHaveAccessibleDescription(/Album 1 of 5/);
+  await page.getByRole("button", { name: "Next album: Album 2" }).click();
+  await page.touchscreen.tap(x, y);
+  await expect(page.getByRole("dialog", { name: "New album" })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await touch.detach();
+});
+});
+
 test.use({ timezoneId: "Asia/Ho_Chi_Minh" });
 
-test("mobile album return preserves the title and byline handoff and populated-date swaps", async ({ page, browserName }) => {
+test("mobile album animates both metadata rows on enter and return and preserves populated-date swaps", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium");
   await page.setViewportSize({ width: 390, height: 670 });
+  await page.emulateMedia({ colorScheme: "dark" });
   const createdAt = "2026-11-21T04:00:00Z";
   await page.clock.setFixedTime(new Date(createdAt));
   const owner = { id: "viewer", username: "Alex", role: "user", status: "active", createdAt };
@@ -170,18 +460,16 @@ test("mobile album return preserves the title and byline handoff and populated-d
     document.startViewTransition = (update) => {
       const transition = start(update);
       void transition.ready.then(() => {
-        if (location.pathname !== "/album") return;
-        const captions = [
-          [".album-date-card--featured .album-date-card__name", "mobile-album-title"],
-          [".album-date-card--featured .album-date-card__owner", "mobile-album-byline"],
-        ];
-        document.documentElement.dataset.returningAlbumText = JSON.stringify(captions.map(([selector, name]) => ({
-          opacity: getComputedStyle(document.querySelector(selector)!).opacity,
-          moving: document.getAnimations().some(({ effect }) => effect instanceof KeyframeEffect
+        const returning = location.pathname === "/album";
+        document.documentElement.dataset[returning ? "returningAlbumText" : "enteringAlbumText"] = JSON.stringify(
+          ["mobile-album-title", "mobile-album-byline"].map((name) =>
+            document.getAnimations().some(({ effect }) => effect instanceof KeyframeEffect
             && effect.pseudoElement === `::view-transition-group(${name})`
-            && effect.getKeyframes().some((frame) => frame.transform)),
-        })));
-        void transition.finished.then(() => { document.documentElement.dataset.albumReturnFinished = "true"; });
+            && effect.getKeyframes().some((frame) => frame.transform))),
+        );
+        if (returning) {
+          void transition.finished.then(() => { document.documentElement.dataset.albumReturnFinished = "true"; });
+        }
       }, () => {});
       return transition;
     };
@@ -207,25 +495,311 @@ test("mobile album return preserves the title and byline handoff and populated-d
     await page.goto("/album", { waitUntil: "domcontentloaded" });
     await open.waitFor();
     test.skip(await list.count() === 0, "Mobile app only");
-    const featured = list.locator(".album-date-card--featured");
+    const featured = list.locator("article.album-date-card--featured");
     await expect(featured.locator(".album-date-card__preview")).toHaveAttribute("data-cover-pending", "true");
+    await expect(featured.locator(".album-date-card__avatar-group")).toHaveCount(0);
     await open.click();
     await expect(page.getByRole("heading", { name: "Riverside", level: 1 })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-entering-album-text", "[true,true]");
+    const detailTitle = page.getByRole("heading", { name: "Riverside", level: 1 });
+    const coverText = page.locator(".mobile-album-detail__cover-text");
+    await expect(coverText).not.toContainText("Alex");
+    const byline = page.locator(".mobile-album-detail__byline");
+    const cover = page.locator(".mobile-album-detail__cover");
+    const coverShadowOpacity = () => coverText.evaluate((element) => getComputedStyle(element, "::before").opacity);
+    const coverReachesTopCorners = () => cover.evaluate((element) => {
+      const { left, right, top } = element.getBoundingClientRect();
+      return [left + 1, right - 1].every((x) => document.elementsFromPoint(x, top + 1).includes(element));
+    });
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await expect(page.locator("html")).toHaveAttribute("data-mobile-theme", colorScheme);
+      await expect(detailTitle).toHaveCSS("color", colorScheme === "light" ? "rgb(34, 34, 34)" : "rgb(245, 245, 245)");
+      await expect(byline).toHaveCSS("color", colorScheme === "light" ? "rgb(75, 75, 75)" : "rgb(205, 205, 205)");
+      expect(await coverShadowOpacity()).toBe("0.2");
+      await expect.poll(coverReachesTopCorners).toBe(true);
+    }
+    const sheet = page.locator(".mobile-album-detail__card");
+    const coverBounds = (await cover.boundingBox())!;
+    const sheetBounds = (await sheet.boundingBox())!;
+    const bylineBounds = (await byline.boundingBox())!;
+    const cornerRadius = await sheet.evaluate((element) => parseFloat(getComputedStyle(element).borderTopLeftRadius));
+    expect(coverBounds.y + coverBounds.height - sheetBounds.y).toBeCloseTo(cornerRadius);
+    expect(sheetBounds.y - bylineBounds.y - bylineBounds.height).toBeCloseTo(16);
+    await expect(byline).toHaveText(/Public\s*\|\s*Hanoi, Vietnam/);
+    const pin = byline.locator(".mobile-album-detail__location svg path");
+    await expect(pin).toHaveAttribute("fill", "currentColor");
+    await expect(pin).toHaveAttribute("fill-rule", "evenodd");
+    const typography = (element: Element) => {
+      const { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing } = getComputedStyle(element);
+      return { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing };
+    };
+    const detailTypography = await Promise.all([
+      detailTitle.evaluate(typography),
+      byline.evaluate(typography),
+    ]);
     await page.getByRole("button", { name: "Back", exact: true }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-returning-album-text", JSON.stringify([
-      { opacity: "1", moving: true }, { opacity: "1", moving: true },
-    ]));
+    await expect(page.locator("html")).toHaveAttribute("data-returning-album-text", "[true,true]");
     await expect(page.locator("html")).toHaveAttribute("data-album-return-finished", "true");
     await expect(featured.locator(".album-date-card__preview")).toHaveAttribute("data-cover-pending", "true");
     await expect(featured.locator(".album-date-card__name")).toHaveCSS("opacity", "1");
+    await expect(featured.locator(".album-date-card__text")).not.toContainText("Alex");
+    await expect(featured.locator(".album-date-card__byline")).toHaveText(/Public\s*\|\s*Hanoi, Vietnam/);
+    expect(await Promise.all([
+      featured.locator(".album-date-card__name").evaluate(typography),
+      featured.locator(".album-date-card__byline").evaluate(typography),
+    ])).toEqual(detailTypography);
 
-    const swaps = [featured, list.locator(".album-date-card--compact")].map(observeCaptionSwap);
+    const swaps = [featured, list.locator(".album-date-card--compact")].map(observeTitleSwap);
     const dates = page.getByRole("group", { name: "Album dates" });
     await dates.getByRole("button", { name: "Friday, November 20, 2026" }).click();
     await expect(featured.getByRole("heading", { name: "Coast" })).toBeVisible();
     expect(await Promise.all(swaps)).toEqual([true, true]);
   } finally {
     releaseCover();
+  }
+});
+
+test("mobile album return never makes the document scrollable", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium");
+  await page.setViewportSize({ width: 390, height: 670 });
+  const createdAt = "2026-11-21T04:00:00Z";
+  await page.clock.setFixedTime(new Date(createdAt));
+  const owner = { id: "viewer", username: "Alex", role: "user", status: "active", createdAt };
+  const album = { id: "riverside", name: "Riverside", owner, createdAt, isPublic: true, previewMediaId: null, mediaCount: 0 };
+  await page.addInitScript((user) => {
+    localStorage.setItem("shinigacim-auth", JSON.stringify({ state: { user, accessToken: "test", refreshToken: "test" }, version: 0 }));
+    localStorage.setItem("shinigacim.animations-enabled", "true");
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = (update) => {
+      const transition = start(update);
+      void transition.ready.then(() => {
+        if (location.pathname !== "/album") return;
+        document.documentElement.dataset.albumReturnTransition = "active";
+        let maxOverflow = 0;
+        let maxScroll = 0;
+        const sample = () => {
+          maxOverflow = Math.max(maxOverflow, document.documentElement.scrollHeight - document.documentElement.clientHeight);
+          maxScroll = Math.max(maxScroll, window.scrollY);
+          if (document.documentElement.dataset.albumReturnTransition) requestAnimationFrame(sample);
+          else document.documentElement.dataset.albumReturnScroll = JSON.stringify({ maxOverflow, maxScroll });
+        };
+        sample();
+        void transition.finished.then(() => { delete document.documentElement.dataset.albumReturnTransition; });
+      });
+      return transition;
+    };
+  }, owner);
+  await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+  await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/library/album/page") return route.fulfill({ json: { items: [album, { ...album, id: "second", name: "Second" }], hasMore: false } });
+    if (path === "/api/library/album/riverside") return route.fulfill({ json: album });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto("/album");
+  await page.getByRole("link", { name: "Open album Riverside" }).click();
+  await expect(page.getByRole("heading", { name: "Riverside", level: 1 })).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-album-return-scroll", /.+/);
+  const result = JSON.parse((await page.locator("html").getAttribute("data-album-return-scroll"))!);
+  expect(result).toEqual({ maxOverflow: 0, maxScroll: 0 });
+  await page.setViewportSize({ width: 390, height: 390 });
+  const list = page.locator(".mobile-albums-page");
+  await list.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  await expect.poll(() => list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("mobile album detail keeps a 2.5:1 preview above its metadata", async ({ page }) => {
+  test.skip(!test.info().config.configFile?.endsWith("playwright.mobile.config.ts"), "Mobile app only");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const createdAt = "2026-11-21T04:00:00Z";
+  const owner = { id: "viewer", username: "Alex", role: "user", status: "active", createdAt };
+  await page.addInitScript((user) => {
+    localStorage.setItem("shinigacim-auth", JSON.stringify({ state: { user, accessToken: "test", refreshToken: "test" }, version: 0 }));
+  }, owner);
+  await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+  await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/cover/file")) return route.fulfill({
+      contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="teal"/></svg>',
+    });
+    const id = path.split("/").at(-1);
+    return route.fulfill({ json: {
+      id, name: "A long album title that wraps onto two lines", owner, createdAt, isPublic: true, mediaCount: 0,
+      previewMediaId: id === "empty" ? null : "cover",
+    } });
+  });
+  for (const id of ["image", "empty"]) {
+    await page.goto(`/album/${id}`);
+    const cover = page.locator(".mobile-album-detail__cover");
+    const handle = page.getByRole("button", { name: "Collapse album cover" });
+    await expect(handle).toBeVisible();
+    for (const width of [320, 390, 600]) {
+      await page.setViewportSize({ width, height: 800 });
+      const bounds = (await cover.locator(".mobile-album-detail__cover-preview").boundingBox())!;
+      expect(bounds.width / bounds.height).toBeCloseTo(2.5, 2);
+      const shellHeader = (await page.locator(".mobile-shell-header").boundingBox())!;
+      const title = (await page.locator(".mobile-album-detail__title").boundingBox())!;
+      const byline = (await page.locator(".mobile-album-detail__byline").boundingBox())!;
+      const card = (await page.locator(".mobile-album-detail__card").boundingBox())!;
+      expect(title.y).toBeGreaterThanOrEqual(shellHeader.y + shellHeader.height);
+      expect(title.y).toBeGreaterThanOrEqual(bounds.y + bounds.height);
+      expect(byline.y + byline.height).toBeLessThanOrEqual(card.y);
+    }
+    await page.setViewportSize({ width: 390, height: 800 });
+    const expanded = (await cover.boundingBox())!.height;
+    await handle.click();
+    await expect(page.getByRole("button", { name: "Expand album cover" })).toBeVisible();
+    expect((await cover.boundingBox())!.height).toBeLessThan(expanded);
+    await page.getByRole("button", { name: "Expand album cover" }).click();
+    expect((await cover.boundingBox())!.height).toBeCloseTo(expanded);
+  }
+});
+
+test("mobile album detail shows a shadow only for loaded covers", async ({ page }) => {
+  test.skip(!test.info().config.configFile?.endsWith("playwright.mobile.config.ts"), "Mobile app only");
+  await page.setViewportSize({ width: 390, height: 670 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const createdAt = "2026-11-21T04:00:00Z";
+  const owner = { id: "viewer", username: "Alex", role: "user", status: "active", createdAt };
+  await page.addInitScript((user) => {
+    localStorage.setItem("shinigacim-auth", JSON.stringify({ state: { user, accessToken: "test", refreshToken: "test" }, version: 0 }));
+  }, owner);
+  await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+  await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/missing/file")) return route.fulfill({ status: 404 });
+    if (path.endsWith("/split/file") || path.endsWith("/inverse/file")) {
+      const inverse = path.endsWith("/inverse/file");
+      return route.fulfill({ contentType: "image/svg+xml", body: `
+        <svg xmlns="http://www.w3.org/2000/svg" width="900" height="220">
+          <defs><pattern id="stripes" width="8" height="8" patternUnits="userSpaceOnUse">
+            <rect width="8" height="8" fill="white"/><rect width="4" height="8" fill="black"/>
+          </pattern></defs>
+          <rect width="900" height="220" fill="${inverse ? "black" : "white"}"/>
+          <rect x="230" y="110" width="440" height="110" fill="${inverse ? "white" : "black"}"/>
+          ${inverse ? '<rect x="740" y="0" width="160" height="220" fill="url(#stripes)"/>' : ""}
+        </svg>`,
+      });
+    }
+    const id = path.split("/").at(-1);
+    return route.fulfill({
+      json: { id, name: "Cover contrast", owner, createdAt, isPublic: true, mediaCount: 0,
+        previewMediaId: id === "empty" ? null : id },
+    });
+  });
+  const shellTitle = page.locator(".mobile-shell-header .mobile-page-title");
+  const username = page.locator(".mobile-shell-header__username");
+  const title = page.getByRole("heading", { name: "Cover contrast", level: 1 });
+  const byline = page.locator(".mobile-album-detail__byline");
+  const cover = page.locator(".mobile-album-detail__cover");
+  const coverText = page.locator(".mobile-album-detail__cover-text");
+  const overlayContent = () => coverText.evaluate((element) => ({
+    shadow: getComputedStyle(element, "::before").content,
+    blur: getComputedStyle(element, "::after").content,
+  }));
+  const gradient = () => page.locator(".mobile-album-detail__cover-text").evaluate((element) => {
+    const { backgroundImage, opacity } = getComputedStyle(element, "::before");
+    return { backgroundImage, opacity };
+  });
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/album/split");
+  await expect(cover.locator(".mobile-album-detail__cover-image")).toHaveAttribute("data-image-state", "loaded");
+  await expect(shellTitle).toHaveCSS("color", "rgb(0, 0, 0)");
+  await expect(username).toHaveCSS("color", "rgb(0, 0, 0)");
+  await expect(title).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(byline).toHaveCSS("color", "rgba(255, 255, 255, 0.82)");
+  expect(await gradient()).toMatchObject({ backgroundImage: expect.stringContaining("linear-gradient"), opacity: "1" });
+  expect(await overlayContent()).toEqual({ shadow: '""', blur: '""' });
+  await expect(cover.locator(".mobile-album-detail__cover-backdrop")).toHaveCSS("filter", "blur(12px)");
+  const previewEnd = (await coverText.boundingBox())!.y - (await cover.boundingBox())!.y;
+  const expandedScreenshot = await cover.screenshot();
+  const shades = await page.evaluate(async ({ image, y }) => {
+    const bitmap = new Image();
+    bitmap.src = `data:image/png;base64,${image}`;
+    await bitmap.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(bitmap, 0, 0);
+    return [60, 40, 20, 2].map((offset) => context.getImageData(5, Math.floor(y - offset), 1, 1).data[0]);
+  }, { image: expandedScreenshot.toString("base64"), y: previewEnd });
+  for (let index = 1; index < shades.length; index++) {
+    expect(shades[index - 1] - shades[index]).toBeGreaterThan(10);
+  }
+
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/album/inverse");
+  await expect(cover.locator(".mobile-album-detail__cover-image")).toHaveAttribute("data-image-state", "loaded");
+  await expect(shellTitle).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(title).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(byline).toHaveCSS("color", "rgba(255, 255, 255, 0.82)");
+  await expect(title).toHaveCSS("text-shadow", "none");
+  expect(await overlayContent()).toEqual({ shadow: '""', blur: '""' });
+  await page.getByRole("button", { name: "Collapse album cover" }).click();
+  expect((await gradient()).backgroundImage).toContain("rgba(0, 0, 0, 0.65) 16px");
+  const blur = await page.locator(".mobile-album-detail__cover-text").evaluate((element) => {
+    const style = getComputedStyle(element, "::after");
+    return { backdropFilter: style.backdropFilter, maskImage: style.maskImage };
+  });
+  expect(blur.backdropFilter).toBe("blur(6px)");
+  expect(blur.maskImage).toContain("linear-gradient");
+  expect(await page.locator(".mobile-album-detail__cover-text")
+    .evaluate((element) => getComputedStyle(element, "::before").top)).toBe("-16px");
+  for (const text of [title, byline]) {
+    expect(await text.evaluate((element) => element.getBoundingClientRect().top
+      - element.closest(".mobile-album-detail__cover-text")!.getBoundingClientRect().top)).toBeGreaterThanOrEqual(0);
+  }
+  const coverBounds = (await cover.boundingBox())!;
+  const titleBounds = (await title.boundingBox())!;
+  const withBlur = await cover.screenshot();
+  const noBlur = await page.addStyleTag({ content: ".album-cover-overlay--dark-bottom-shadow::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }" });
+  const withoutBlur = await cover.screenshot();
+  await noBlur.evaluate((element) => element.remove());
+  const pixelDifference = await page.evaluate(async ({ first, second, x, y }) => {
+    async function pixels(data: string) {
+      const image = new Image();
+      image.src = `data:image/png;base64,${data}`;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      return context.getImageData(x, y, 20, 10).data;
+    }
+    const [a, b] = await Promise.all([pixels(first), pixels(second)]);
+    return a.reduce((difference, value, index) => difference + Math.abs(value - b[index]), 0);
+  }, { first: withBlur.toString("base64"), second: withoutBlur.toString("base64"),
+    x: Math.floor(coverBounds.width - 25), y: Math.floor(titleBounds.y - coverBounds.y + 5) });
+  expect(pixelDifference).toBeGreaterThan(0);
+  await expect(title).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(byline).toHaveCSS("color", "rgba(255, 255, 255, 0.82)");
+
+  for (const id of ["missing", "empty"]) {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto(`/album/${id}`);
+    if (id === "missing") {
+      await expect(cover.locator(".mobile-album-detail__cover-image")).toBeHidden();
+      await expect(cover.locator(".mobile-album-detail__cover-backdrop")).toBeHidden();
+    }
+    for (const collapsed of [false, true]) {
+      if (collapsed) await page.getByRole("button", { name: "Collapse album cover" }).click();
+      await expect(title).toHaveCSS("color", "rgb(34, 34, 34)");
+      await expect(byline).toHaveCSS("color", "rgb(75, 75, 75)");
+      expect(await overlayContent()).toEqual({ shadow: "none", blur: "none" });
+      await page.emulateMedia({ colorScheme: "dark" });
+      await expect(title).toHaveCSS("color", "rgb(245, 245, 245)");
+      await expect(byline).toHaveCSS("color", "rgb(205, 205, 205)");
+      expect(await overlayContent()).toEqual({ shadow: "none", blur: "none" });
+      await page.emulateMedia({ colorScheme: "light" });
+    }
   }
 });
 
@@ -347,8 +921,8 @@ for (const width of [390, 1280]) {
     const featuredOwner = page.locator(".album-date-card--featured .album-date-card__owner");
     const frame = page.getByRole("article").filter({ has: title });
     await expect(frame).toHaveCSS("padding-inline-start", "12px");
-    const ownerLabel = mobileApp ? featuredOwner.locator(".sr-only") : featuredOwner;
-    await expect(ownerLabel).toHaveText("Private · Alex");
+    const metadataLine = mobileApp ? frame.locator(".album-date-card__byline") : featuredOwner;
+    await expect(metadataLine).toHaveText(mobileApp ? /Private\s*\|\s*Hanoi, Vietnam/ : "Private · Alex");
     await expect(frame.getByRole("link", { name: "Open album Mountain weekend" })).toBeVisible();
     await title.hover();
     await expect(title).toHaveCSS("text-decoration-line", "none");
@@ -445,12 +1019,11 @@ for (const width of [390, 1280]) {
       await expect(occupiedDay).toHaveCSS("background-color", "rgb(111, 94, 84)");
       await expect(occupiedDay).toHaveCSS("color", "rgb(255, 255, 255)");
       await expect(singleAlbumDay).toHaveCSS("box-shadow", "none");
-      await expect(picker.getByRole("grid")).toHaveCSS("border-spacing", "4px 3px");
+      await expect(picker.getByRole("grid")).toHaveCSS("border-spacing", "8px");
       await expect(selectedDay).toHaveCSS("background-color", "rgb(255, 255, 255)");
       await expect(selectedDay).toHaveCSS("color", "rgb(34, 34, 34)");
-      expect(await outlineStyle(selectedDay, "background-image")).toMatch(
-        /conic-gradient.*rgb\(59, 130, 246\).*rgb\(168, 85, 247\).*rgb\(236, 72, 153\)/,
-      );
+      expect(await outlineStyle(selectedDay, "border-top-color")).toBe("rgb(255, 255, 255)");
+      expect(await outlineStyle(selectedDay, "background-image")).toBe("none");
       if (width === 1280) {
         await expect(occupiedDay).toHaveCSS("transition-property", "background-color, color");
         await occupiedDay.hover();
@@ -464,13 +1037,11 @@ for (const width of [390, 1280]) {
         await expect(picker.getByRole("button", { name: /Today.*November 21st, 2026/ }))
           .toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
         await expect(occupiedDay).toHaveCSS("background-color", /color\(srgb 0\.503/);
-        expect(await outlineStyle(occupiedDay, "animation-name")).toBe("album-date-outline-spin");
-        const angle = await outlineStyle(occupiedDay, "--album-date-outline-angle");
-        await expect.poll(() => outlineStyle(occupiedDay, "--album-date-outline-angle")).not.toBe(angle);
+        expect(await outlineStyle(occupiedDay, "border-top-color")).toBe("rgb(255, 255, 255)");
         await page.emulateMedia({ reducedMotion: "reduce" });
         await expect(occupiedDay).toHaveCSS("transition-duration", "0s");
         expect(await outlineStyle(occupiedDay, "animation-name")).toBe("none");
-        expect(await outlineStyle(occupiedDay, "background-image")).toMatch(/^conic-gradient/);
+        expect(await outlineStyle(occupiedDay, "background-image")).toBe("none");
         await page.emulateMedia({ reducedMotion: "no-preference" });
       }
       await expect(yearField).toHaveCSS("box-shadow", /inset.*inset/);
@@ -587,20 +1158,21 @@ for (const width of [390, 1280]) {
     const cover = mainSlot.locator("img");
     const compactCover = secondarySlot.locator("img");
     await expect(secondarySlot.locator(".album-date-card__name")).toHaveCSS("font-size", mobileApp ? "13.5px" : "12px");
-    await expect(secondarySlot.locator(".album-date-card__owner")).toHaveCSS("font-size", mobileApp ? "9.75px" : "10.5px");
+    await expect(secondarySlot.locator(mobileApp ? ".album-date-card__byline" : ".album-date-card__owner"))
+      .toHaveCSS("font-size", mobileApp ? "9.75px" : "10.5px");
     await secondarySlot.hover();
     await expect(secondarySlot.locator(".album-date-card__text")).toHaveCSS("text-decoration-line", "none");
     const preview = mainSlot.locator(".album-date-card__preview");
     const compactPreview = secondarySlot.locator(".album-date-card__preview");
     const coverBounds = (await cover.boundingBox())!;
     const compactCoverBounds = (await compactCover.boundingBox())!;
-    expect(coverBounds.width / coverBounds.height).toBeCloseTo(compactCoverBounds.width / compactCoverBounds.height);
-    expect(coverBounds.width / coverBounds.height).toBeCloseTo(4 / 3);
-    await expect(preview).toHaveCSS("box-shadow", "none");
-    await expect(compactPreview).toHaveCSS("box-shadow", "none");
-    await expect(page.locator(".album-date-view__advance")).toHaveCount(0);
+    expect(compactCoverBounds.width / compactCoverBounds.height).toBeCloseTo(4 / 3);
     const restingShadow = await frame.evaluate((element) => getComputedStyle(element).boxShadow);
     expect(restingShadow).not.toBe("none");
+    await expect(preview).toHaveCSS("box-shadow", "none");
+    await expect(compactPreview).toHaveCSS("box-shadow", "none");
+    await expect(secondarySlot.locator(".album-date-card__preview-slot")).toHaveCSS("box-shadow", "none");
+    await expect(page.locator(".album-date-view__advance")).toHaveCount(0);
     const queueTitle = queue.getByRole("heading", { name: "Next Album", exact: true });
     await expect(queueTitle).toBeVisible();
     await expect(queue).toHaveCSS("border-top-width", "0px");
@@ -702,36 +1274,36 @@ for (const width of [390, 1280]) {
     await expect(motionOverlay.locator(".album-date-card__text")).toHaveCount(mobileApp ? 0 : 2);
     if (mobileApp) {
       for (const card of [mainSlot, secondarySlot]) {
-        for (const label of [".album-date-card__name", ".album-date-card__owner"]) {
-          await expect(card.locator(`${label} [data-slot="swapping-text-out"]`).first()).toBeVisible();
-          await expect(card.locator(`${label} [data-slot="swapping-text-in"]`).first()).toBeVisible();
-        }
+        const title = card.locator(".album-date-card__name");
+        await expect(title.locator('[data-slot="swapping-text-out"]').first()).toBeVisible();
+        await expect(title.locator('[data-slot="swapping-text-in"]').first()).toBeVisible();
         await expect(card.locator(".album-date-card__text")).toHaveCSS("opacity", "1");
       }
     }
-    const transition = await motionOverlay.evaluate((overlay, mobile) => {
-      const moving = Array.from(overlay.querySelectorAll<HTMLElement>(".album-date-card__preview"))
-        .find((cover) => cover.style.zIndex === "1")!;
-      const resize = moving.getAnimations()[0];
-      const fadingSelector = mobile ? ".album-date-card--compact .album-date-card__preview" : ".album-date-card--featured .album-date-card__text";
-      const incoming = overlay.parentElement!.querySelector(fadingSelector)!;
-      const fade = incoming.getAnimations().find((animation) =>
+    const transition = await motionOverlay.evaluate((overlay) => {
+      const outgoing = overlay.querySelector<HTMLElement>(".album-date-card__preview")!;
+      const incoming = overlay.parentElement!.querySelector<HTMLElement>(".album-date-card--featured .album-date-card__preview")!;
+      const exit = outgoing.getAnimations()[0];
+      const enter = incoming.getAnimations().find((animation) =>
         animation.effect instanceof KeyframeEffect && animation.effect.getKeyframes().some((keyframe) => "opacity" in keyframe))!;
       const sample = (time: number) => {
-        resize.currentTime = time;
-        fade.currentTime = time;
-        return [moving.getBoundingClientRect().width, Number(getComputedStyle(incoming).opacity)];
+        exit.currentTime = time;
+        enter.currentTime = time;
+        const { x, y, width, height } = outgoing.getBoundingClientRect();
+        return { x, y, width, height, outgoing: Number(getComputedStyle(outgoing).opacity), incoming: Number(getComputedStyle(incoming).opacity) };
       };
       return [sample(0), sample(190), sample(360)];
-    }, mobileApp);
-    const [[startWidth, startOpacity], [middleWidth, middleOpacity], [endWidth, endOpacity]] = transition;
-    expect(middleWidth).toBeGreaterThan(Math.min(startWidth, endWidth));
-    expect(middleWidth).toBeLessThan(Math.max(startWidth, endWidth));
-    expect([startOpacity, endOpacity]).toEqual([0, 1]);
-    expect(middleOpacity).toBeGreaterThan(0);
-    expect(middleOpacity).toBeLessThan(1);
+    });
+    const [start, middle, end] = transition;
+    expect([middle.x, middle.y, middle.width, middle.height]).toEqual([start.x, start.y, start.width, start.height]);
+    expect([end.x, end.y, end.width, end.height]).toEqual([start.x, start.y, start.width, start.height]);
+    expect([start.outgoing, start.incoming, end.outgoing, end.incoming]).toEqual([1, 0, 0, 1]);
+    expect(middle.outgoing).toBeGreaterThan(0);
+    expect(middle.outgoing).toBeLessThan(1);
+    expect(middle.incoming).toBeGreaterThan(0);
+    expect(middle.incoming).toBeLessThan(1);
     await expect(mainSlot.getByRole("heading", { name: "The coast" })).toBeVisible();
-    await expect(ownerLabel).toHaveText("Private · Jamie");
+    await expect(metadataLine).toHaveText(mobileApp ? /Private\s*\|\s*Hanoi, Vietnam/ : "Private · Jamie");
     await expect(secondarySlot).toHaveAttribute("aria-label", "Next album: Third album");
     await expect(motionPreviews).toHaveCount(0);
     expect(await mainSlot.boundingBox()).toEqual(mainBounds);
@@ -865,24 +1437,38 @@ for (const width of [390, 1280]) {
   });
 }
 
-async function openAlbumContributors(page: Page, includeNextAlbum = false) {
+async function loadAlbumContributors(page: Page, includeNextAlbum = false, nextAlbumName = "The coast",
+  nextContributors: { id: string; username: string }[] = []) {
   const createdAt = "2026-11-21T04:00:00Z";
   await page.clock.setFixedTime(new Date(createdAt));
-  const owner = { id: "viewer", username: "Alex", role: "user", status: "active", createdAt };
-  const contributor = { ...owner, id: "jamie", username: "Jamie Alexander" };
+  const owner = { id: "viewer", username: "Alex", role: "user", status: "active", createdAt, avatarSeed: "alex" };
+  const contributor = { ...owner, id: "jamie", username: "Jamie Alexander", avatarSeed: null };
   await page.addInitScript((user) => {
     localStorage.setItem("shinigacim-auth", JSON.stringify({
       state: { user, accessToken: "test", refreshToken: "test" }, version: 0,
     }));
     localStorage.setItem("shinigacim.animations-enabled", "true");
   }, owner);
+  await page.route("https://api.dicebear.com/**", (route) => route.fulfill({
+    contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>',
+  }));
   await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
   await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
-    if (new URL(route.request().url()).pathname === "/api/library/album/page") {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/riverside-cover/file")) {
+      return route.fulfill({ contentType: "image/svg+xml",
+        body: `<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3">
+          <rect width="4" height="3" fill="black"/>
+          <rect y="1.5" width="1.9" height="1.5" fill="white"/>
+        </svg>` });
+    }
+    if (path === "/api/library/album/page") {
       return route.fulfill({ json: { items: [
-        { id: "one", name: "Riverside", owner, contributors: [contributor], createdAt, isPublic: true, imageCount: 0, videoCount: 0 },
+        { id: "one", name: "Riverside", owner, contributors: [contributor], createdAt, isPublic: true,
+          previewMediaId: "riverside-cover", imageCount: 0, videoCount: 0 },
         ...(includeNextAlbum ? [
-          { id: "two", name: "The coast", owner, createdAt: "2026-11-21T03:59:00Z", isPublic: true, imageCount: 3, videoCount: 2 },
+          { id: "two", name: nextAlbumName, owner, contributors: nextContributors.map((user) => ({ ...contributor, ...user })),
+            createdAt: "2026-11-21T03:59:00Z", isPublic: true, imageCount: 3, videoCount: 2 },
           { id: "previous", name: "The hills", owner, createdAt, albumDate: "2026-11-20", isPublic: true, imageCount: 10, videoCount: 20 },
         ] : []),
       ], hasMore: false } });
@@ -891,158 +1477,856 @@ async function openAlbumContributors(page: Page, includeNextAlbum = false) {
   });
 
   await page.goto("/album");
-  const card = page.locator(".album-date-card--featured");
-  const preview = card.getByRole("button", { name: "Show contributors" });
-  await preview.press("Enter");
-  await expect(preview).toHaveAttribute("aria-expanded", "true");
-  await expect(card.locator(".album-date-card__contributors")).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
-  return { card, preview, owner, contributor };
+  const card = page.locator("article.album-date-card--featured");
+  const openApp = page.getByRole("button", { name: "Open app" });
+  await expect(card.or(openApp)).toBeVisible();
+  if (await openApp.isVisible()) {
+    await openApp.click();
+    await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Album" }).click();
+  }
+  await expect(card.getByRole("heading", { name: "Riverside" })).toBeVisible();
+  return { card, owner, contributor };
 }
 
-test("featured album data stays expanded as the index changes", async ({ page }) => {
+test("mobile featured album has separate islands and a 2:1 preview", async ({ page }) => {
+  test.skip(!test.info().config.configFile?.endsWith("playwright.mobile.config.ts"), "Mobile app only");
   await page.setViewportSize({ width: 390, height: 800 });
-  const { card, preview, contributor } = await openAlbumContributors(page, true);
-  const counts = card.locator(".album-date-card__media-counts");
-  const images = counts.locator(":scope > span").nth(0);
-  const videos = counts.locator(":scope > span").nth(1);
-  const imageDigit = images.locator('[data-slot="sliding-number-display"]').getByText("3", { exact: true });
-  const videoDigit = videos.locator('[data-slot="sliding-number-display"]').getByText("2", { exact: true });
-  await expect(images).toHaveAttribute("aria-label", "0 Images");
-  await expect(imageDigit).toHaveCSS("transform", /^matrix\(1, 0, 0, 1, 0, [1-9]/);
-  await expect(videoDigit).toHaveCSS("transform", /^matrix\(1, 0, 0, 1, 0, [1-9]/);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const { card } = await loadAlbumContributors(page, true);
+  const heading = card.locator(".album-date-card__heading");
+  const title = heading.locator(".album-date-card__name");
+  const byline = heading.locator(".album-date-card__byline");
+  const preview = card.locator(".album-date-card__preview");
+  await expect(card.locator(".album-date-card__media-counts")).toHaveCount(0);
+  await expect(heading.locator(".album-date-card__avatar-group")).toHaveCount(0);
+  for (const { width, height } of [{ width: 320, height: 390 }, { width: 390, height: 800 }, { width: 600, height: 650 }]) {
+    await page.setViewportSize({ width, height });
+    const frameBox = (await card.boundingBox())!;
+    const headingBox = (await heading.boundingBox())!;
+    const titleBox = (await title.boundingBox())!;
+    const bylineBox = (await byline.boundingBox())!;
+    const previewBox = (await preview.boundingBox())!;
+    expect(headingBox.x).toBeCloseTo(frameBox.x);
+    expect(previewBox.x).toBeCloseTo(frameBox.x);
+    expect(previewBox.x + previewBox.width).toBeCloseTo(frameBox.x + frameBox.width);
+    expect(previewBox.width / previewBox.height).toBeCloseTo(2, 2);
+    expect(bylineBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
+    expect(previewBox.y).toBeGreaterThanOrEqual(bylineBox.y + bylineBox.height);
+    const next = page.getByRole("button", { name: "Next album: The coast" });
+    await next.scrollIntoViewIfNeeded();
+    const visible = await next.evaluate((element) => {
+      const bounds = element.getBoundingClientRect();
+      const viewport = element.closest(".album-date-view__viewport")!.getBoundingClientRect();
+      return bounds.bottom <= viewport.bottom && bounds.bottom <= window.innerHeight;
+    });
+    expect(visible, `${width}x${height} queue visibility`).toBe(true);
+  }
   await page.getByRole("button", { name: "Next album: The coast" }).click();
   await expect(card.getByRole("heading", { name: "The coast" })).toBeVisible();
-  await expect(preview).toHaveAttribute("aria-expanded", "true");
-  await expect(images).toHaveAttribute("aria-label", "3 Images");
-  await expect(videos).toHaveAttribute("aria-label", "2 Videos");
-  await expect(imageDigit).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
-  await expect(videoDigit).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
-  await expect(card.getByRole("button", { name: contributor.username })).toHaveCount(0);
-
-  await preview.press("ArrowDown");
-  await expect(card.getByRole("heading", { name: "Riverside" })).toBeVisible();
-  await expect(preview).toHaveAttribute("aria-expanded", "true");
-  await expect(card.getByRole("button", { name: contributor.username })).toBeVisible();
-  await preview.press("Enter");
-  await expect(preview).toHaveAttribute("aria-expanded", "false");
-  await preview.press("ArrowUp");
-  await expect(card.getByRole("heading", { name: "The coast" })).toBeVisible();
-  await expect(preview).toHaveAttribute("aria-expanded", "false");
+  await expect(card.locator(".album-date-card__media-counts")).toHaveCount(0);
+  await expect(card.getByText("No cover available")).toBeVisible();
+  await expect(card).toHaveCSS("box-shadow", "none");
+  await expect(card).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator("html")).toHaveAttribute("data-mobile-theme", colorScheme);
+    await expect.poll(() => heading.evaluate((element) => getComputedStyle(element).backgroundColor))
+      .toBe(await preview.evaluate((element) => getComputedStyle(element).backgroundColor));
+  }
 });
 
-test("featured details stay open across dates and counts roll down to zero", async ({ page }) => {
+test("mobile featured album omits contributor avatars", async ({ page }) => {
+  test.skip(!test.info().config.configFile?.endsWith("playwright.mobile.config.ts"), "Mobile app only");
   await page.setViewportSize({ width: 390, height: 800 });
-  const { card, preview } = await openAlbumContributors(page, true);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const { card } = await loadAlbumContributors(page);
+  const preview = card.locator(".album-date-card__preview");
+  await expect.poll(() => preview.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(4);
+  await expect(card.locator(".album-date-card__avatar-group")).toHaveCount(0);
+  await preview.click();
+  await expect(card.locator(".album-date-card__avatar-group")).toHaveCount(0);
+});
+
+test("mobile featured album omits contributor avatars when the next album has no cover", async ({ page }) => {
+  test.skip(!test.info().config.configFile?.endsWith("playwright.mobile.config.ts"), "Mobile app only");
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  const { card } = await loadAlbumContributors(page, true);
+  const avatars = card.locator(".album-date-card__avatar-group");
+  await expect(avatars).toHaveCount(0);
+  await page.getByRole("button", { name: "Next album: The coast" }).click();
+  await expect(card.getByText("No cover available")).toBeVisible();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(avatars).toHaveCount(0);
+});
+
+test("featured album data stays visible as the index changes", async ({ page }) => {
+  test.skip(!test.info().config.configFile?.endsWith("playwright.mobile.config.ts"), "Mobile app only");
+  await page.setViewportSize({ width: 390, height: 800 });
+  const { card } = await loadAlbumContributors(page, true);
+  const nextAlbum = page.getByRole("button", { name: "Next album: The coast" });
+  const byline = nextAlbum.locator(".album-date-card__byline");
+  await expect(byline.locator(":scope > span")).toHaveText(["Public", "Hanoi, Vietnam"]);
+  const titleBounds = (await nextAlbum.locator(".album-date-card__name").boundingBox())!;
+  const visibilityBounds = (await byline.locator(":scope > span").first().boundingBox())!;
+  const locationBounds = (await byline.locator(".album-date-card__location").boundingBox())!;
+  expect(visibilityBounds.x).toBeCloseTo(titleBounds.x);
+  expect(locationBounds.x).toBeCloseTo(titleBounds.x);
+  expect(visibilityBounds.y).toBeGreaterThanOrEqual(titleBounds.y + titleBounds.height);
+  expect(locationBounds.y).toBeGreaterThanOrEqual(visibilityBounds.y + visibilityBounds.height);
+  await expect(card.locator(".album-date-card__media-counts")).toHaveCount(0);
+  await expect(card.locator(".album-date-card__avatar-group")).toHaveCount(0);
+  await nextAlbum.click();
+  await expect(card.getByRole("heading", { name: "The coast" })).toBeVisible();
+  await expect(card.locator(".album-date-card__media-counts")).toHaveCount(0);
+  await expect(card.locator(".album-date-card__avatar-group")).toHaveCount(0);
+
+  await card.getByRole("button", { name: "Add to favorites" }).press("ArrowDown");
+  await expect(card.getByRole("heading", { name: "Riverside" })).toBeVisible();
+  await expect(card.locator(".album-date-card__avatar-group")).toHaveCount(0);
+});
+
+test("retained contributor moves smoothly when the avatar group changes width", async ({ page }) => {
+  test.skip(test.info().config.configFile?.endsWith("playwright.mobile.config.ts"), "Desktop overlay only");
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const { card, owner } = await loadAlbumContributors(page, true);
+  const avatar = card.getByRole("button", { name: owner.username, exact: true });
+  const startX = (await avatar.boundingBox())!.x;
+  await page.getByRole("button", { name: "Next album: The coast" }).click();
+  await expect(card.getByRole("heading", { name: "The coast" })).toBeVisible();
+  const forward = await avatar.evaluate((button) => {
+    const trigger = button.closest<HTMLElement>('[data-slot="tooltip-trigger"]')!;
+    const animation = trigger.getAnimations().find((item) => item.effect instanceof KeyframeEffect
+      && item.effect.getKeyframes().some((frame) => "transform" in frame))!;
+    animation.pause();
+    animation.currentTime = 0;
+    const start = button.getBoundingClientRect().x;
+    animation.currentTime = 360;
+    const end = button.getBoundingClientRect().x;
+    animation.currentTime = 80;
+    return { start, end, interrupted: button.getBoundingClientRect().x };
+  });
+  expect(forward.start).toBeCloseTo(startX, 0);
+  expect(forward.end).toBeGreaterThan(forward.start);
+  await card.getByRole("button", { name: "Add to favorites" }).press("ArrowDown");
+  await expect(card.getByRole("heading", { name: "Riverside" })).toBeVisible();
+  const reverseStart = await avatar.evaluate((button) => {
+    const trigger = button.closest<HTMLElement>('[data-slot="tooltip-trigger"]')!;
+    const animation = trigger.getAnimations().find((item) => item.effect instanceof KeyframeEffect
+      && item.effect.getKeyframes().some((frame) => "transform" in frame))!;
+    animation.pause();
+    animation.currentTime = 0;
+    const x = button.getBoundingClientRect().x;
+    animation.play();
+    return x;
+  });
+  expect(reverseStart).toBeCloseTo(forward.interrupted, 0);
+  await page.waitForTimeout(450);
+  await expect(card.locator(".album-date-card__avatar-group [inert]")).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Next album: The coast" }).click();
+  await expect(card.getByRole("heading", { name: "The coast" })).toBeVisible();
+  expect(await avatar.evaluate((button) => button.closest('[data-slot="tooltip-trigger"]')!.getAnimations().length)).toBe(0);
+});
+
+test("album cover fades and contributor changes preserve featured details", async ({ page }) => {
+  test.skip(test.info().config.configFile?.endsWith("playwright.mobile.config.ts"), "Desktop overlay only");
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const createdAt = "2026-11-21T04:00:00Z";
+  await page.clock.setFixedTime(new Date(createdAt));
+  const user = (id: string) => ({ id, username: id, role: "user", status: "active", createdAt, avatarSeed: id });
+  const [a, b, c, d, e] = ["A", "B", "C", "D", "E"].map(user);
+  const users = [[a, b], [a], [a, c], [a, d], [d, e], [d, e], [d, e], [d, e]];
+  await page.addInitScript((owner) => {
+    localStorage.setItem("shinigacim-auth", JSON.stringify({
+      state: { user: owner, accessToken: "test", refreshToken: "test" }, version: 0,
+    }));
+    localStorage.setItem("shinigacim.animations-enabled", "true");
+  }, a);
+  await page.route("https://api.dicebear.com/**", (route) => route.fulfill({
+    contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>',
+  }));
+  await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+  await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/cover/file")) return route.fulfill({
+      contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3"><rect width="4" height="3" fill="magenta"/></svg>',
+    });
+    if (path === "/api/library/album/page") return route.fulfill({ json: {
+      items: users.map(([owner, ...contributors], index) => ({
+        id: `album-${index}`, name: `Album ${index}`, owner, contributors, createdAt, isPublic: true,
+        previewMediaId: index === 5 ? "cover" : null, imageCount: index, videoCount: index,
+      })),
+      hasMore: false,
+    } });
+    return route.fulfill({ json: [] });
+  });
+  await page.goto("/album");
+  const card = page.locator(".album-date-card--featured");
+  await expect(card.getByRole("heading", { name: "Album 0" })).toBeVisible();
+  const advance = async (index: number) => {
+    await page.getByRole("button", { name: `Next album: Album ${index}` }).click();
+    await expect(card.getByRole("heading", { name: `Album ${index}` })).toBeVisible();
+  };
+  const motion = () => card.locator(".album-date-card__avatar-group").evaluate((group) =>
+    Array.from(group.children, (element) => ({
+      id: element.querySelector<HTMLElement>("[data-contributor-id]")?.dataset.contributorId,
+      exit: element.hasAttribute("inert"),
+      frames: element.getAnimations().flatMap((animation) =>
+        animation.effect instanceof KeyframeEffect ? animation.effect.getKeyframes() : []),
+    })),
+  );
+  const finish = () => page.waitForTimeout(450);
+
+  await advance(1);
+  await expect(page.locator(".album-date-view__motion .album-date-card__preview")).toHaveCount(0);
+  let avatars = await motion();
+  expect(avatars.find((avatar) => avatar.id === "A")?.frames[0]).toHaveProperty("transform");
+  expect(avatars.find((avatar) => avatar.id === "B" && avatar.exit)?.frames[1]).toHaveProperty("transform");
+  await finish();
+
+  await advance(2);
+  avatars = await motion();
+  expect(avatars.find((avatar) => avatar.id === "C")?.frames[0]).toHaveProperty("transform");
+  await finish();
+
+  await advance(3);
+  avatars = await motion();
+  expect(avatars.find((avatar) => avatar.id === "A")?.frames).toHaveLength(0);
+  expect(avatars.find((avatar) => avatar.id === "D" && !avatar.exit)?.frames[0]).toHaveProperty("transform");
+  await finish();
+
+  await advance(4);
+  avatars = await motion();
+  expect(avatars.find((avatar) => avatar.id === "D" && !avatar.exit)?.frames[0]).toHaveProperty("transform");
+  expect(avatars.find((avatar) => avatar.id === "E" && !avatar.exit)?.frames[0]).toHaveProperty("transform");
+  await finish();
+
+  await advance(5);
+  const overlay = page.locator(".album-date-view__motion");
+  await expect(overlay.locator(".album-date-card__preview")).toHaveCount(2);
+  const coverMotion = await overlay.evaluate((element) => {
+    const covers = Array.from(element.querySelectorAll<HTMLElement>(".album-date-card__preview"));
+    return covers.map((cover) => {
+      const animation = cover.getAnimations()[0];
+      animation.pause();
+      const sample = (time: number) => {
+        animation.currentTime = time;
+        const { x, y, width, height } = cover.getBoundingClientRect();
+        return { x, y, width, height, opacity: Number(getComputedStyle(cover).opacity) };
+      };
+      const samples = [sample(0), sample(180), sample(359)];
+      animation.currentTime = 180;
+      return samples;
+    });
+  });
+  for (const [start, middle, end] of coverMotion) {
+    expect([middle.x, middle.y, middle.width, middle.height]).toEqual([start.x, start.y, start.width, start.height]);
+    expect([end.x, end.y, end.width, end.height]).toEqual([start.x, start.y, start.width, start.height]);
+    expect(start.opacity).toBe(1);
+    expect(end.opacity).toBeLessThan(0.01);
+    expect(middle.opacity).toBeGreaterThan(0);
+    expect(middle.opacity).toBeLessThan(1);
+  }
+  const incomingMotion = await page.locator(".album-date-card--featured .album-date-card__preview").evaluate((cover) => {
+    const animation = cover.getAnimations().find((item) => item.effect instanceof KeyframeEffect
+      && item.effect.getKeyframes().some((frame) => "opacity" in frame))!;
+    animation.pause();
+    const sample = (time: number) => {
+      animation.currentTime = time;
+      const { x, y, width, height } = cover.getBoundingClientRect();
+      return { x, y, width, height, opacity: Number(getComputedStyle(cover).opacity) };
+    };
+    const samples = [sample(0), sample(180), sample(359)];
+    animation.currentTime = 180;
+    return samples;
+  });
+  const [incomingStart, incomingMiddle, incomingEnd] = incomingMotion;
+  expect([incomingMiddle.x, incomingMiddle.y, incomingMiddle.width, incomingMiddle.height])
+    .toEqual([incomingStart.x, incomingStart.y, incomingStart.width, incomingStart.height]);
+  expect([incomingEnd.x, incomingEnd.y, incomingEnd.width, incomingEnd.height])
+    .toEqual([incomingStart.x, incomingStart.y, incomingStart.width, incomingStart.height]);
+  expect(incomingStart.opacity).toBe(0);
+  expect(incomingMiddle.opacity).toBeGreaterThan(0);
+  expect(incomingMiddle.opacity).toBeLessThan(1);
+  expect(incomingEnd.opacity).toBeGreaterThan(0.99);
+  await expect(card.locator(".album-date-card__media-counts")).toBeVisible();
+  await expect(card.getByRole("button", { name: "D", exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    document.getAnimations().forEach((animation) => {
+      animation.pause();
+      if (animation.effect instanceof KeyframeEffect && animation.effect.target instanceof Element
+        && animation.effect.target.closest(".album-date-view__motion")) animation.currentTime = 180;
+    });
+  });
+  for (const detail of [card.getByRole("button", { name: "D", exact: true })]) {
+    const bounds = (await detail.boundingBox())!;
+    const visible = await page.screenshot({ clip: bounds });
+    await overlay.evaluate((element: HTMLElement) => { element.style.visibility = "hidden"; });
+    const withoutOverlay = await page.screenshot({ clip: bounds });
+    const difference = await page.evaluate(async ([first, second]) => {
+      const pixels = async (data: string) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${data}`;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext("2d")!;
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, image.width, image.height).data;
+      };
+      const [a, b] = await Promise.all([pixels(first), pixels(second)]);
+      const differences = a.map((value, index) => Math.abs(value - b[index]));
+      return {
+        max: differences.reduce((max, value) => Math.max(max, value), 0),
+        mean: differences.reduce((sum, value) => sum + value, 0) / differences.length,
+      };
+    }, [visible.toString("base64"), withoutOverlay.toString("base64")]);
+    // Chromium can vary antialiased edge pixels slightly when a composited layer is hidden.
+    expect(difference.max).toBeLessThanOrEqual(8);
+    expect(difference.mean).toBeLessThan(0.1);
+    await overlay.evaluate((element: HTMLElement) => { element.style.removeProperty("visibility"); });
+  }
+  await page.evaluate(() => {
+    document.getAnimations().forEach((animation) => animation.play());
+  });
+  await finish();
+  await advance(6);
+  await expect(overlay.locator(".album-date-card__preview")).toHaveCount(2);
+  await card.getByRole("button", { name: "Add to favorites" }).press("ArrowDown");
+  await expect(card.getByRole("heading", { name: "Album 5" })).toBeVisible();
+  const reverseMotion = await overlay.locator(".album-date-card__preview").first().evaluate((cover) => {
+    const animation = cover.getAnimations()[0];
+    animation.pause();
+    animation.currentTime = 0;
+    const start = cover.getBoundingClientRect();
+    animation.currentTime = 180;
+    const middle = cover.getBoundingClientRect();
+    return {
+      start: [start.x, start.y, start.width, start.height],
+      middle: [middle.x, middle.y, middle.width, middle.height],
+      opacity: Number(getComputedStyle(cover).opacity),
+    };
+  });
+  expect(reverseMotion.middle).toEqual(reverseMotion.start);
+  expect(reverseMotion.opacity).toBeGreaterThan(0);
+  expect(reverseMotion.opacity).toBeLessThan(1);
+  await card.getByRole("button", { name: "Add to favorites" }).press("ArrowDown");
+  await expect(card.getByRole("heading", { name: "Album 4" })).toBeVisible();
+  await finish();
+  await expect(overlay).toHaveCSS("clip-path", "none");
+  expect((await motion()).every((avatar) => !avatar.exit)).toBe(true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await card.getByRole("button", { name: "Add to favorites" }).press("ArrowDown");
+  await expect(card.getByRole("heading", { name: "Album 3" })).toBeVisible();
+  await expect(overlay.locator(".album-date-card__preview")).toHaveCount(0);
+  expect((await motion()).every((avatar) => !avatar.exit && avatar.frames.length === 0)).toBe(true);
+});
+
+test("long featured album titles fit after the text swap", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 670 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const name = "Cuối tuần ở Hà Nội cùng gia đình và bạn bè từ khắp nơi";
+  const { card } = await loadAlbumContributors(page, true, name);
+  const swap = observeTitleSwap(card);
+  await page.getByRole("button", { name: `Next album: ${name}` }).click();
+  expect(await swap).toBe(true);
+
+  const heading = card.getByRole("heading", { name });
+  await expect(heading.locator('[data-slot="swapping-text-slot"]')).toHaveCount(0);
+  const visibleText = heading.locator('[data-slot="swapping-text"] > [aria-hidden="true"]');
+  await expect(visibleText).toHaveText(name);
+  expect(await visibleText.evaluate((element) => {
+    const bounds = element.closest("h2")!.getBoundingClientRect();
+    return Array.from(element.children).every((letter) => {
+      const { top, right, bottom, left } = letter.getBoundingClientRect();
+      return top >= bounds.top - 1 && right <= bounds.right + 1 && bottom <= bounds.bottom + 1 && left >= bounds.left - 1;
+    });
+  })).toBe(true);
+});
+
+test("mobile featured albums omit contributor avatars across dates", async ({ page }) => {
+  test.skip(!test.info().config.configFile?.endsWith("playwright.mobile.config.ts"), "Mobile app only");
+  await page.setViewportSize({ width: 390, height: 800 });
+  const { card } = await loadAlbumContributors(page, true);
   const day = (date: string) => page.locator(`.album-date-view__day[data-date="${date}"]`);
-  const counts = card.locator(".album-date-card__media-counts");
+  const avatars = card.locator(".album-date-card__avatar-group");
+  await expect(avatars).toHaveCount(0);
   await day("2026-11-20").click();
   await expect(card.getByRole("heading", { name: "The hills" })).toBeVisible();
-  await expect(preview).toHaveAttribute("aria-expanded", "true");
-  await expect(counts.locator(".sr-only")).toHaveText(["10", "20"]);
-  await expect(counts.locator('[data-slot="sliding-number-roller"]')).toHaveCount(4);
+  await expect(avatars).toHaveCount(0);
 
   await day("2026-11-21").click();
-  await expect(preview).toHaveAttribute("aria-expanded", "true");
-  await expect(counts.locator(".sr-only")).toHaveText(["0", "0"]);
-  const zeroDigits = counts.locator('[data-slot="sliding-number-roller"]:last-child [data-slot="sliding-number-display"]').getByText("0", { exact: true });
-  const zeroOffsets = () => zeroDigits.evaluateAll((digits) => digits.map((digit) =>
-    new DOMMatrixReadOnly(getComputedStyle(digit).transform).m42,
-  ));
-  await expect.poll(async () => (await zeroOffsets()).filter((offset) => Math.abs(offset) > 0.5).length).toBe(2);
-  await expect.poll(zeroOffsets).toEqual([0, 0]);
+  await expect(avatars).toHaveCount(0);
 
   await day("2026-11-19").click();
   await expect(page.getByText("No albums yet")).toBeVisible();
   await day("2026-11-21").click();
-  await expect(preview).toHaveAttribute("aria-expanded", "true");
+  await expect(avatars).toHaveCount(0);
 });
 
-test("featured album counts update without rolling when reduced motion is on", async ({ page }) => {
+test("mobile featured albums omit contributor avatars with reduced motion", async ({ page }) => {
+  test.skip(!test.info().config.configFile?.endsWith("playwright.mobile.config.ts"), "Mobile app only");
   await page.setViewportSize({ width: 390, height: 800 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const { card, preview } = await openAlbumContributors(page, true);
-  const counts = card.locator(".album-date-card__media-counts");
-  await expect(counts.locator("strong")).toHaveText(["0", "0"]);
+  const { card } = await loadAlbumContributors(page, true);
+  const avatars = card.locator(".album-date-card__avatar-group");
+  await expect(avatars).toHaveCount(0);
 
-  await preview.press("ArrowUp");
-  await expect(preview).toHaveAttribute("aria-expanded", "true");
-  await expect(counts.locator("strong")).toHaveText(["3", "2"]);
-  await expect(counts.locator('[data-slot="sliding-number"]')).toHaveCount(0);
-});
-
-test("album contributor lift clears its neighbor and the tooltip escapes the album clip", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 670 });
-  const { card, preview, owner, contributor } = await openAlbumContributors(page);
-  const avatar = card.getByRole("button", { name: contributor.username });
-  const trigger = card.locator('[data-slot="tooltip-trigger"]').filter({
-    has: page.getByRole("button", { name: contributor.username }),
-  });
-  const ownerAvatar = card.getByRole("button", { name: owner.username, exact: true });
-  const tip = page.locator(".album-date-card__contributor-tooltip");
-  const avatarFace = avatar.locator(".album-date-card__contributor-avatar");
-  await expect(avatar).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(avatar).toHaveCSS("border-top-width", "0px");
-  await expect(avatarFace).toHaveCSS("border-top-width", "2px");
-  await expect(avatarFace).toHaveCSS("border-top-color", await card.evaluate((frame) => getComputedStyle(frame).backgroundColor));
-  await expect(avatarFace).toHaveCSS("border-radius", "50%");
-  const resting = (await avatar.boundingBox())!;
-  const ownerBounds = (await ownerAvatar.boundingBox())!;
-  expect(ownerBounds.x + ownerBounds.width - resting.x).toBeCloseTo(8, 0);
-  await expect(trigger).toHaveCSS("z-index", "1");
-  await trigger.hover({ position: { x: resting.width / 2, y: resting.height - 3 } });
-  await expect.poll(async () => (await avatar.boundingBox())!.y).toBeCloseTo(resting.y - resting.height * .3, 0);
-  await expect(trigger).toHaveCSS("z-index", "7");
-  await expect(tip).toHaveText(contributor.username);
-  const tipBounds = (await tip.boundingBox())!;
-  expect(tipBounds.x).toBeGreaterThanOrEqual(0);
-  expect(tipBounds.x + tipBounds.width).toBeLessThanOrEqual(320);
-  expect(await tip.evaluate((element) => {
-    if (element.closest(".album-date-view__viewport")) return false;
-    const tipBounds = element.getBoundingClientRect();
-    const cover = document.querySelector(".album-date-card--featured .album-date-card__preview")!;
-    const coverBounds = cover.getBoundingClientRect();
-    const left = Math.max(tipBounds.left, coverBounds.left);
-    const right = Math.min(tipBounds.right, coverBounds.right);
-    const top = Math.max(tipBounds.top, coverBounds.top);
-    const bottom = Math.min(tipBounds.bottom, coverBounds.bottom);
-    if (left >= right || top >= bottom) return false;
-    (element as HTMLElement).style.pointerEvents = "auto";
-    const topmost = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
-    (element as HTMLElement).style.removeProperty("pointer-events");
-    return element.contains(topmost);
-  })).toBe(true);
-
-  await ownerAvatar.hover();
-  await expect(tip).toHaveText(owner.username);
-  await page.mouse.move(0, 0);
-  await expect(tip).toHaveCount(0);
-  await avatar.evaluate((button) => button.focus({ preventScroll: true }));
-  await expect(tip).toHaveText(contributor.username);
-  await expect(tip).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(tip).toHaveCount(0);
-  await ownerAvatar.evaluate((button) => button.focus({ preventScroll: true }));
-  await expect(tip).toHaveText(owner.username);
-  await preview.press("Enter");
-  await expect(tip).toHaveCount(0);
-});
-
-test.describe("touch album contributors", () => {
-  test.use({ hasTouch: true, viewport: { width: 320, height: 670 } });
-
-  test("album contributor tap toggles the name tooltip", async ({ page }) => {
-    const { card, contributor } = await openAlbumContributors(page);
-    const avatar = card.getByRole("button", { name: contributor.username });
-    const tip = page.locator(".album-date-card__contributor-tooltip");
-    await avatar.tap();
-    await expect(tip).toHaveText(contributor.username);
-    await avatar.tap();
-    await expect(tip).toHaveCount(0);
-  });
+  await card.getByRole("button", { name: "Add to favorites" }).press("ArrowUp");
+  await expect(card.getByRole("heading", { name: "The coast" })).toBeVisible();
+  await expect(avatars).toHaveCount(0);
 });
 
 test.describe("mobile album detail preview", () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 670 } });
+
+  test("owner menu action still expands into caption action", async ({ page }) => {
+    const createdAt = "2026-11-21T04:00:00Z";
+    await page.clock.setFixedTime(new Date(createdAt));
+    const owner = { id: "viewer", username: "Alex", role: "user", status: "active", createdAt };
+    const album = { id: "owned", name: "Owned album", owner, createdAt, caption: "Caption",
+      isPublic: true, mediaCount: 0, previewMediaId: null };
+    await page.addInitScript((user) => {
+      localStorage.setItem("shinigacim-auth", JSON.stringify({
+        state: { user, accessToken: "test", refreshToken: "test" }, version: 0,
+      }));
+      localStorage.setItem("shinigacim.animations-enabled", "true");
+      const startTransition = document.startViewTransition.bind(document);
+      document.startViewTransition = (update) => {
+        const transition = startTransition(update);
+        void transition.ready.then(() => {
+          const frames: { elapsed: number; width: number; scale: number; opacity: number }[] = [];
+          const started = performance.now();
+          const sample = () => {
+            const width = Number.parseFloat(getComputedStyle(document.documentElement,
+              "::view-transition-group(mobile-menu-action)").width);
+            if (Number.isFinite(width)) {
+              const old = getComputedStyle(document.documentElement, "::view-transition-old(mobile-menu-action)");
+              frames.push({ elapsed: performance.now() - started, width,
+                scale: new DOMMatrixReadOnly(old.transform).a, opacity: Number(old.opacity) });
+              requestAnimationFrame(sample);
+            } else document.documentElement.dataset.ownerActionFrames = JSON.stringify(frames);
+          };
+          sample();
+        });
+        return transition;
+      };
+    }, owner);
+    await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+    await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/api/library/album/page") return route.fulfill({ json: { items: [album], hasMore: false } });
+      if (path === "/api/library/album/owned") return route.fulfill({ json: album });
+      return route.fulfill({ json: [] });
+    });
+    await page.goto("/album");
+    const open = page.getByRole("link", { name: "Open album Owned album" });
+    await expect(open).toBeVisible();
+    const add = page.locator(".mobile-menu-bar__add");
+    const ring = add.locator(".mobile-menu-bar__album-ring");
+    await expect(ring).toHaveCSS("opacity", "1");
+    const plus = add.locator(".mobile-menu-bar__plus");
+    await plus.evaluate((element) => element.setAttribute("data-test-persistent-plus", ""));
+    await add.evaluate((element) => {
+      const started = performance.now();
+      const samples: string[] = [];
+      const sample = () => {
+        samples.push(getComputedStyle(element).backgroundColor);
+        if (performance.now() - started < 600) requestAnimationFrame(sample);
+        else element.setAttribute("data-test-fill-samples", JSON.stringify(samples));
+      };
+      sample();
+    });
+    const originalBounds = await add.boundingBox();
+    await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Home", exact: true }).click();
+    await expect(ring).toHaveCSS("opacity", "0");
+    expect(await add.boundingBox()).toEqual(originalBounds);
+    await expect(plus).toHaveAttribute("data-test-persistent-plus", "");
+    await expect(add).toHaveAttribute("data-test-fill-samples", /.+/);
+    const samples: string[] = JSON.parse((await add.getAttribute("data-test-fill-samples"))!);
+    expect(samples.every((color) => color === samples[0] && !color.startsWith("rgba"))).toBe(true);
+    await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Album", exact: true }).click();
+    await expect(ring).toHaveCSS("opacity", "1");
+    expect(await add.boundingBox()).toEqual(originalBounds);
+    await expect(plus).toHaveAttribute("data-test-persistent-plus", "");
+    await page.getByRole("button", { name: "Friday, November 20, 2026" }).click();
+    const fading = await ring.evaluate((element) => {
+      const animation = element.getAnimations({ subtree: true }).find((item) =>
+        item instanceof CSSTransition && item.transitionProperty === "opacity");
+      if (!animation) return null;
+      animation.pause();
+      animation.currentTime = 100;
+      const middle = Number(getComputedStyle(element).opacity);
+      animation.finish();
+      return middle;
+    });
+    expect(fading).not.toBeNull();
+    expect(fading!).toBeGreaterThan(0);
+    expect(fading!).toBeLessThan(1);
+    expect(await add.boundingBox()).toEqual(originalBounds);
+    await page.getByRole("button", { name: "Saturday, November 21, 2026" }).click();
+    await expect(ring).toHaveCSS("opacity", "1");
+    expect(await add.boundingBox()).toEqual(originalBounds);
+    await expect(open).toBeVisible();
+    const circle = (await add.boundingBox())!;
+    await open.click();
+    const action = page.getByRole("button", { name: "Edit caption" });
+    await expect(action).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-owner-action-frames", /.+/);
+    const frames: { elapsed: number; width: number; scale: number; opacity: number }[] =
+      JSON.parse((await page.locator("html").getAttribute("data-owner-action-frames"))!);
+    expect(frames[0].width).toBeCloseTo(circle.width, 0);
+    expect(frames.every((frame) => frame.scale === 1)).toBe(true);
+    expect(Math.max(...frames.map((frame) => frame.width))).toBeGreaterThan(circle.width + 100);
+  });
+
+  test("album footer slides for the full mobile motion duration", async ({ page }) => {
+    const viewer = { id: "viewer", username: "Jamie", role: "user", status: "active" };
+    const album = { id: "footer-motion", name: "Footer motion", owner: { id: "owner", username: "Alex" },
+      caption: "Caption", isPublic: true, mediaCount: 0, previewMediaId: null };
+    await page.addInitScript((user) => {
+      localStorage.setItem("shinigacim-auth", JSON.stringify({
+        state: { user, accessToken: "test", refreshToken: "test" }, version: 0,
+      }));
+      localStorage.setItem("shinigacim.animations-enabled", "true");
+    }, viewer);
+    await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+    await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/api/library/album/footer-motion") return route.fulfill({ json: album });
+      return route.fulfill({ json: { items: [], offset: 0, total: 0 } });
+    });
+
+    await page.goto("/album/footer-motion");
+    const footer = page.locator(".mobile-album-detail__footer");
+    await expect(footer).toHaveAttribute("aria-hidden", "true");
+    await page.getByRole("tab", { name: "Location" }).tap();
+    await expect(footer.getByRole("button", { name: "Add location" })).toBeDisabled();
+    await expect(footer).toHaveCSS("transition-duration", "0.6s");
+    await expect.poll(() => footer.evaluate((element) => getComputedStyle(element).transform))
+      .toBe("matrix(1, 0, 0, 1, 0, 0)");
+    const visibleY = (await footer.boundingBox())!.y;
+    await page.getByRole("tab", { name: "About" }).tap();
+    await expect(footer).toHaveAttribute("aria-hidden", "true");
+    const motion = await footer.evaluate((element) => {
+      const transition = element.getAnimations().find((animation) =>
+        animation instanceof CSSTransition && animation.transitionProperty === "transform");
+      if (!transition) return null;
+      transition.pause();
+      transition.currentTime = 300;
+      const button = element.querySelector("button")!.getBoundingClientRect();
+      const card = element.closest(".mobile-album-detail__card")!.getBoundingClientRect();
+      return {
+        duration: transition.effect?.getTiming().duration,
+        midpoint: element.getBoundingClientRect().y,
+        height: element.getBoundingClientRect().height,
+        visibleButtonHeight: Math.max(0, Math.min(button.bottom, card.bottom) - Math.max(button.top, card.top)),
+      };
+    });
+    expect(motion?.duration).toBe(600);
+    expect(motion!.midpoint).toBeGreaterThan(visibleY);
+    expect(motion!.midpoint).toBeLessThan(visibleY + motion!.height);
+    expect(motion!.visibleButtonHeight).toBeGreaterThan(10);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.getByRole("tab", { name: "Location" }).tap();
+    await expect(footer).toHaveCSS("transition-duration", "0s");
+  });
+
+  test.skip("About comment UI removed", async ({ page }) => {
+    const owner = { id: "viewer", username: "Alex", role: "user", status: "active" };
+    const album = { id: "caption-sheet", name: "Caption sheet", owner, caption: "",
+      isPublic: true, mediaCount: 0, previewMediaId: null };
+    await page.addInitScript((user) => {
+      localStorage.setItem("shinigacim-auth", JSON.stringify({
+        state: { user, accessToken: "test", refreshToken: "test" }, version: 0,
+      }));
+      localStorage.setItem("shinigacim.animations-enabled", "true");
+    }, owner);
+    await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+    await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/api/library/album/caption-sheet/caption") {
+        album.caption = route.request().postDataJSON().caption;
+        return route.fulfill({ json: album });
+      }
+      if (url.pathname === "/api/library/album/caption-sheet") return route.fulfill({ json: album });
+      if (url.pathname.endsWith("/comments")) return route.fulfill({ json: {
+        items: [{ id: "comment", text: "A simple comment row.", author: { id: "other", username: "Jamie" },
+          createdAt: "2026-11-21T04:00:00Z", updatedAt: null }], hasMore: false, ownComment: null,
+      } });
+      return route.fulfill({ json: { items: [], offset: 0, total: 0 } });
+    });
+    await page.goto("/album/caption-sheet");
+    const footer = page.locator(".mobile-album-detail__footer");
+    const shell = page.locator(".mobile-shell");
+    await shell.evaluate((element) => element.style.setProperty("--safe-area-inset-bottom", "34px"));
+    await expect.poll(() => footer.getByRole("button", { name: "Add caption", exact: true })
+      .evaluate((element) => window.innerHeight - element.getBoundingClientRect().bottom)).toBe(50);
+    await shell.evaluate((element) => element.style.removeProperty("--safe-area-inset-bottom"));
+    await footer.getByRole("button", { name: "Add caption", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Album caption" });
+    await dialog.getByRole("textbox", { name: "Album caption" }).fill("Caption saved.");
+    await dialog.getByRole("button", { name: "Save caption" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(footer.getByRole("button", { name: "Edit caption", exact: true })).toBeEnabled();
+    const resting = (await footer.boundingBox())!;
+    const sampleFooter = () => footer.evaluate((element) => new Promise<number[]>((resolve) => {
+      const samples: number[] = [];
+      const deadline = performance.now() + 900;
+      function sample() {
+        samples.push(element.getBoundingClientRect().y);
+        if (performance.now() >= deadline) resolve(samples);
+        else requestAnimationFrame(sample);
+      }
+      sample();
+    }));
+    const hiding = sampleFooter();
+    const about = page.getByRole("tabpanel", { name: "About" });
+    const panel = (await about.boundingBox())!;
+    await page.mouse.move(panel.x + panel.width / 2, panel.y + panel.height / 2);
+    await page.mouse.wheel(0, panel.height);
+    await expect(footer).toHaveAttribute("inert", "");
+    await expect.poll(async () => (await footer.boundingBox())!.y).toBeGreaterThanOrEqual(resting.y + resting.height - 1);
+    expect((await hiding).some((y) => y > resting.y + 5 && y < resting.y + resting.height - 5)).toBe(true);
+    await expect(about.getByText("A simple comment row.")).toBeInViewport();
+    await expect.poll(() => about.evaluate((element) => Math.abs(
+      element.scrollTop - (element.children[1] as HTMLElement).offsetTop,
+    ))).toBeLessThan(1);
+
+    const textSwap = footer.evaluate((element) => new Promise<boolean>((resolve) => {
+      const deadline = performance.now() + 2000;
+      function sample() {
+        const incoming = element.querySelector('[data-slot="swapping-text-in"]');
+        if (incoming && getComputedStyle(incoming).transform !== "none") resolve(true);
+        else if (performance.now() >= deadline) resolve(false);
+        else requestAnimationFrame(sample);
+      }
+      sample();
+    }));
+    const restoring = sampleFooter();
+    await page.getByRole("tab", { name: "Location" }).tap();
+    expect(await textSwap).toBe(true);
+    await expect(footer).not.toHaveAttribute("inert");
+    await expect(footer.getByRole("button", { name: "Add location", exact: true })).toBeDisabled();
+    await expect.poll(async () => Math.abs((await footer.boundingBox())!.y - resting.y)).toBeLessThan(1);
+    expect((await restoring).some((y) => y > resting.y + 5 && y < resting.y + resting.height - 5)).toBe(true);
+    await page.getByRole("tab", { name: "Gallery" }).tap();
+    await expect(footer.getByRole("button", { name: "Add media", exact: true })).toBeEnabled();
+    const picker = page.waitForEvent("filechooser");
+    await footer.getByRole("button", { name: "Add media", exact: true }).tap();
+    expect((await picker).isMultiple()).toBe(true);
+    await page.getByRole("tab", { name: "About" }).tap();
+    await expect(footer.getByRole("button", { name: "Edit caption", exact: true })).toBeEnabled();
+    await expect.poll(() => about.evaluate((element) => element.scrollTop)).toBe(0);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await about.getByRole("button", { name: "View comments" }).tap();
+    await expect(footer).toHaveCSS("transition-duration", "0s");
+    await page.getByRole("tab", { name: "Location" }).tap();
+    await expect(footer).toHaveCSS("transform", "none");
+    await expect(footer.locator('[data-slot="swapping-text-in"]')).toHaveCount(0);
+    await page.getByRole("tab", { name: "About" }).tap();
+    await page.setViewportSize({ width: 320, height: 670 });
+    for (const theme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      await expect(page.locator("html")).toHaveAttribute("data-mobile-theme", theme);
+      await about.getByRole("button", { name: "View comments" }).tap();
+      await expect(about.getByText("A simple comment row.")).toBeInViewport();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+      await page.screenshot({ path: test.info().outputPath(`album-comments-${theme}.png`) });
+      await about.evaluate((element) => { element.scrollTop = 0; });
+    }
+  });
+
+  test.skip("non-owner comment UI removed", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium");
+    const viewer = { id: "viewer", username: "Jamie", role: "user", status: "active" };
+    const author = { id: viewer.id, username: viewer.username };
+    const album = { id: "comment-sheet", name: "Comment sheet", owner: { id: "owner", username: "Alex" },
+      caption: "Owner caption.", isPublic: true, mediaCount: 0, previewMediaId: null };
+    let ownComment: { id: string; text: string; author: typeof author; createdAt: string; updatedAt: string | null } | null = null;
+    let failSave = true;
+    await page.addInitScript((user) => {
+      localStorage.setItem("shinigacim-auth", JSON.stringify({
+        state: { user, accessToken: "test", refreshToken: "test" }, version: 0,
+      }));
+      localStorage.setItem("shinigacim.animations-enabled", "true");
+    }, viewer);
+    await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+    await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/api/library/album/comment-sheet") return route.fulfill({ json: album });
+      if (url.pathname.endsWith("/comments/mine")) {
+        if (failSave) return route.fulfill({ status: 500, json: { title: "Comment save failed." } });
+        ownComment = { id: "mine", text: route.request().postDataJSON().text, author,
+          createdAt: "2026-11-21T04:00:00Z", updatedAt: ownComment ? "2026-11-21T05:00:00Z" : null };
+        return route.fulfill({ json: ownComment });
+      }
+      if (url.pathname.endsWith("/comments")) {
+        const otherComments = Array.from({ length: 20 }, (_, index) => ({
+          id: `other-${index}`, text: `Comment row ${index + 1}.`,
+          author: { id: `author-${index}`, username: `User ${index + 1}` },
+          createdAt: "2026-11-20T04:00:00Z", updatedAt: null,
+        }));
+        const allComments = [...otherComments, ...(ownComment ? [ownComment] : [])];
+        const offset = Number(url.searchParams.get("offset"));
+        return route.fulfill({ json: { items: allComments.slice(offset, offset + 20),
+          hasMore: offset + 20 < allComments.length, ownComment } });
+      }
+      return route.fulfill({ json: { items: [], offset: 0, total: 0 } });
+    });
+    await page.goto("/album/comment-sheet");
+    const footer = page.locator(".mobile-album-detail__footer");
+    await expect(footer).not.toHaveAttribute("data-visible");
+    await expect(page.getByRole("button", { name: "Add comment", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Edit comment", exact: true })).toHaveCount(0);
+    await page.reload();
+    await expect(footer).toHaveCount(0);
+    const about = page.getByRole("tabpanel", { name: "About" });
+    const bounds = (await about.boundingBox())!;
+    const touch = await page.context().newCDPSession(page);
+    const x = bounds.x + bounds.width / 2;
+    const y = bounds.y + bounds.height / 2;
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (const delta of [20, 40, 60, 80])
+      await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - delta }] });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(footer).toHaveAttribute("inert", "");
+    await expect(about.locator(".mobile-album-detail__comment")).toHaveCount(20);
+    await about.getByRole("button", { name: "Show more", exact: true }).tap();
+    await expect(about.getByText("Comment row 20.", { exact: true })).toBeInViewport();
+    await expect(about.locator(".mobile-album-detail__comment")).toHaveCount(21);
+    await expect(about.getByRole("button", { name: "Show more", exact: true })).toHaveCount(0);
+    await expect(page.locator(".mobile-album-detail__handle")).toHaveAccessibleName("Expand album cover");
+    await touch.detach();
+    await page.getByRole("tab", { name: "Gallery" }).tap();
+    await expect(footer.getByRole("button", { name: "Add media", exact: true })).toBeEnabled();
+    await page.getByRole("tab", { name: "About" }).tap();
+    await expect(footer).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath("album-comment-sheet.png") });
+  });
+
+  test("swipes the album sheet and shows images and videos together", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium");
+    const createdAt = "2026-11-21T04:00:00Z";
+    const owner = { id: "viewer", username: "Alex", role: "user", status: "active", createdAt };
+    const name = "A long album title that wraps onto a second line above the sheet";
+    await page.addInitScript((user) => {
+      localStorage.setItem("shinigacim-auth", JSON.stringify({
+        state: { user, accessToken: "test", refreshToken: "test" }, version: 0,
+      }));
+      localStorage.setItem("shinigacim.animations-enabled", "true");
+    }, owner);
+    await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+    await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/api/library/album/sheet") {
+        return route.fulfill({ json: {
+          id: "sheet", name, owner, createdAt, isPublic: true, mediaCount: 10, previewMediaId: "cover",
+        } });
+      }
+      if (url.pathname === "/api/library/album/sheet/media") {
+        expect(url.searchParams.has("mediaKind")).toBe(false);
+        return route.fulfill({ json: { offset: 0, total: 10, items: [
+          { id: "lake", mediaKind: "image", originalFilename: "lake.png", createdAt },
+          { id: "walk", mediaKind: "video", originalFilename: "walk.mp4", createdAt },
+          ...Array.from({ length: 8 }, (_, index) => ({
+            id: `photo-${index}`, mediaKind: "image", originalFilename: `photo-${index}.png`, createdAt,
+          })),
+        ] } });
+      }
+      if (url.pathname.endsWith("/file")) {
+        return route.fulfill({ contentType: "image/svg+xml", body:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="160"><rect width="240" height="160" fill="white"/><circle cx="120" cy="80" r="56" fill="teal"/></svg>' });
+      }
+      return route.fulfill({ json: { items: [] } });
+    });
+
+    await page.goto("/album/sheet");
+    const title = page.getByRole("heading", { name, exact: true });
+    await title.waitFor();
+    const detail = page.locator(".mobile-album-detail");
+    test.skip(await detail.count() === 0, "Mobile app only");
+    const cover = detail.locator(".mobile-album-detail__cover");
+    const handle = page.locator(".mobile-album-detail__handle");
+    const add = page.getByRole("button", { name: "Add media" });
+    await expect(handle).toHaveAccessibleName("Collapse album cover");
+    const galleryTab = page.getByRole("tab", { name: "Gallery" });
+    await expect(galleryTab).toHaveCSS("font-size", "16px");
+    await galleryTab.tap();
+    const card = detail.locator(".mobile-album-detail__card");
+    const grip = handle.locator(".sheet-handle");
+    await expect.poll(async () => (await grip.boundingBox())!.y - (await card.boundingBox())!.y).toBeCloseTo(13);
+    await expect(grip).toHaveCSS("width", "32px");
+    await expect(grip).toHaveCSS("height", "3px");
+    const gallery = page.getByRole("tabpanel", { name: "Gallery" });
+    await expect(gallery.getByRole("group", { name: "Filter by media type" })).toHaveCount(0);
+    const photo = gallery.getByRole("button", { name: "lake.png" });
+    await expect(photo).toBeVisible();
+    await expect(gallery.getByRole("button", { name: "walk.mp4" })).toBeVisible();
+
+    const touch = await page.context().newCDPSession(page);
+    const swipe = async (from: Locator, distance: number) => {
+      const bounds = (await from.boundingBox())!;
+      const x = Math.round(bounds.x + bounds.width / 2);
+      const y = Math.round(bounds.y + bounds.height / 2);
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+      for (const step of [.25, .5, .75, 1]) {
+        await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + distance * step }] });
+      }
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    };
+    const expandedHeight = (await cover.boundingBox())!.height;
+    const footerBounds = await add.boundingBox();
+    await cover.evaluate((element) => {
+      element.addEventListener("transitionend", (event) => {
+        if (event.propertyName === "flex-basis") element.setAttribute("data-test-cover-transition", "done");
+      });
+    });
+    await swipe(photo, -80);
+    await expect(handle).toHaveAccessibleName("Expand album cover");
+    await expect(cover).toHaveAttribute("data-test-cover-transition", "done");
+    await expect(cover.locator(".mobile-album-detail__cover-image")).toHaveCSS("filter", "blur(10px) brightness(0.45)");
+    expect((await cover.boundingBox())!.height).toBeLessThan(expandedHeight - 50);
+    expect((await title.boundingBox())!.height).toBeCloseTo(45);
+    await expect(detail.locator(".mobile-album-detail__byline")).toHaveText(/Public\s*\|\s*Hanoi, Vietnam/);
+    await expect(gallery).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Media viewer" })).toHaveCount(0);
+    expect(await add.boundingBox()).toEqual(footerBounds);
+    await swipe(photo, -100);
+    const scrollTop = () => gallery.evaluate((panel) => panel.scrollTop);
+    await expect.poll(scrollTop).toBeGreaterThan(0);
+    await swipe(gallery, 80);
+    await expect(handle).toHaveAccessibleName("Expand album cover");
+    await gallery.evaluate((panel) => { panel.scrollTop = 0; });
+    await swipe(galleryTab, 80);
+    await expect(handle).toHaveAccessibleName("Collapse album cover");
+    await expect(cover.locator(".mobile-album-detail__cover-image")).toHaveCSS("filter", "none");
+    expect((await cover.boundingBox())!.height).toBeCloseTo(expandedHeight);
+    const fileChooser = page.waitForEvent("filechooser", { timeout: 1000 }).catch(() => null);
+    await swipe(add, -80);
+    await expect(handle).toHaveAccessibleName("Expand album cover");
+    expect(await fileChooser).toBeNull();
+    await expect(cover.locator(".mobile-album-detail__cover-image")).toHaveCSS("filter", "blur(10px) brightness(0.45)");
+    await handle.tap();
+    await expect(handle).toHaveAccessibleName("Collapse album cover");
+    await photo.tap();
+    const viewer = page.getByRole("dialog", { name: "Media viewer" });
+    await expect(viewer).toBeVisible();
+    await swipe(viewer, -80);
+    await expect(detail).not.toHaveAttribute("data-cover-collapsed", "true");
+    await viewer.dispatchEvent("cancel", { cancelable: true });
+    await expect(viewer).toHaveCount(0);
+    await touch.detach();
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await handle.press("Enter");
+    await expect(handle).toHaveAccessibleName("Expand album cover");
+    await expect(cover).toHaveCSS("transition-duration", "0s");
+  });
 
   test("expands Add media and opens album images in a full-screen viewer", async ({ page }) => {
     const createdAt = "2026-11-21T04:00:00Z";
@@ -1050,7 +2334,7 @@ test.describe("mobile album detail preview", () => {
     const owner = { id: "viewer", username: "Alex", role: "user", status: "active", createdAt };
     const contributor = { ...owner, id: "contributor", username: "Jamie" };
     const album = { id: "riverside", name: "Riverside", owner, createdAt, isPublic: true,
-      previewMediaId: "custom-cover", caption: "Hidden album caption", imageCount: 24, videoCount: 1, mediaCount: 25 };
+      previewMediaId: "custom-cover", caption: "Riverside caption", imageCount: 24, videoCount: 1, mediaCount: 25 };
     const photos = Array.from({ length: 24 }, (_, index) => {
       const id = index === 0 ? "river" : index === 1 ? "bridge" : `photo-${index + 1}`;
       return { id, mediaKind: "image", originalFilename: id + ".png", createdAt };
@@ -1062,15 +2346,55 @@ test.describe("mobile album detail preview", () => {
         void transition.ready.then(() => {
           const root = document.documentElement;
           root.dataset.testAlbumTransitions = String(Number(root.dataset.testAlbumTransitions ?? 0) + 1);
-          const button = document.querySelector(".mobile-menu-bar__add")!;
-          const slot = button.parentElement!;
-          root.dataset.testAlbumControls = JSON.stringify({
-            border: getComputedStyle(button).borderTopColor,
-            buttonLayer: getComputedStyle(button).zIndex,
-            menuLayer: getComputedStyle(slot.querySelector(".mobile-menu-bar")!).zIndex,
-            layer: getComputedStyle(slot).viewTransitionName,
-            snapshot: getComputedStyle(root, "::view-transition-old(mobile-album-controls)").display,
-          });
+          const action = getComputedStyle(root, "::view-transition-group(mobile-menu-action)");
+          root.dataset.testAlbumActionWidth = action.width;
+          root.dataset.testAlbumActionY = String(new DOMMatrixReadOnly(action.transform).m42);
+          if (!root.querySelector(".mobile-album-detail__add")) {
+            const frames: { width: number; radius: number; oldOpacity: number; newOpacity: number }[] = [];
+            const sampleCollapse = () => {
+              const width = Number.parseFloat(getComputedStyle(root, "::view-transition-group(mobile-menu-action)").width);
+              if (!Number.isFinite(width)) {
+                root.dataset.testAlbumCollapseFrames = JSON.stringify(frames);
+                return;
+              }
+              const pair = getComputedStyle(root, "::view-transition-image-pair(mobile-menu-action)");
+              const oldImage = getComputedStyle(root, "::view-transition-old(mobile-menu-action)");
+              const newImage = getComputedStyle(root, "::view-transition-new(mobile-menu-action)");
+              frames.push({
+                width, radius: Number.parseFloat(pair.borderTopLeftRadius),
+                oldOpacity: Number(oldImage.opacity), newOpacity: Number(newImage.opacity),
+              });
+              requestAnimationFrame(sampleCollapse);
+            };
+            sampleCollapse();
+            return;
+          }
+          const widths: number[] = [];
+          const exitFrames: { width: number; offset: number; iconOffset: number; opacity: number; menuTop: number }[] = [];
+          root.dataset.testAlbumActionImageFit = getComputedStyle(root, "::view-transition-new(mobile-menu-action)").objectFit;
+          root.dataset.testAlbumActionIconWidth = getComputedStyle(root, "::view-transition-group(mobile-menu-action-icon)").width;
+          root.dataset.testAlbumActionLabelStart = getComputedStyle(root, "::view-transition-new(mobile-menu-action-label)").opacity;
+          const started = performance.now();
+          const sample = () => {
+            const action = getComputedStyle(root, "::view-transition-group(mobile-menu-action)");
+            const width = Number.parseFloat(action.width);
+            if (Number.isFinite(width) && performance.now() - started < 600) {
+              widths.push(width);
+              const menu = root.querySelector(".mobile-menu-bar");
+              const icon = getComputedStyle(root, "::view-transition-group(mobile-menu-action-icon)");
+              const image = getComputedStyle(root, "::view-transition-old(mobile-menu-action)");
+              if (menu) exitFrames.push({
+                width, offset: Number.parseFloat(action.translate.split(" ")[1] ?? "0") || 0,
+                iconOffset: Number.parseFloat(icon.translate.split(" ")[1] ?? "0") || 0,
+                opacity: Number(image.opacity), menuTop: menu.getBoundingClientRect().top,
+              });
+              requestAnimationFrame(sample);
+            } else {
+              root.dataset.testAlbumActionFrames = JSON.stringify(widths);
+              root.dataset.testAlbumExitFrames = JSON.stringify(exitFrames);
+            }
+          };
+          sample();
         }, () => {});
         return transition;
       };
@@ -1088,7 +2412,7 @@ test.describe("mobile album detail preview", () => {
       if (url.pathname === "/api/library/album/page") return route.fulfill({ json: { items: [album], hasMore: false } });
       if (url.pathname === "/api/library/album/riverside") return route.fulfill({ json: album });
       if (url.pathname === "/api/library/album/riverside/media") {
-        if (url.searchParams.get("mediaKind") !== "image") return route.abort();
+        if (url.searchParams.get("mediaKind") === "video") return route.fulfill({ json: { items: [], offset: 0, total: 0 } });
         const offset = Number(url.searchParams.get("offset"));
         return route.fulfill({ json: { items: photos.slice(offset, offset + 20), offset, total: photos.length } });
       }
@@ -1103,38 +2427,47 @@ test.describe("mobile album detail preview", () => {
     const open = page.getByRole("link", { name: "Open album Riverside" });
     await open.waitFor();
     test.skip(await menu.count() === 0, "Mobile app only");
-    const add = page.locator(".mobile-menu-bar__add");
-    const collapsed = (await add.boundingBox())!;
-    const menuBounds = (await menu.boundingBox())!;
-    const menuRadius = await menu.evaluate((element) => getComputedStyle(element).borderTopLeftRadius);
-    const collapsedBorder = await add.evaluate((element) => getComputedStyle(element).borderTopColor);
-    const controlsDuringTransition = {
-      border: "rgba(0, 0, 0, 0)", buttonLayer: "1", menuLayer: "auto", layer: "mobile-album-controls", snapshot: "none",
-    };
+    const listAdd = page.locator(".mobile-menu-bar__add");
+    const collapsed = (await listAdd.boundingBox())!;
+    const collapsedBorder = await listAdd.evaluate((element) => getComputedStyle(element).borderTopColor);
+    const footer = page.locator(".mobile-album-detail__footer");
     await open.click();
     await expect(page.getByRole("heading", { name: "Riverside", exact: true })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-test-album-transitions", "1");
-    await expect(page.locator("html")).toHaveAttribute("data-test-album-controls", JSON.stringify(controlsDuringTransition));
-    await expect(page.locator(".mobile-album-detail__byline")).toHaveText("Public · Alex");
-    await expect(page.locator(".mobile-album-detail__counts")).toContainText("Images 24");
-    await expect(page.locator(".mobile-album-detail__counts")).toContainText("Videos 1");
+    const origin = await page.locator("html").evaluate((element) => ({
+      width: Number.parseFloat(element.dataset.testAlbumActionWidth ?? ""),
+      y: Number(element.dataset.testAlbumActionY),
+    }));
+    expect(origin.width).toBeCloseTo(collapsed.width);
+    expect(origin.y).toBeCloseTo(collapsed.y);
+    await expect(page.locator(".mobile-album-detail__byline")).toHaveText(/Public\s*\|\s*Hanoi, Vietnam/);
     await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
-    await expect(add).toHaveAccessibleName("Add media");
-    await expect(add).toBeEnabled();
-    await expect(add.locator('.mobile-menu-bar__add-label [aria-hidden="true"]').first()).toContainText("Add media");
-    await expect.poll(() => add.boundingBox()).toEqual(menuBounds);
-    await expect(add).toHaveCSS("border-radius", menuRadius);
-    await expect(add).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
-    await expect(add).not.toHaveCSS("box-shadow", /inset/);
+    await expect(footer).not.toHaveAttribute("data-visible");
+    await expect(page.getByRole("button", { name: "Add comment", exact: true })).toHaveCount(0);
+    await expect(listAdd).toHaveCount(0);
+    await expect(page.locator("html")).toHaveAttribute("data-test-album-exit-frames", /.+/);
+    const exitFrames: { width: number; offset: number; iconOffset: number; opacity: number; menuTop: number }[] =
+      JSON.parse((await page.locator("html").getAttribute("data-test-album-exit-frames"))!);
+    expect(exitFrames.length).toBeGreaterThan(2);
+    for (const frame of exitFrames) {
+      expect(frame.width).toBeCloseTo(collapsed.width, 0);
+      expect(frame.iconOffset).toBeCloseTo(frame.offset, 0);
+      expect(frame.opacity).toBe(1);
+    }
+    expect(Math.max(...exitFrames.map((frame) => frame.offset))).toBeGreaterThan(40);
+    expect(Math.max(...exitFrames.map((frame) => frame.menuTop))
+      - Math.min(...exitFrames.map((frame) => frame.menuTop))).toBeGreaterThan(40);
+    await page.getByRole("tab", { name: "Gallery" }).click();
     const picker = page.waitForEvent("filechooser");
-    await add.click();
+    await footer.getByRole("button", { name: "Add media", exact: true }).click();
     const files = await picker;
     expect(files.isMultiple()).toBe(true);
     const contribution = page.waitForRequest((request) =>
       new URL(request.url()).pathname.startsWith("/api/library/album/riverside/media/file/") && request.method() === "PUT");
     await files.setFiles({ name: "contribution.png", mimeType: "image/png", buffer: Buffer.from("test image") });
     expect((await contribution).postData()).toContain('filename="contribution.png"');
-    await expect(page.getByText("Hidden album caption")).toHaveCount(0);
+    await page.getByRole("tab", { name: "About" }).click();
+    await expect(page.getByRole("tabpanel", { name: "About" })).toContainText("Riverside caption");
     await expect(page.locator(".album-page__grid")).toHaveCount(0);
     await expect(menu).toHaveAttribute("inert", "");
     await expect.poll(() => menu.evaluate((node) => node.getBoundingClientRect().top >= innerHeight)).toBe(true);
@@ -1143,26 +2476,20 @@ test.describe("mobile album detail preview", () => {
     await expect(menu).toHaveAttribute("inert", "");
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await expect.poll(() => menu.evaluate((node) => node.getBoundingClientRect().top >= innerHeight)).toBe(true);
+    const aboveAdd = async () => {
+      const panel = (await page.getByRole("tabpanel").boundingBox())!;
+      return panel.y + panel.height <= (await footer.boundingBox())!.y;
+    };
+    await expect.poll(aboveAdd).toBe(true);
+    await page.getByRole("tab", { name: "Location" }).click();
+    await expect(page.getByRole("tabpanel", { name: "Location" })).toBeEmpty();
+    await page.getByRole("tab", { name: "Gallery" }).click();
+    const gallery = page.getByRole("tabpanel", { name: "Gallery" });
+    await expect(gallery.getByRole("group", { name: "Filter by media type" })).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 420 });
-    await expect(page.locator(".mobile-album-detail__counts")).toBeInViewport();
-    await expect.poll(() => page.locator(".mobile-album-page .gallery-page__content")
-      .evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
+    await expect.poll(aboveAdd).toBe(true);
     await page.setViewportSize({ width: 390, height: 670 });
-
-    const carousel = page.locator(".mobile-album-carousel");
-    const dots = carousel.locator(".mobile-album-carousel__dots");
-    const slots = dots.locator("span");
-    await expect(slots).toHaveCount(5);
-    await expect(slots.nth(0)).toHaveAttribute("data-active", "true");
-    await expect(dots).toHaveCSS("left", "12px");
-    await expect(dots).toHaveCSS("backdrop-filter", "none");
-    expect(await dots.evaluate((node) => getComputedStyle(node, "::before").backdropFilter)).toBe("blur(8px)");
-    expect(await dots.evaluate((node) => getComputedStyle(node, "::before").backgroundColor)).toMatch(/\/ 0\.25\)$/);
-    await page.emulateMedia({ colorScheme: "light" });
-    await expect(slots.nth(0)).toHaveCSS("background-color", "rgb(34, 34, 34)");
-    await page.emulateMedia({ colorScheme: "dark" });
-    await expect(slots.nth(0)).toHaveCSS("background-color", "rgb(245, 245, 245)");
-    const first = carousel.getByRole("img", { name: "river.png" });
+    const first = gallery.getByRole("button", { name: "river.png" });
     await expect(first).toBeVisible();
     await page.evaluate(() => {
       document.addEventListener("animationstart", (event) => {
@@ -1186,7 +2513,7 @@ test.describe("mobile album detail preview", () => {
     await closeViewer.hover();
     await expect(closeViewer).toHaveCSS("background-color", "rgb(48, 48, 48)");
     await expect(closeViewer).not.toHaveAttribute("title", /./);
-    await expect(viewer.locator(".project-tooltip")).toHaveCount(0);
+    await expect(viewer.getByRole("tooltip")).toHaveCount(0);
     const photoStage = viewer.locator('[data-active="true"]');
     const activePhoto = photoStage.locator("img").first();
     await expect(activePhoto).toHaveAttribute("alt", "river.png");
@@ -1241,48 +2568,81 @@ test.describe("mobile album detail preview", () => {
     await expect(viewer).toHaveCount(0);
     await expect(viewerFades).toHaveAttribute("data-viewer-fades", completedFades);
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    const track = carousel.locator(".mobile-album-carousel__track");
-    await track.press("ArrowRight");
-    await expect(carousel.getByRole("img", { name: "bridge.png" })).toBeVisible();
-    await expect(carousel.locator(".mobile-album-carousel__dots span").nth(1)).toHaveAttribute("data-active", "true");
-    await expect.poll(() => track.evaluate((node) => Math.abs(node.clientWidth - node.scrollLeft))).toBeLessThan(2);
-    const bounds = (await track.boundingBox())!;
-    const x = bounds.x + bounds.width * .1;
-    const y = bounds.y + bounds.height / 2;
-    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-    for (const fraction of [.1, .25, .4, .55, .7, .8]) {
-      const offset = fraction * bounds.width;
-      await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + offset, y }] });
-      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
-    }
-    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await expect(first).toBeVisible();
     await touch.detach();
-
-    const position = carousel.locator("[aria-live]");
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    for (let current = 2; current <= 24; current++) {
-      if (current === 4) await page.emulateMedia({ reducedMotion: "no-preference" });
-      if (current === 21) await expect(carousel.locator(".mobile-album-carousel__slide")).toHaveCount(24);
-      await track.press("ArrowRight");
-      await expect(position).toHaveText(`Media ${current} of 24`);
-      const slot = current <= 3 ? current - 1 : current <= 22 ? 2 : current - 20;
-      await expect(slots.nth(slot)).toHaveAttribute("data-active", "true");
-      if (current === 4) {
-        expect(await slots.evaluateAll((nodes) => nodes.flatMap((node) => node.getAnimations()))).toHaveLength(0);
-        await page.emulateMedia({ reducedMotion: "reduce" });
-      }
-    }
-    await expect(carousel.getByRole("img", { name: "photo-24.png" })).toBeVisible();
+    await expect(gallery.getByRole("button", { name: "Load more" })).toHaveCount(0);
+    const lateTile = gallery.getByRole("button", { name: "photo-24.png" });
+    await expect(lateTile).toHaveCount(0);
+    const footerPosition = await footer.boundingBox();
+    await gallery.evaluate((panel) => { panel.scrollTop = panel.scrollHeight; });
+    await expect(lateTile).toBeAttached();
+    expect(await footer.boundingBox()).toEqual(footerPosition);
+    await expect.poll(aboveAdd).toBe(true);
     await page.emulateMedia({ colorScheme: null, reducedMotion: "no-preference" });
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(open).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-test-album-transitions", "2");
-    await expect(page.locator("html")).toHaveAttribute("data-test-album-controls", JSON.stringify(controlsDuringTransition));
     await expect.poll(() => menu.evaluate((node) => node.getBoundingClientRect().bottom <= innerHeight)).toBe(true);
-    await expect.poll(() => add.boundingBox()).toEqual(collapsed);
-    await expect(add).toHaveCSS("border-top-color", collapsedBorder);
+    await expect.poll(() => listAdd.boundingBox()).toEqual(collapsed);
+    await expect(listAdd).toHaveCSS("border-top-color", collapsedBorder);
   });
+});
+
+test("mobile album add ring preserves solid fill in both themes", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  const owner = { id: "viewer", username: "Alex", role: "user", status: "active", createdAt: "" };
+  await page.addInitScript((user) => {
+    localStorage.setItem("shinigacim-auth", JSON.stringify({
+      state: { user, accessToken: "test", refreshToken: "test" }, version: 0,
+    }));
+  }, owner);
+  await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+  await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({ json: path === "/api/library/album/page" ? { items: [], hasMore: false } : [] });
+  });
+  await page.goto("/album");
+  await page.locator(".mobile-albums-page").waitFor();
+  const action = page.locator(".mobile-menu-bar__add");
+  await expect(action).toBeVisible();
+  await expect(action.locator(".mobile-menu-bar__album-ring")).toHaveCSS("opacity", "0");
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator("html")).toHaveAttribute("data-mobile-theme", colorScheme);
+    await expect(action).toHaveCSS("background-color", colorScheme === "dark" ? "rgb(245, 245, 245)" : "rgb(34, 34, 34)");
+  }
+});
+
+test("album position ring uses solid color and dims unviewed segments", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  const owner = { id: "viewer", username: "Alex", role: "user", status: "active", createdAt: "" };
+  await page.addInitScript((user) => {
+    localStorage.setItem("shinigacim-auth", JSON.stringify({
+      state: { user, accessToken: "test", refreshToken: "test" }, version: 0,
+    }));
+  }, owner);
+  await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+  await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/library/album/page") {
+      return route.fulfill({ json: { items: [
+        { id: "first", name: "First", owner, createdAt: "2026-11-21T03:00:00Z", mediaCount: 0, isPublic: false },
+        { id: "second", name: "Second", owner, createdAt: "2026-11-21T02:00:00Z", mediaCount: 0, isPublic: false },
+        { id: "third", name: "Third", owner, createdAt: "2026-11-21T01:00:00Z", mediaCount: 0, isPublic: false },
+      ], hasMore: false } });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.goto("/album?date=2026-11-21");
+  await page.locator(".mobile-albums-page").waitFor();
+  const ring = page.locator(".mobile-menu-bar__album-ring");
+  const track = ring.locator(".mobile-menu-bar__album-track");
+  const progress = ring.locator(".mobile-menu-bar__album-progress");
+  await expect(ring).toHaveCSS("opacity", "1");
+  await expect(track).toHaveCSS("opacity", "0.25");
+  await expect(progress).toHaveCSS("opacity", "1");
+  expect(await track.getAttribute("stroke")).toBe("#ff5e00");
+  expect(await progress.getAttribute("stroke")).toBe("#ff5e00");
+  await expect(ring.locator("linearGradient")).toHaveCount(0);
 });
 
 test("mobile album center Add button preserves the queue and Move up returns to the first album", async ({ page }) => {
@@ -1315,109 +2675,73 @@ test("mobile album center Add button preserves the queue and Move up returns to 
   const pageTitle = page.getByRole("banner").getByRole("heading", { name: "Album" }).locator(".mobile-page-title");
   const navigation = page.getByRole("navigation", { name: "Main navigation" });
   await expect(create).toHaveCount(1);
-  const moveUp = page.locator(".album-date-view__move-up");
-  const arrow = moveUp.locator(".album-date-view__move-up-arrow");
-  const progress = moveUp.locator(".album-date-view__move-up-progress");
-  const count = moveUp.locator(".album-date-view__move-up-count");
-  const animatedCount = count.locator('[data-slot="sliding-number"] > .sr-only, [data-slot="swapping-text"] > .sr-only');
-  const digitOffset = (digit: string) => count.locator('[data-slot="sliding-number-display"]').filter({ hasText: digit })
-    .evaluate((element) => new DOMMatrixReadOnly(getComputedStyle(element).transform).m42);
+  const action = page.locator(".mobile-menu-bar__add");
+  const arrow = action.locator(".mobile-menu-bar__move-up");
+  const progress = action.locator(".mobile-menu-bar__album-progress");
   const first = page.getByRole("heading", { name: "First", exact: true });
   await expect(create).toBeVisible();
-  await expect(create.locator("svg")).toHaveCSS("width", "24px");
+  await expect(create.locator(".mobile-menu-bar__plus svg")).toHaveCSS("width", "24px");
   await expect(create.locator("svg line")).toHaveCount(2);
-  await expect(pageTitle).toHaveCSS("background-image", /radial-gradient/);
-  await expect(create).toHaveCSS("background-image", /radial-gradient/);
-  await expect(create).toHaveCSS("background-origin", /^border-box(?:, border-box)*$/);
+  await expect(pageTitle).toHaveCSS("background-image", "none");
+  await expect(create).toHaveCSS("background-image", "none");
   const plusLine = create.locator("svg line").last();
   const transform = () => plusLine.evaluate((line) => getComputedStyle(line).transform);
   const initialTransform = await transform();
   await create.hover({ position: { x: 6, y: 28 } });
   await expect.poll(transform).not.toBe(initialTransform);
-  await expect(create).toHaveCSS("animation-name", "ui-gradient-flow");
+  await expect(create).toHaveCSS("animation-name", "none");
   await page.mouse.move(1, 1);
   await expect.poll(transform).toBe(initialTransform);
   await page.evaluate(() => { document.documentElement.dataset.motion = "off"; });
   await expect(create).toHaveCSS("transition-duration", "0s");
   await page.evaluate(() => { document.documentElement.dataset.motion = "on"; });
-  await expect(moveUp).toBeVisible();
-  await expect(animatedCount).toHaveText(["1", "of 3"]);
-  await expect.poll(() => digitOffset("2")).toBeGreaterThan(0);
+  await expect(progress).toBeVisible();
+  expect(Number(await progress.getAttribute("r")) + 1.25).toBe(28);
+  expect(await action.locator(".mobile-menu-bar__album-ring").boundingBox()).toEqual(await action.boundingBox());
+  await expect(action).toHaveAccessibleDescription(/Album 1 of 3/);
   await expect(arrow).toHaveCSS("opacity", "0");
   const button = (await create.boundingBox())!;
   const queue = (await page.locator(".album-date-view__queue").boundingBox())!;
   const nav = (await navigation.boundingBox())!;
-  expect(button.x + button.width / 2).toBeCloseTo(nav.x + nav.width / 2, 0);
+  expect(button.x - (nav.x + nav.width)).toBeCloseTo(8, 0);
   expect(nav.height).toBe(56);
   expect(button.width).toBe(nav.height);
   expect(button.height).toBe(nav.height);
   expect(button.y).toBeCloseTo(nav.y, 0);
   await expect(create).toHaveText("");
-  const month = page.locator(".album-date-view__month-label");
-  await expect(month).toHaveText("November 2026");
-  await month.click();
-  await expect(page.getByRole("dialog", { name: "Select date" })).toHaveCount(0);
   for (const colorScheme of ["dark", "light"] as const) {
     await page.emulateMedia({ colorScheme });
     await expect(page.locator("html")).toHaveAttribute("data-mobile-theme", colorScheme);
-    await expect(pageTitle).toHaveCSS("background-image", /radial-gradient/);
-    await expect(create).toHaveCSS("background-image", /radial-gradient/);
-    await expect(create).toHaveCSS("color", "rgb(255, 255, 255)");
+    const foreground = colorScheme === "dark" ? "rgb(245, 245, 245)" : "rgb(34, 34, 34)";
+    const label = colorScheme === "dark" ? "rgb(28, 28, 28)" : "rgb(234, 231, 227)";
+    await expect(pageTitle).toHaveCSS("color", foreground);
+    await expect(create).toHaveCSS("background-color", foreground);
+    await expect(create).toHaveCSS("color", label);
     await expect(create).toHaveCSS("border-radius", "50%");
     await expect(create).not.toHaveCSS("box-shadow", /inset/);
   }
   await page.getByRole("button", { name: "Next album: Second" }).click();
-  await expect(animatedCount).toHaveText(["2", "of 3"]);
-  await expect.poll(async () => Math.abs(await digitOffset("2"))).toBeLessThan(0.5);
-  await expect(moveUp).toHaveAccessibleDescription("2 of 3");
+  await expect(action).toHaveAccessibleDescription(/Album 2 of 3/);
   expect(Number(await progress.getAttribute("stroke-dashoffset"))).toBeCloseTo(1 / 3);
   await expect(progress).toHaveCSS("transition-property", "stroke-dashoffset");
-  const [segment, gap] = (await moveUp.locator("mask circle").getAttribute("stroke-dasharray"))!.split(" ").map(Number);
+  await expect(action.locator(".mobile-menu-bar__album-track")).toHaveCSS("opacity", "0.25");
+  await expect(progress).toHaveCSS("opacity", "1");
+  expect(await action.locator(".mobile-menu-bar__album-track").getAttribute("stroke")).toBe("#ff5e00");
+  expect(await progress.getAttribute("stroke")).toBe("#ff5e00");
+  const [segment, gap] = (await action.locator("mask circle").getAttribute("stroke-dasharray"))!.split(" ").map(Number);
   expect(gap).toBeGreaterThan(0);
   expect(segment + gap).toBeCloseTo(1 / 3);
-  await expect(moveUp).toHaveCSS("width", "64px");
-  await expect(moveUp).toHaveCSS("height", "64px");
-  const menuLabelSize = await navigation.getByRole("link", { name: "Album" })
-    .evaluate((tab) => getComputedStyle(tab).fontSize);
-  await expect(count).toHaveCSS("font-size", menuLabelSize);
-  await expect(arrow).toHaveCSS("width", "28px");
-  await expect(moveUp).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  await expect(moveUp).toHaveCSS("box-shadow", "none");
-  await expect(progress).toHaveCSS("stroke", "rgb(0, 0, 0)");
-  await expect(count.locator(":scope > span").last()).toHaveCSS("color", "rgb(75, 75, 75)");
+  await expect(action.locator("linearGradient")).toHaveCount(0);
   await page.getByRole("button", { name: "Next album: Third" }).click();
-  await expect(animatedCount).toHaveText(["3", "of 3"]);
+  await expect(action).toHaveAccessibleDescription(/Album 3 of 3/);
   await expect(progress).toHaveAttribute("stroke-dashoffset", "0");
-  await expect.poll(() => digitOffset("2")).toBeLessThan(-5);
-  await moveUp.press("ArrowDown");
-  await expect(animatedCount).toHaveText(["2", "of 3"]);
-  await expect.poll(async () => Math.abs(await digitOffset("2"))).toBeLessThan(0.5);
-  await moveUp.press("ArrowUp");
-  await expect(animatedCount).toHaveText(["3", "of 3"]);
   await page.emulateMedia({ colorScheme: "dark" });
-  await expect(progress).toHaveCSS("stroke", "rgb(255, 255, 255)");
-  await expect(moveUp).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(moveUp).toHaveCSS("box-shadow", "none");
-  await expect(count.locator(":scope > span").last()).toHaveCSS("color", "rgb(205, 205, 205)");
+  await expect(progress).toBeVisible();
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 320, height: 390 });
   await mobile.evaluate((element) => { element.scrollTop = element.scrollHeight; });
-  await expect(moveUp).toBeInViewport({ ratio: 1 });
-  const moveUpBounds = (await moveUp.boundingBox())!;
-  expect(moveUpBounds.y + moveUpBounds.height).toBeLessThan((await navigation.boundingBox())!.y);
+  await expect(action).toBeInViewport({ ratio: 1 });
   await page.setViewportSize({ width: 390, height: 800 });
-  const third = page.getByRole("heading", { name: "Third", exact: true });
-  await moveUp.click();
-  await expect(moveUp).toHaveAccessibleName("Move up");
-  await expect(third).toBeVisible();
-  await expect(arrow).toHaveCSS("transition-property", "opacity");
-  await expect(arrow).toHaveCSS("opacity", "1");
-  await expect(count).toHaveCSS("opacity", "0");
-  await expect(moveUp).toHaveAccessibleName("Show Move up");
-  await expect(arrow).toHaveCSS("opacity", "0");
-  await expect(count).toHaveCSS("opacity", "1");
-  await expect(third).toBeVisible();
-
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(pageTitle).toHaveCSS("animation-name", "none");
   await expect(create).toHaveCSS("animation-name", "none");
@@ -1425,14 +2749,11 @@ test("mobile album center Add button preserves the queue and Move up returns to 
   await expect.poll(transform).toBe(initialTransform);
   await expect(progress).toHaveCSS("transition-duration", "0s");
   await expect(arrow).toHaveCSS("transition-duration", "0s");
-  await expect(count.locator('[data-slot="sliding-number"]')).toHaveCount(0);
-  await moveUp.click();
-  await expect(third).toBeVisible();
-  await moveUp.click();
+  await action.focus();
+  await action.press("ArrowUp");
+  await action.press("Enter");
   await expect(first).toBeVisible();
-  await expect(moveUp).toBeVisible();
-  await expect(count).toHaveText("1 of 3");
-  await expect(moveUp).toHaveAccessibleName("Show Move up");
+  await expect(action).toHaveAccessibleName("Add album");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   expect(await page.locator(".album-date-view__queue").boundingBox()).toEqual(queue);
   for (const height of [520, 390]) {
@@ -1447,7 +2768,7 @@ test("mobile album center Add button preserves the queue and Move up returns to 
   await page.setViewportSize({ width: 390, height: 800 });
   await create.hover();
   await page.mouse.down();
-  await expect(create).toHaveCSS("animation-name", "ui-gradient-flow");
+  await expect(create).toHaveCSS("animation-name", "none");
   await expect.poll(() => create.evaluate((element) =>
     element.getAnimations().some((animation) => animation.effect instanceof KeyframeEffect && animation.effect.getKeyframes().some((frame) => Number(frame.scale) === 0.97)))).toBe(true);
   await expect.poll(() => create.evaluate((element) => getComputedStyle(element).scale)).toBe("0.97");
@@ -1469,6 +2790,16 @@ test("mobile album center Add button preserves the queue and Move up returns to 
   await expect(dialog).toBeHidden();
   await page.getByRole("button", { name: "Wednesday, November 18, 2026" }).click();
   await expect(create).toHaveCount(1);
+  await page.route("**/api/library/album/page**", (route) => route.fulfill({ json: { items: [
+    { id: "first", name: "First", owner, createdAt: "2026-11-21T03:00:00Z", mediaCount: 0, isPublic: false },
+  ], hasMore: false } }));
+  await page.reload();
+  await page.getByRole("button", { name: "Saturday, November 21, 2026", exact: true }).click();
+  await expect(action).toHaveAccessibleDescription(/Album 1 of 1/);
+  await expect(action.locator(".mobile-menu-bar__album-ring")).toHaveCSS("opacity", "1");
+  await expect(action.locator("mask circle")).not.toHaveAttribute("stroke-dasharray");
+  await expect(action.locator("mask circle")).toHaveAttribute("stroke-dashoffset", "0");
+  await expect(progress).toHaveAttribute("stroke-dashoffset", "0");
 });
 
 test("mobile album covers and text leave their placeholders independently", async ({ page }) => {
@@ -1516,7 +2847,7 @@ test("mobile album covers and text leave their placeholders independently", asyn
       await expect(card.locator(".album-date-card__text-placeholder")).toBeVisible();
       await expect(card.locator(".album-date-card__preview[data-cover-loading] .album-date-card__cover-icon")).toBeVisible();
       await expect(card.locator(".album-date-card__name")).toHaveCSS("opacity", "0");
-      await expect(card.locator(".album-date-card__owner")).toHaveCSS("opacity", "0");
+      await expect(card.locator(".album-date-card__byline")).toHaveCSS("opacity", "0");
       await expect(card.locator("img")).toHaveCSS("opacity", "0");
     }
     releaseFeatured();
@@ -1526,11 +2857,122 @@ test("mobile album covers and text leave their placeholders independently", asyn
     await expect(next.locator(".album-date-card__text-placeholder")).toBeVisible();
     releaseNext();
     await expect(next.locator(".album-date-card__text-placeholder")).toHaveCount(0);
-    await expect(next.locator(".album-date-card__owner")).toHaveCSS("opacity", "1");
+    await expect(next.locator(".album-date-card__byline")).toHaveCSS("opacity", "1");
     await expect(next.locator(".album-date-card__preview[data-empty] .album-date-card__cover-icon")).toBeVisible();
   } finally {
     releaseFeatured();
     releaseNext();
+  }
+});
+
+test("mobile album frames enter in sequence and respect reduced motion", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.clock.setFixedTime(new Date("2026-11-21T12:00:00"));
+  const owner = { id: "viewer", username: "Alex", role: "user", status: "active", createdAt: "" };
+  await page.addInitScript((user) => {
+    localStorage.setItem("shinigacim-auth", JSON.stringify({
+      state: { user, accessToken: "test", refreshToken: "test" }, version: 0,
+    }));
+    localStorage.setItem("shinigacim.animations-enabled", "true");
+  }, owner);
+  await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+  let releaseResponse = () => {};
+  await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
+    if (new URL(route.request().url()).pathname === "/api/library/album/page") {
+      await new Promise<void>((resolve) => { releaseResponse = resolve; });
+      return route.fulfill({ json: { items: ["One", "Two"].map((name, index) => ({
+        id: name, name, owner, createdAt: `2026-11-21T0${3 - index}:00:00Z`, mediaCount: 0, isPublic: false,
+      })), hasMore: false } });
+    }
+    return route.fulfill({ json: [] });
+  });
+
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.emulateMedia({ reducedMotion });
+    await page.goto("/album");
+    const mobile = page.locator(".mobile-albums-page");
+    await expect(mobile.locator(".album-date-card--placeholder")).toHaveCount(2);
+    const entrance = mobile.evaluate((root) => new Promise<{ staggered: boolean; initial: number[]; placeholders: number[]; aligned: boolean }>((resolve) => {
+      const deadline = performance.now() + 2000;
+      let initial: number[] = [];
+      function sample() {
+        const frames = Array.from(root.querySelectorAll<HTMLElement>(
+          ".album-date-view__main-frame:not([inert]), .album-date-view__sub-frame:not([inert])",
+        )).filter((frame) => frame.querySelector(".album-date-card:not(.album-date-card--placeholder)"));
+        if (frames.length === 2) {
+          const opacity = frames.map((frame) => Number(getComputedStyle(frame).opacity));
+          if (!initial.length) initial = opacity;
+          if (opacity[0] >= 0.7 && opacity[0] < 1 && opacity[1] === 0) {
+            const holders = Array.from(root.querySelectorAll<HTMLElement>("[data-entrance-placeholder]"));
+            const placeholders = holders.map((frame) => Number(getComputedStyle(frame).opacity));
+            const body = root.querySelector<HTMLElement>(".album-date-view__body")!;
+            const bodyStyle = getComputedStyle(body);
+            const innerWidth = body.getBoundingClientRect().width
+              - parseFloat(bodyStyle.paddingLeft) - parseFloat(bodyStyle.paddingRight);
+            const aligned = Math.abs(frames[0].getBoundingClientRect().width - innerWidth) < 1
+              && holders.length === 1 && holders[0].classList.contains("album-date-view__sub-frame") && holders.every((holder) => {
+              const skeleton = holder.getBoundingClientRect();
+              const card = frames[1].getBoundingClientRect();
+              return Math.abs(skeleton.left - card.left) < 1 && Math.abs(skeleton.top - card.top) < 1
+                && Math.abs(skeleton.width - card.width) < 1 && Math.abs(skeleton.height - card.height) < 1;
+            });
+            return resolve({ staggered: true, initial, placeholders, aligned });
+          }
+        }
+        if (performance.now() >= deadline) return resolve({ staggered: false, initial, placeholders: [], aligned: false });
+        requestAnimationFrame(sample);
+      }
+      sample();
+    }));
+    releaseResponse();
+    const result = await entrance;
+    expect(result.initial).toHaveLength(2);
+    if (reducedMotion === "no-preference") {
+      expect(result.staggered).toBe(true);
+      expect(result.placeholders).toEqual([1]);
+      expect(result.aligned).toBe(true);
+      await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Home" }).click();
+      await expect(page).toHaveURL("/");
+      await page.setViewportSize({ width: 320, height: 800 });
+      const cachedEntrance = page.evaluate(() => new Promise<boolean>((resolve) => {
+        const deadline = performance.now() + 2000;
+        function sample() {
+          const frames = Array.from(document.querySelectorAll<HTMLElement>(
+            ".mobile-albums-page .album-date-view__main-frame:not([inert]), .mobile-albums-page .album-date-view__sub-frame:not([inert])",
+          ));
+          if (frames.length === 2) {
+            const opacity = frames.map((frame) => Number(getComputedStyle(frame).opacity));
+            if (opacity[0] >= 0.7 && opacity[0] < 1 && opacity[1] === 0) {
+              const placeholders = Array.from(document.querySelectorAll<HTMLElement>(
+                ".mobile-albums-page [data-entrance-placeholder]",
+              ));
+              const body = document.querySelector<HTMLElement>(".mobile-albums-page .album-date-view__body")!;
+              const bodyStyle = getComputedStyle(body);
+              const innerWidth = body.getBoundingClientRect().width
+                - parseFloat(bodyStyle.paddingLeft) - parseFloat(bodyStyle.paddingRight);
+              return resolve(Math.abs(frames[0].getBoundingClientRect().width - innerWidth) < 1
+                && placeholders.length === 1 && placeholders[0].classList.contains("album-date-view__sub-frame")
+                && Number(getComputedStyle(placeholders[0]).opacity) === 1
+                && placeholders.every((placeholder) => {
+                  const skeleton = placeholder.getBoundingClientRect();
+                  const card = frames[1].getBoundingClientRect();
+                  return Math.abs(skeleton.left - card.left) < 1 && Math.abs(skeleton.top - card.top) < 1
+                    && Math.abs(skeleton.width - card.width) < 1 && Math.abs(skeleton.height - card.height) < 1;
+                }));
+            }
+          }
+          if (performance.now() >= deadline) return resolve(false);
+          requestAnimationFrame(sample);
+        }
+        sample();
+      }));
+      await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Album" }).click();
+      expect(await cachedEntrance).toBe(true);
+    } else {
+      expect(result.staggered).toBe(false);
+      expect(result.initial).toEqual([1, 1]);
+    }
   }
 });
 

@@ -47,7 +47,7 @@ export function HeaderFilters({ selects, date }: Props) {
     <PopoverContent className="header-filters__popup" side="bottom" align="end" sideOffset={8}>
       <header className="header-filters__header">
         <Popover.Title className="header-filters__title">{t("Filters")}</Popover.Title>
-        <Popover.Close className="header-filters__close" aria-label={t("Close")} title={t("Close")}>
+        <Popover.Close className="header-filters__close" aria-label={t("Close")}>
           <XIcon size={20} aria-hidden="true" />
         </Popover.Close>
       </header>

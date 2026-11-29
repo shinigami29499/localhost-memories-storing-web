@@ -1,6 +1,6 @@
 ﻿.range-picker { width:100%; min-width:0; }
 .range-picker__selectors { display:grid; grid-template-columns:1fr 1.2fr; gap:.5rem; }
-.range-picker__selectors select { width:100%; min-width:0; min-height:2.75rem; padding:.5rem; border:1px solid var(--border-control); border-radius:8px; background:var(--surface); color:var(--text); }
+.range-picker__selectors select { width:100%; min-width:0; min-height:2.75rem; padding:.5rem 0.5rem; border:1px solid var(--border-control); border-radius:8px; background:var(--surface); color:var(--text); }
 .range-picker .rdp-root { --rdp-day-width:2.25rem; --rdp-day-height:2.25rem; --rdp-day_button-width:2.25rem; --rdp-day_button-height:2.25rem; --rdp-accent-color:var(--text); --rdp-accent-background-color:var(--surface-hover); --rdp-range_start-color:var(--surface); --rdp-range_end-color:var(--surface); margin:.75rem auto 0; width:max-content; max-width:100%; }
 .range-picker .rdp-months { justify-content:center; }
 .range-picker .rdp-month { border:1px solid var(--border-muted); border-radius:8px; overflow:hidden; }

@@ -1,4 +1,4 @@
-﻿import { CalendarDays, Circle } from "lucide-react";
+import { Circle } from "lucide-react";
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
 import { SwappingText } from "@animate-ui/react/primitives/texts/swapping";
 import { Shield, ShieldCheck, Unplug, User, Zap } from "lucide-react";
@@ -10,20 +10,17 @@ import { Pause } from "@/components/animate-ui/icons/pause";
 import { Play } from "@/components/animate-ui/icons/play";
 import { X } from "@/components/animate-ui/icons/x";
 import { UserRoundCog } from "@/components/animate-ui/icons/user-round-cog";
-import { CircleX } from "@/components/animate-ui/icons/circle-x";
 import { LoaderCircle } from "@/components/animate-ui/icons/loader-circle";
 import { Trash2 } from "@/components/animate-ui/icons/trash-2";
 import { UserRound } from "@/components/animate-ui/icons/user-round";
 import { UserAvatar } from "@/components/common/UserAvatar";
-import { Search } from "@/components/animate-ui/icons/search";
-import { IconButton, EmptyState, ErrorState, Spinner } from "@/components/ui";
+import { EntrancePlaceholder, IconButton, EmptyState, ErrorState, SheetHandle, Spinner } from "@/components/ui";
 import { PageDataPlaceholder } from "@/components/ui/PageDataPlaceholder";
 import { MobileConfirmationDialog as ConfirmationDialog } from "../gallery/MobileConfirmationDialog";
 import { formatLastActive, useUsersPage } from "@/pages/users/useUsersPage";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { useRouteLoadingOverlay } from "@/features/ui-resources/useRouteLoadingOverlay";
-import { useLocation } from "react-router-dom";
+import { useMobileSearch } from "../layout/MobileSearchContext";
 import "./mobile-users.css";
 
 const roleOptions = [
@@ -75,22 +72,16 @@ export function MobileUsersPage() {
     if (selectedUser && !dialog.open) dialog.showModal();
     if (!selectedUser && !action && dialog.open) dialog.close();
   }, [selectedUser, action]);
-  const [searchDraft, setSearchDraft] = useState(search);
+  const { value: searchDraft, inputRef: searchInput, calendarRef: filterTrigger, calendarAction } = useMobileSearch();
   const [filterDraft, setFilterDraft] = useState({ joinedFrom: "", joinedTo: "" });
   const [openFilter, setOpenFilter] = useState<"role" | "status">("role");
   const debouncedSearch = useDebouncedValue(searchDraft);
   const searchDialog = useRef<HTMLDialogElement>(null);
-  const searchInput = useRef<HTMLInputElement>(null);
-  const filterTrigger = useRef<HTMLButtonElement>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sheetClosing, setSheetClosing] = useState(false);
   const motionEnabled = useAnimationStore((state) => state.enabled);
   const reducedMotion = useReducedMotion();
   const animateSheet = motionEnabled && !reducedMotion;
-  const { path: overlayPath } = useRouteLoadingOverlay();
-  const { pathname } = useLocation();
-  const rowsCovered = overlayPath === pathname;
-  const slideAvatars = animateSheet && !rowsCovered;
   const visibleUserIds = new Set(pagedUsers.map((user) => user.id));
   const listRef = useRef<HTMLUListElement>(null);
   const avatarPositions = useRef(new Map<string, { layer: HTMLElement; top: number; animation?: Animation }>());
@@ -109,13 +100,13 @@ export function MobileUsersPage() {
 
       const top = button.getBoundingClientRect().top - listTop;
       const old = previous.get(userId);
-      if (slideAvatars && old?.layer === layer && old.top === top) {
+      if (animateSheet && old?.layer === layer && old.top === top) {
         next.set(userId, old);
         return;
       }
 
       let animation: Animation | undefined;
-      if (slideAvatars && old) {
+      if (animateSheet && old) {
         const transform = old.animation && getComputedStyle(old.layer).transform;
         const offset = transform && transform !== "none" ? new DOMMatrixReadOnly(transform).m42 : 0;
         const delta = old.top + offset - top;
@@ -139,16 +130,21 @@ export function MobileUsersPage() {
   useLayoutEffect(() => { previousRowCount.current = pagedUsers.length; }, [pagedUsers.length]);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => { if (sheetOpen) searchDialog.current?.showModal(); }, [sheetOpen]);
-  useEffect(() => {
-    const query = debouncedSearch.trim();
-    setSearch(query.length >= 3 ? query : "");
-  }, [debouncedSearch, setSearch]);
+  useLayoutEffect(() => {
+    if (searchDraft.trim().length < 3) setSearch("");
+    else if (debouncedSearch === searchDraft) setSearch(debouncedSearch.trim());
+  }, [debouncedSearch, searchDraft, setSearch]);
   function openFilters() {
     setFilterDraft({ joinedFrom, joinedTo });
     searchInput.current?.blur();
     setSheetClosing(false);
     setSheetOpen(true);
   }
+
+  useLayoutEffect(() => {
+    calendarAction.current = openFilters;
+    return () => { calendarAction.current = null; };
+  });
 
   function finishCloseSheet() {
     searchDialog.current?.close();
@@ -176,23 +172,6 @@ export function MobileUsersPage() {
   const busy = approve.isPending || reject.isPending || activate.isPending || disable.isPending || updateRole.isPending || remove.isPending || action !== null;
   return <>
     <main className="mobile-users" aria-label={t("Users")}>
-      <form className="mobile-users__search" role="search" onSubmit={(event) => { event.preventDefault(); searchInput.current?.blur(); }}>
-        <Search size={18} aria-hidden="true" />
-        <input ref={searchInput} type="search" aria-label={t("Search users")} placeholder={t("Search users")} value={searchDraft} maxLength={120} onChange={(event) => { const value = event.target.value; setSearchDraft(value); if (value.trim().length < 3) setSearch(""); }} />
-        <div className="mobile-users__action-slot">
-          <motion.div className="mobile-users__calendar-motion" initial={false}
-            animate={searchDraft ? { x: ["0%", "90%", "100%"], opacity: [1, 1, 0] } : { x: ["100%", "90%", "0%"], opacity: [0, 1, 1] }}
-            transition={{ duration: animateSheet ? .3 : 0, times: searchDraft ? [0, .9, 1] : [0, .1, 1], ease: "linear" }}>
-            <IconButton ref={filterTrigger} className="mobile-users__search-action" aria-label={t("Joined date")} title={t("Joined date")} aria-haspopup="dialog" disabled={!!searchDraft} onClick={openFilters}>
-              <CalendarDays />
-            </IconButton>
-          </motion.div>
-          <motion.button type="button" className="mobile-users__clear" aria-label={t("Clear search")} disabled={!searchDraft}
-            initial={false} animate={searchDraft ? { opacity: [0, 0, 1] } : { opacity: [1, 0, 0] }}
-            transition={{ duration: animateSheet ? .3 : 0, times: searchDraft ? [0, .85, 1] : [0, .15, 1], ease: "linear" }}
-            onClick={() => { setSearchDraft(""); setSearch(""); searchInput.current?.focus(); }}><CircleX size={18} aria-hidden="true" /></motion.button>
-        </div>
-      </form>
       {isAdmin && (
         <div className="mobile-users__filters" data-animate={animateSheet}>
           {inlineFilters.map(({ id, label, Icon, options, selected, setSelected }) => {
@@ -253,17 +232,21 @@ export function MobileUsersPage() {
             const statusLabel = user.status === "disabled" ? t("Paused") : user.status === "pending_approval" ? t("Pending") : null;
             const joinedLabel = joined ? `${t("Joined")} ${joined}` : "";
             const roleLabel = t(user.role.toLowerCase() === "superadmin" ? "Super admin" : user.role);
-            const swapText = slideAvatars;
+            const swapText = animateSheet;
             const newAvatar = !avatarPositions.current.has(user.id);
+            const entranceDelay = animateSheet ? Math.min(index, 6) * 0.04 : 0;
             const elapsed = user.lastSeenAt ? Math.max(0, now - Date.parse(user.lastSeenAt)) : NaN;
             const recent = user.status === "active" && Number.isFinite(elapsed) && elapsed >= 0 && elapsed <= 6 * 60 * 60 * 1000;
             const lastActive = recent ? formatLastActive(user.lastSeenAt, language, now) : "";
             return <motion.li key={index} className="mobile-users__item" data-status={user.status}
-              initial={animateSheet && newAvatar ? { opacity: 0 } : false} animate={{ opacity: animateSheet && rowsCovered ? 0 : 1 }}
               variants={{ exit: (lastIndex: number) => ({ opacity: 0, transition: { duration: animateSheet ? 0.2 : 0, delay: animateSheet ? Math.max(0, lastIndex - index) * 0.06 : 0 } }) }}
-              exit="exit" transition={{ duration: animateSheet && !rowsCovered ? 0.24 : 0, delay: animateSheet && !rowsCovered ? Math.min(index, 6) * 0.04 : 0 }}>
+              exit="exit">
+              <EntrancePlaceholder show={newAvatar && index > 0} enabled={animateSheet} delay={entranceDelay} />
+              <motion.div className="mobile-users__row-content"
+                initial={animateSheet && newAvatar ? { opacity: 0 } : false} animate={{ opacity: 1 }}
+                transition={{ duration: animateSheet ? 0.24 : 0, delay: entranceDelay }}>
               <button type="button" className="mobile-users__avatar-wrap" data-avatar-user={user.id} aria-label={user.username} onClick={() => setSelectedId(user.id)}>
-                <RowAvatar userId={user.id} status={user.status} animate={slideAvatars} fadeIn={newAvatar}>
+                <RowAvatar userId={user.id} status={user.status} animate={animateSheet} fadeIn={newAvatar}>
                 <UserAvatar user={user} className="mobile-users__avatar" />
                 <AnimatePresence>{statusLabel && <motion.span key={user.status} className="mobile-users__avatar-mask" aria-hidden="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: animateSheet ? 0.2 : 0 }}>
                   {user.status === "disabled" ? <Pause size={20} /> : (
@@ -291,6 +274,7 @@ export function MobileUsersPage() {
                   </span>
                 </div>
               </div>
+              </motion.div>
             </motion.li>;
           })}</AnimatePresence></ul>
           </VisibleUserIds.Provider>
@@ -309,7 +293,8 @@ export function MobileUsersPage() {
         animate={{ y: sheetClosing ? "100%" : 0 }} transition={{ duration: animateSheet ? .24 : 0, delay: !sheetClosing && animateSheet ? .08 : 0, ease: sheetClosing ? "easeIn" : "easeOut" }}>
         <header className="album-date-sheet__header" onTouchStart={(event) => { const touch = event.touches[0]; touchStart.current = { x: touch.clientX, y: touch.clientY }; }}
           onTouchEnd={(event) => { const start = touchStart.current; touchStart.current = null; const touch = event.changedTouches[0]; if (start && touch.clientY - start.y >= 64 && touch.clientY - start.y > Math.abs(touch.clientX - start.x)) closeSheet(); }}>
-          <span className="album-date-sheet__handle" aria-hidden="true" /><h2>{t("Joined date")}</h2>
+          <SheetHandle />
+          <h2>{t("Joined date")}</h2>
         </header>
         <div className="album-date-sheet__body"><DropdownRangeDatePicker from={filterDraft.joinedFrom} to={filterDraft.joinedTo} container={searchDialog} markedDates={directoryUsers.filter((user) => user.id !== me?.id && user.status !== "rejected").map((user) => user.createdAt)} onChange={(from, to) => setFilterDraft((current) => ({ ...current, joinedFrom: from, joinedTo: to }))} /></div>
         <footer className="album-date-sheet__footer mobile-users-date-sheet__footer">
@@ -327,8 +312,8 @@ export function MobileUsersPage() {
                 {selectedUser.status === "disabled" && <IconButton size="button" shape="circle" type="button" disabled={busy} aria-label={t("Resume {username}", { username: selectedUser.username })} onClick={() => setAction({ type: "activate", user: selectedUser })}>{activate.isPending && activate.variables === selectedUser.id ? <LoaderCircle size={18} aria-hidden="true" /> : <Play size={20} aria-hidden="true" />}</IconButton>}
                 {selectedUser.status === "pending_approval" && <IconButton size="button" shape="circle" type="button" disabled={busy} aria-label={t("Approve {username}", { username: selectedUser.username })} onClick={() => setAction({ type: "approve", user: selectedUser })}>{approve.isPending && approve.variables === selectedUser.id ? <LoaderCircle size={18} aria-hidden="true" /> : <Check size={20} aria-hidden="true" />}</IconButton>}
                 {selectedUser.id !== me?.id && selectedUser.status === "active" && <IconButton size="button" shape="circle" type="button" disabled={busy} aria-label={t("Pause {username}", { username: selectedUser.username })} onClick={() => setAction({ type: "disable", user: selectedUser })}>{disable.isPending && disable.variables === selectedUser.id ? <LoaderCircle size={18} aria-hidden="true" /> : <Pause size={20} aria-hidden="true" />}</IconButton>}
-                {me?.role?.toLowerCase() === "superadmin" && <IconButton size="button" shape="circle" type="button" disabled={busy} aria-label={t("Change role for {username}", { username: selectedUser.username })} title={t("Change role for {username}", { username: selectedUser.username })} onClick={() => setAction({ type: "role", user: selectedUser })}>{updateRole.isPending && updateRole.variables?.id === selectedUser.id ? <LoaderCircle size={18} aria-hidden="true" /> : selectedUser.role.toLowerCase() === "admin" ? <UserRoundCog size={18} aria-hidden="true" /> : <UserRound size={18} aria-hidden="true" />}</IconButton>}
-                {selectedUser.id !== me?.id && <IconButton size="button" shape="circle" className="mobile-user-profile__delete" type="button" disabled={busy} aria-label={t(selectedUser.status === "pending_approval" ? "Reject {username}" : "Delete {username}", { username: selectedUser.username })} title={t(selectedUser.status === "pending_approval" ? "Reject {username}" : "Delete {username}", { username: selectedUser.username })} onClick={() => setAction({ type: selectedUser.status === "pending_approval" ? "reject" : "delete", user: selectedUser })}>{(reject.isPending && reject.variables === selectedUser.id) || (remove.isPending && remove.variables === selectedUser.id) ? <LoaderCircle size={18} aria-hidden="true" /> : selectedUser.status === "pending_approval" ? <X size={20} aria-hidden="true" /> : <Trash2 size={20} aria-hidden="true" />}</IconButton>}
+                {me?.role?.toLowerCase() === "superadmin" && <IconButton size="button" shape="circle" type="button" disabled={busy} aria-label={t("Change role for {username}", { username: selectedUser.username })} onClick={() => setAction({ type: "role", user: selectedUser })}>{updateRole.isPending && updateRole.variables?.id === selectedUser.id ? <LoaderCircle size={18} aria-hidden="true" /> : selectedUser.role.toLowerCase() === "admin" ? <UserRoundCog size={18} aria-hidden="true" /> : <UserRound size={18} aria-hidden="true" />}</IconButton>}
+                {selectedUser.id !== me?.id && <IconButton size="button" shape="circle" className="mobile-user-profile__delete" type="button" disabled={busy} aria-label={t(selectedUser.status === "pending_approval" ? "Reject {username}" : "Delete {username}", { username: selectedUser.username })} onClick={() => setAction({ type: selectedUser.status === "pending_approval" ? "reject" : "delete", user: selectedUser })}>{(reject.isPending && reject.variables === selectedUser.id) || (remove.isPending && remove.variables === selectedUser.id) ? <LoaderCircle size={18} aria-hidden="true" /> : selectedUser.status === "pending_approval" ? <X size={20} aria-hidden="true" /> : <Trash2 size={20} aria-hidden="true" />}</IconButton>}
               </div>}
         </div></div><div className="mobile-user-profile__body" /></>}
     </dialog>

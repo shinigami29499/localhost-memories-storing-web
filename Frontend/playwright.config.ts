@@ -13,7 +13,7 @@ export default defineConfig({
   webServer: {
     command: "npm run dev -- --mode test --host 127.0.0.1 --port 34300 --strictPort",
     url: "http://127.0.0.1:34300",
-    env: { VITE_MAPBOX_ACCESS_TOKEN: "pk.test-browser-token" },
+    env: { VITE_TOMTOM_API_KEY: "e2e-tomtom-key" },
     reuseExistingServer: false,
     timeout: 30_000,
   },

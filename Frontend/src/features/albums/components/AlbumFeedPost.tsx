@@ -4,6 +4,7 @@ import { motionTokens, useShouldReduceMotion, useTempoTransition } from "@animat
 import { Bookmark } from "@/components/animate-ui/icons/bookmark";
 import { X } from "@/components/animate-ui/icons/x";
 import { ConfirmationDialog } from "../../../components/ui";
+import { LoadingImage } from "../../../components/ui/LoadingImage";
 import { useLocale } from "../../../context/LocaleContext";
 import { UserAvatar } from "../../../components/common/UserAvatar";
 import { formatTimestamp, mediaPreviewUrl } from "../../../utils/media";
@@ -11,6 +12,8 @@ import { useAlbumFeedPost } from "../hooks/useAlbumFeedPost";
 import { useCaptionPreview } from "../hooks/useCaptionPreview";
 import type { Album } from "../types";
 import "./album-feed.css";
+
+const MotionLoadingImage = motion.create(LoadingImage);
 
 interface Props {
   album: Album;
@@ -48,7 +51,6 @@ export function AlbumFeedPost({ album, canDelete }: Props) {
             type="button"
             className="album-feed-post__action album-feed-post__delete"
             aria-label={t("Delete album {name}", { name: album.name })}
-            title={t("Delete album?")}
             onClick={() => setDeleting(true)}
           >
             <X size={22} aria-hidden="true" />
@@ -62,7 +64,6 @@ export function AlbumFeedPost({ album, canDelete }: Props) {
         role="region"
         aria-label={t("Album images")}
         aria-keyshortcuts="ArrowLeft ArrowRight"
-        title={t("Open album {name}", { name: album.name })}
         tabIndex={0}
         onKeyDown={(event) => {
           if (event.key === "ArrowRight") { event.preventDefault(); void nextImage(); }
@@ -89,7 +90,8 @@ export function AlbumFeedPost({ album, canDelete }: Props) {
         {previewId ? (
           failed ? <span className="album-feed-post__placeholder">{t("Could not load preview.")}</span> : inView ? (
             <AnimatePresence initial={false} custom={slideDirection}>
-            <motion.img
+            <MotionLoadingImage
+              className="loading-image--motion"
               key={`${previewId}-${attempt}`}
               custom={slideDirection}
               variants={{

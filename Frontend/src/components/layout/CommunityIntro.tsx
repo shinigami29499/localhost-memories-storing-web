@@ -15,7 +15,7 @@ export function CommunityIntro({ variant }: { variant: "login" | "feed" }) {
       <h2 id="community-title">
         {t(isLogin ? "Your moments." : "Good moments.")}
         <br />
-        <span className="gradient-text">{t(isLogin ? "More connected." : "Better together.")}
+        <span>{t(isLogin ? "More connected." : "Better together.")}
         </span>
       </h2>
       <p className="community-intro__description">

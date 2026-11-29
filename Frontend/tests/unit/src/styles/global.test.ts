@@ -239,9 +239,9 @@ describe("Global styles", () => {
       document.documentElement.dataset.theme = theme;
       document.documentElement.classList.toggle("dark", theme === "dark");
       const tokens = getComputedStyle(document.documentElement);
-      expect(tokenValue(tokens, "--bg")).toBe("oklch(0.15 0 20)");
+      expect(tokenValue(tokens, "--bg")).toBe("#1c1c1c");
       expect(tokenValue(tokens, "--surface")).toBe("oklch(0.2 0 20)");
-      expect(tokenValue(tokens, "--surface-raised")).toBe("oklch(0.26 0 0)");
+      expect(tokenValue(tokens, "--surface-raised")).toBe("#101010");
       expect(tokenValue(tokens, "--accent")).toBe("oklch(0.96 0 0)");
     }
   });
@@ -293,7 +293,7 @@ describe("Global styles", () => {
   it("uses the revised dark and semantic color roles", () => {
     const tokens = getComputedStyle(document.documentElement);
     const expected: Record<string, string> = {
-      "--bg-dark": "oklch(0.1 0 20)", "--bg": "oklch(0.15 0 20)", "--bg-light": "oklch(0.2 0 20)",
+      "--bg-dark": "oklch(0.1 0 20)", "--bg": "#1c1c1c", "--bg-light": "oklch(0.2 0 20)",
       "--text": "oklch(0.96 0 20)", "--text-muted": "oklch(0.76 0 20)",
       "--highlight": "oklch(0.5 0 20)", "--border": "oklch(0.4 0 20)", "--border-muted": "oklch(0.3 0 20)",
       "--primary": "oklch(0.96 0 0)", "--secondary": "oklch(0.76 0 0)",

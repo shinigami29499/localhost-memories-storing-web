@@ -16,7 +16,6 @@ export function MobilePlaceMarker(props: PlaceMarkerProps) {
         className="map-marker__pin place__pin"
       data-marker-motion={animateMarker}
         data-changeable={changeable}
-        title={changeable ? t("Drag to move this place. Hold or right-click to delete.") : place.name}
         aria-label={place.name}
         aria-pressed={selected}
         aria-haspopup="dialog"

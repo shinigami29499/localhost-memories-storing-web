@@ -1,211 +1,125 @@
 import { registerUiModule } from "@/features/ui-resources/uiModules";
 import { PushTransition } from "@/hooks/PushTransition";
-import { useLocation, useNavigate } from "react-router-dom";
-import { createPortal } from "react-dom";
-import { useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, useMemo, type ComponentType, type CSSProperties } from "react";
-import { motion, useReducedMotion } from "motion/react";
-import { cloneMobileSearchFooter, PageActionBar, usePageActionBarFooter } from "../layout/MobilePageActionBar";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
-  Button,
-  EmptyState,
-  ErrorState,
-  Spinner,
-  showToast,
+Button,
+EmptyState,
+ErrorState,
+SelectField,
+Spinner,
+showToast,
 } from "@/components/ui";
 import { MobileConfirmationDialog as ConfirmationDialog } from "../gallery/MobileConfirmationDialog";
 import { CalendarCheck } from "@/components/animate-ui/icons/calendar-check";
-import { AnimateIcon } from "@/components/animate-ui/icons/icon";
-import { Send } from "@/components/animate-ui/icons/send";
 import { Pencil } from "@/components/animate-ui/icons/pencil";
-import { Search } from "@/components/animate-ui/icons/search";
 import { useLocale } from "@/context/LocaleContext";
-import { useAuthStore } from "@/store/authStore";
 import { ApiError } from "@/services/api";
-import { useHomeLocation } from "@/features/locations/hooks/useHomeLocation";
-import { useLocations } from "@/features/locations/hooks/useLocations";
-import { useMapBounds } from "@/features/locations/hooks/useMapBounds";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { HeaderFilters, inDateRange } from "@/components/ui/HeaderFilters";
-import { cityFromAddress } from "@/features/place/cityFromAddress";
-import { locationService } from "@/features/locations/services/locationService";
-import { MobileLocationEditor as LocationEditor } from "./MobileLocationEditor";
-import { useAnimationStore } from "@/store/animationStore";
 import { useMapPanelLoading } from "@/features/locations/components/useMapPanelLoading";
 import { MobileMapLoadingOverlay as MapLoadingOverlay } from "./MobileMapLoadingOverlay";
 import { PageDataPlaceholder } from "@/components/ui/PageDataPlaceholder";
 import "./mobile-map-controls.css";
-import type { PlaceMapSettings } from "@/features/place/components/PlaceMap";
-import { MobileAddNavigationToolbar as AddNavigationToolbar } from "./MobileAddNavigationToolbar";
 import { placeService } from "@/features/place/services/placeService";
 import { MobilePlaceDialog as PlaceDialog } from "./MobilePlaceDialog";
 import { MobileSinglePlaceVisitHistory as SinglePlaceVisitHistory } from "./MobileSinglePlaceVisitHistory";
 import { MobilePlaceVisitHistory as PlaceVisitHistory } from "./MobilePlaceVisitHistory";
 import {
-  MobilePlaceEditor as PlaceEditor,
-  type PlaceFormValues,
+MobilePlaceEditor as PlaceEditor
 } from "./MobilePlaceEditor";
+import type { PlaceCoordinate } from "@/features/place/types";
 import { StarRating } from "@/features/place/components/StarRating";
-import { Star } from "@/components/animate-ui/icons/star";
-import {
-  useCheckInPlace,
-  useDeletePlace,
-  useDeletePlaceVisit,
-  useInfinitePlaceVisitHistory,
-  usePlaceVisitHistory,
-  useInfinitePlaces,
-  usePlaces,
-  useInfiniteMapPlaces,
-  usePlace,
-  usePlaceVisits,
-  useSavePlace,
-} from "@/features/place/hooks/usePlaces";
-import {
-  DEFAULT_PLACE_MARKER_COLOR,
-  DEFAULT_PLACE_MARKER_ICON,
-  type PlaceCoordinate,
-  type Place,
-} from "@/features/place/types";
-import type { MediaFile, PickedLocation } from "@/features/media/types";
 import "./mobile-places.css";
-import "../layout/mobile-highlight-navigation.css";
-
+import { emptyValues,usePlacePageController } from "@/pages/place/usePlacePageController";
+import { MobilePlaceMarkerPreview } from "./MobilePlaceMarkerPreview";
+import { MobileSavedPlacesList } from "./MobileSavedPlacesList";
+import { useMobileSearch } from "../layout/MobileSearchContext";
 
 const PlaceMap = lazy(registerUiModule("Place map", () => import("./MobilePlaceMap").then((module) => ({ default: module.MobilePlaceMap }))));
-import { emptyValues, usePlacePageController, type PlaceViewSwitchProps } from "@/pages/place/usePlacePageController";
-import { MobileSavedPlacesList } from "./MobileSavedPlacesList";
-import { MobilePlaceMarkerPreview } from "./MobilePlaceMarkerPreview";
-import { MobilePhotoMarkerPreview } from "./MobilePhotoMarkerPreview";
-
-function MobilePlaceViewSwitch({ view, onChange }: PlaceViewSwitchProps) {
-  const { t } = useLocale();
-  const animationsEnabled = useAnimationStore((state) => state.enabled);
-  const reducedMotion = useReducedMotion();
-  return <nav className="mobile-highlight-nav" aria-label={t("Place view")}>
-    {([["map", "Map"], ["saved", "Saved"], ["history", "History"]] as const).map(([value, label]) =>
-      <button key={value} type="button" aria-pressed={view === value} onClick={() => onChange(value)}>
-        {t(label)}
-        {view === value && <motion.span className="mobile-highlight-nav__indicator" layoutId="mobile-place-indicator"
-          transition={animationsEnabled && !reducedMotion ? { type: "spring", stiffness: 500, damping: 40 } : { duration: 0 }} />}
-      </button>)}
-  </nav>;
-}
-
 
 export function MobilePlacePage() {
-  const { t, location, isMobile, user, home, view, animationsEnabled, requestView, mapSettings, saved, mapStartReady, addToolbar, setAddToolbar, city, setCity, owner, setOwner, dateFrom, setDateFrom, dateTo, setDateTo, hasLocationFilters, placeSearch, setPlaceSearch, minimumRating, historySearch, setHistorySearch, historyMinimumRating, activeRating, setActiveRating, historySentinel, photoSelection, setPhotoSelection, handleMapBounds, photos, photosQuery, savedPlaces, mapPlacesQuery, query, save, remove, checkInMutation, removeVisitMutation, editor, setEditor, editorOpen, setEditorOpen, selectedId, setSelectedId, detailsOpen, setDetailsOpen, visitHistory, historyQuery, historyVisits, formError, setFormError, placeToDelete, setPlaceToDelete, confirmingDetailDeleteId, setConfirmingDetailDeleteId, placeToMove, setPlaceToMove, moveConfirmationOpen, setMoveConfirmationOpen, workspaceRef, manualHomePick, setManualHomePick, homeRelocationDraft, setHomeRelocationDraft, homeMoveConfirmationOpen, setHomeMoveConfirmationOpen, homeDialogOpen, setHomeDialogOpen, confirmHomeRemoval, setConfirmHomeRemoval, photoMoveConfirmationOpen, setPhotoMoveConfirmationOpen, places, filteredPlaces, cityOptions, ownerOptions, homePicking, selected, selectedVisits, selectedPhoto, photoRelocating, canEdit, canChangeMarker, mapPlaces, clearPreview, canMovePhoto, selectPhoto, movePhoto, confirmPhotoMove, pickHome, confirmHomeRelocation, cancelHomePick, startHomePick, openHomeDialog, removeHomeLocation, checkIn, removeVisit, startEdit, selectPlace, pickOnMap, cancelMapPick, movePlace, deletePlace, confirmMove, submit, confirmDelete } = usePlacePageController();
-  const mapLoading = useMapPanelLoading(mapStartReady && !saved);
-  const navigateToAlbums = useNavigate();
-  const ViewSwitch = MobilePlaceViewSwitch;
-  const SavedPlacesList = MobileSavedPlacesList;
+  const {
+    t, view, requestView, saved, setPlaceSearch, minimumRating, setActiveRating,
+    handleMapBounds, mapPlacesQuery, query, save, remove,
+    checkInMutation, removeVisitMutation, editor, setEditor, editorOpen, setEditorOpen, selectedId,
+    setSelectedId, detailsOpen, setDetailsOpen, visitHistory, historyQuery, historyVisits, historySentinel,
+    formError, setFormError, placeToDelete, setPlaceToDelete, confirmingDetailDeleteId, setConfirmingDetailDeleteId,
+    placeToMove, setPlaceToMove, moveConfirmationOpen, setMoveConfirmationOpen, workspaceRef, places,
+    selected, selectedVisits, canEdit, canChangeMarker, mapPlaces, clearPreview, checkIn, savedPlaces,
+    removeVisit, startEdit, selectPlace, pickOnMap, cancelMapPick, movePlace, deletePlace, confirmMove,
+    submit, confirmDelete,
+  } = usePlacePageController({ placesOnly: true });
+  const mapLoading = useMapPanelLoading(!saved);
+  const { value: search, filterRef, filterAction } = useMobileSearch();
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [minimumRatingDraft, setMinimumRatingDraft] = useState("0");
+  const openFilters = useCallback(() => {
+    setMinimumRatingDraft(String(minimumRating));
+    setFilterOpen(true);
+  }, [minimumRating]);
+  useEffect(() => {
+    filterAction.current = openFilters;
+    return () => {
+      if (filterAction.current === openFilters) filterAction.current = null;
+    };
+  }, [filterAction, openFilters]);
+  const ratingOptions = Array.from({ length: 6 }, (_, rating) => ({
+    value: String(rating),
+    label: rating === 0 ? t("Any rating") : t(`${rating} star${rating === 1 ? "" : "s"} or higher`),
+  }));
+  const { hasNextPage, isFetching, isPlaceholderData, isError, fetchNextPage } = mapPlacesQuery;
+  const savedPlacesSentinel = useRef<HTMLDivElement>(null);
+  const {
+    hasNextPage: hasMoreSavedPlaces,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage: fetchNextSavedPage,
+  } = savedPlaces;
 
+  useEffect(() => {
+    if (view === "saved") setPlaceSearch(search);
+  }, [view, search, setPlaceSearch]);
 
-  const headerActions = document.getElementById("page-header-actions");
-  const searchForm = (
-          <form className={`place__search-bar${isMobile ? "" : " place__search-bar--header"}${activeRating > 0 ? " place__search-bar--rating-filtered" : ""}`} role="search" onSubmit={(event) => event.preventDefault()}>
-            <input type="search" aria-label={t(view === "history" ? "Search visit history" : "Search saved places")}
-              placeholder={t("Search places or users")} value={view === "history" ? historySearch : placeSearch} maxLength={120}
-              onChange={(event) => view === "history" ? setHistorySearch(event.target.value) : setPlaceSearch(event.target.value)} />
-            <div className="place__rating-controls" style={{ flexBasis: `${40 + Math.max(0, activeRating - 1) * 8}px` }}>
-              {activeRating > 0 && (
-                <button type="button" className="place__rating-filter-clear" aria-label={t("Clear rating filter")}
-                  title={t("Clear rating filter")} onClick={() => setActiveRating(0)}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-                  </svg>
-                </button>
-              )}
-              <button type="button" className="place__rating-filter" aria-label={`${t("Filter places by average rating")}: ${activeRating}`}
-                title={t("Filter places by average rating")} aria-pressed={activeRating > 0}
-                onClick={() => setActiveRating((rating) => rating === 5 ? 0 : rating + 1)}>
-                {Array.from({ length: Math.max(1, activeRating) }, (_, index) => (
-                  <Star key={index} className={animationsEnabled ? "place__rating-star--animated" : undefined}
-                    size={20} fill={activeRating > 0 ? "currentColor" : "none"} aria-hidden="true" />
-                ))}
-              </button>
-            </div>
-            {(view === "history" ? historySearch : placeSearch) && (
-              <>
-                <span className="place__search-divider" aria-hidden="true" />
-                <button type="button" className="place__search-clear" aria-label={t("Clear search")}
-                  title={t("Clear search")} onClick={() => view === "history" ? setHistorySearch("") : setPlaceSearch("")}>
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-                  </svg>
-                </button>
-              </>
-            )}
-            <AnimateIcon animateOnHover animateOnTap={false} completeOnStop asChild>
-              <span className="place__search-icon" aria-hidden="true">
-                <Search size={22} />
-              </span>
-            </AnimateIcon>
-          </form>
-  );
+  useEffect(() => {
+    const target = savedPlacesSentinel.current;
+    if (view !== "saved" || !target || !hasMoreSavedPlaces || isFetchingNextPage || isFetchNextPageError) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) void fetchNextSavedPage();
+    }, { root: target.closest(".place__view-content"), rootMargin: "200px" });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [view, hasMoreSavedPlaces, isFetchingNextPage, isFetchNextPageError, fetchNextSavedPage]);
+
+  useEffect(() => {
+    if (!saved && hasNextPage && !isFetching && !isPlaceholderData && !isError) void fetchNextPage();
+  }, [saved, hasNextPage, isFetching, isPlaceholderData, isError, fetchNextPage]);
+
+  const startCreate = useCallback((coordinate: PlaceCoordinate | null) => {
+    clearPreview();
+    setFormError(null);
+    setEditor({ coordinate, values: { ...emptyValues } });
+    setEditorOpen(!!coordinate);
+  }, [clearPreview, setEditor, setEditorOpen, setFormError]);
 
   return (
     <main className={`place${saved ? " place--saved" : ""}`}>
         <div className="place__content">
           <div className="place__scroll-inner">
-            {editor && !editor.coordinate && (
-              <div className="place__notice" role="status">
-                <span>{t("Click the map, use your current location, or select a place label to set the marker.")}</span>
-                <Button type="button" variant="secondary" onClick={cancelMapPick}>
-                  {t("Cancel")}
-                </Button>
-              </div>
-            )}
-            {manualHomePick && (
-              <div className="place__notice" role="status">
-                <span>{t("Click the map to set your home location.")}</span>
-                <Button type="button" variant="secondary" disabled={home.save.isPending} onClick={cancelHomePick}>
-                  {t("Cancel")}
-                </Button>
-              </div>
-            )}
-
-            <div className="mobile-place-navigation place__view-switch"><ViewSwitch view={view} onChange={requestView} /></div>
-            {!saved && !homeRelocationDraft && (!addToolbar || addToolbar.visible) && <AddNavigationToolbar onAdd={addToolbar?.add ?? (() => {})} disabled={addToolbar?.disabled ?? true} />}
             <div className="place__view-content" data-push-page-content aria-busy={view === "history" && historyQuery.isPending || undefined}>
             <PushTransition transitionKey={view} />
-            <>
             {!saved && (
-              <>
-                {mapPlacesQuery.isError && !places.length ? (
-                  <ErrorState message={t("Could not load places.")} onRetry={() => void mapPlacesQuery.refetch()} />
-                ) : null}
-                <div ref={workspaceRef} className="place__workspace">
-                  <div className="place__map-panel">
-                    {mapStartReady && <Suspense fallback={null}><PlaceMap
+              <div ref={workspaceRef} className="place__workspace">
+                <div className="place__map-panel">
+                  <Suspense fallback={null}>
+                    <PlaceMap
                       onLoadingSettledChange={mapLoading.setReady}
-                      DialogComponent={PlaceDialog}
                       MarkerPreview={MobilePlaceMarkerPreview}
-                      PhotoMarkerPreview={MobilePhotoMarkerPreview}
-                      onAddToolbarChange={setAddToolbar}
-                      settingsRef={mapSettings}
                       onBoundsChange={handleMapBounds}
                       places={mapPlaces}
-                      photos={photos}
-                      selectedPhoto={selectedPhoto}
-                      photoRelocating={photoRelocating}
-                      canMovePhoto={canMovePhoto}
-                      onSelectPhoto={selectPhoto}
-                      onMovePhoto={movePhoto}
-                      onEditPhoto={(photo) => setPhotoSelection({ id: photo.id, draft: photo.location ?? null, editing: true })}
-                      onConfirmPhotoMove={() => setPhotoMoveConfirmationOpen(true)}
                       selectedId={selectedId}
-                      draft={photoRelocating ? photoSelection?.draft ?? null : placeToMove?.coordinate ?? editor?.coordinate ?? null}
+                      draft={placeToMove?.coordinate ?? editor?.coordinate ?? null}
                       relocatingPlace={placeToMove?.place ?? null}
                       picking={!!editor && !editorOpen}
                       editorOpen={editorOpen}
-                      homeLocation={home.query.data ?? null}
-                      homeLocationReady={home.query.isFetched}
-                      homeActionDisabled={save.isPending || remove.isPending || home.save.isPending}
-                      onBrowseAlbums={() => navigateToAlbums("/album")}
-
-                      homePicking={homePicking}
-                      homeRelocationDraft={homeRelocationDraft}
+                      submitting={save.isPending || remove.isPending}
                       onSelect={selectPlace}
                       onEdit={(place) => {
                         void placeService.get(place.id).then(startEdit).catch(() => showToast.error(t("Could not load places.")));
@@ -213,79 +127,27 @@ export function MobilePlacePage() {
                       onEditDraft={() => setEditorOpen(true)}
                       onConfirmRelocation={() => setMoveConfirmationOpen(true)}
                       onCancelRelocation={() => { setMoveConfirmationOpen(false); setPlaceToMove(null); }}
-                      onCancelSelection={() => { clearPreview(); setPhotoMoveConfirmationOpen(false); }}
+                      onCancelSelection={clearPreview}
                       onCancelDraft={cancelMapPick}
                       canChange={canChangeMarker}
                       onMove={movePlace}
                       onDelete={deletePlace}
-                      onPickHome={pickHome}
-                      onMoveHome={(coordinate) => {
-                        clearPreview();
-                        setEditor(null);
-                        setEditorOpen(false);
-                        setManualHomePick(false);
-                        setHomeRelocationDraft(coordinate);
-                      }}
-                      onConfirmHomeRelocation={() => setHomeMoveConfirmationOpen(true)}
-                      onCancelHomeRelocation={() => { setHomeMoveConfirmationOpen(false); setHomeRelocationDraft(null); }}
-                      onCreateAtCurrentLocation={(coordinate) => {
-                        setSelectedId(null);
-                        setDetailsOpen(false);
-                        setFormError(null);
-                        setEditor({ coordinate, values: { ...emptyValues } });
-                        setEditorOpen(true);
-                      }}
-                      onHomeClick={() => {
-                        setPhotoSelection(null);
-                        setSelectedId(null);
-                        setEditor(null);
-                        setEditorOpen(false);
-                        setFormError(null);
-                        setManualHomePick(false);
-                        if (!home.query.data) openHomeDialog();
-                      }}
+                      onStartCreate={startCreate}
                       onPick={(coordinate, placeName) => {
-                        if (photoRelocating && selectedPhoto) setPhotoSelection((current) => current?.id === selectedPhoto.id ? { ...current, draft: coordinate } : current);
-                        else if (placeToMove) setPlaceToMove((current) => current ? { ...current, coordinate } : current);
+                        if (placeToMove) setPlaceToMove((current) => current ? { ...current, coordinate } : current);
                         else pickOnMap(coordinate, placeName);
                       }}
-                    /></Suspense>}
-                    <MapLoadingOverlay ready={mapLoading.ready} className="map-loading-overlay" />
-                  </div>
+                    />
+                  </Suspense>
+                  <MapLoadingOverlay ready={mapLoading.ready} className="map-loading-overlay" />
+                  {mapPlacesQuery.isError && (
+                    <div className="place__map-data-error">
+                      <ErrorState message={t(mapPlacesQuery.isFetchNextPageError ? "Could not load more places." : "Could not load places.")}
+                        onRetry={() => void (mapPlacesQuery.isFetchNextPageError ? fetchNextPage() : mapPlacesQuery.refetch())} />
+                    </div>
+                  )}
                 </div>
-                {(mapPlacesQuery.isLoading || photosQuery.isLoading) &&
-                  <PageDataPlaceholder count={1} label={t(mapPlacesQuery.isLoading ? "Loading places..." : "Loading photos...")} />}
-                {mapPlacesQuery.isFetchNextPageError ? (
-                  <ErrorState message={t("Could not load more places.")} onRetry={() => void mapPlacesQuery.fetchNextPage()} />
-                ) : mapPlacesQuery.hasNextPage ? (
-                  <div className="place__photo-pages">
-                    <span>{t("Showing {count} of {total} places in this area.", {
-                      count: places.length, total: mapPlacesQuery.data?.pages[0]?.total ?? places.length,
-                    })}</span>
-                    <Button type="button" variant="secondary"
-                      disabled={mapPlacesQuery.isFetchingNextPage || mapPlacesQuery.isPlaceholderData}
-                      onClick={() => void mapPlacesQuery.fetchNextPage()}>
-                      {t(mapPlacesQuery.isFetchingNextPage ? "Loading places..." : "Load more places")}
-                    </Button>
-                  </div>
-                ) : null}
-                {photosQuery.isError && !photos.length ? (
-                  <ErrorState message={t("Could not load photos.")} onRetry={() => void photosQuery.refetch()} />
-                ) : photosQuery.isFetchNextPageError ? (
-                  <ErrorState message={t("Could not load more photos.")} onRetry={() => void photosQuery.fetchNextPage()} />
-                ) : photosQuery.hasNextPage ? (
-                  <div className="place__photo-pages">
-                    <span>{t("Showing {count} of {total} photos in this area.", {
-                      count: photosQuery.data?.pages.reduce((sum, page) => sum + page.items.length, 0) ?? 0,
-                      total: photosQuery.data?.pages[0]?.total ?? 0,
-                    })}</span>
-                    <Button type="button" variant="secondary" disabled={photosQuery.isFetchingNextPage || photosQuery.isPlaceholderData}
-                      onClick={() => void photosQuery.fetchNextPage()}>
-                      {t(photosQuery.isFetchingNextPage ? "Loading photos..." : "Load more photos")}
-                    </Button>
-                  </div>
-                ) : null}
-              </>
+              </div>
             )}
             {saved && (
             view === "history" ? (
@@ -306,41 +168,59 @@ export function MobilePlacePage() {
                     removingVisitId={removeVisitMutation.isPending ? removeVisitMutation.variables : null}
                   />
                 ) : (
-                  <EmptyState title={historySearch || historyMinimumRating || hasLocationFilters ? "No matching places" : "No visits yet"} hint={historySearch || historyMinimumRating || hasLocationFilters ? "Try a different search to find a visit." : "Your visit history will appear here after a check-in."} />
+                  <EmptyState title="No visits yet" hint="Your visit history will appear here after a check-in." />
                 )}
-                {!historySearch.trim() && !historyMinimumRating && !hasLocationFilters && visitHistory.isFetchNextPageError && <ErrorState message={t("Could not load more visits.")} onRetry={() => void visitHistory.fetchNextPage()} />}
-                {!historySearch.trim() && !historyMinimumRating && !hasLocationFilters && visitHistory.hasNextPage && <div ref={historySentinel}>{visitHistory.isFetchingNextPage && <Spinner />}</div>}
+                {visitHistory.isFetchNextPageError && <ErrorState message={t("Could not load more visits.")} onRetry={() => void visitHistory.fetchNextPage()} />}
+                {visitHistory.hasNextPage && <div ref={historySentinel}>{visitHistory.isFetchingNextPage && <Spinner />}</div>}
               </div>
-            ) : query.isLoading ? <PageDataPlaceholder label={t("Loading places...")} /> : query.isError && !places.length ? (
+            ) : query.isError && !places.length ? (
               <ErrorState message="Could not load places." onRetry={() => void query.refetch()} />
-            ) : (
+            ) : query.isPending ? (
+              <PageDataPlaceholder label={t("Loading places...")} />
+            ) : places.length ? (
               <>
-                {!filteredPlaces.length ? (
-                  <EmptyState title={placeSearch || minimumRating || hasLocationFilters ? "No matching places" : "No saved places yet"}
-                    hint={placeSearch || minimumRating || hasLocationFilters
-                      ? "Try a different search to find a saved place."
-                      : "Saved places will appear here."}
-                    action={!placeSearch && !minimumRating && !hasLocationFilters ? <Button type="button" variant="secondary" onClick={() => requestView("map")}>{t("Open map")}</Button> : undefined} />
-                ) : (
-                  <MobileSavedPlacesList places={filteredPlaces} selectedId={selectedId} editing={!!editor} editingId={editor?.id} onSelect={selectPlace} />
-                )}
-                {!hasLocationFilters && savedPlaces.isFetchNextPageError ? (
-                  <ErrorState message={t("Could not load more places.")}
-                    onRetry={() => void savedPlaces.fetchNextPage()} />
-                ) : null}
-                {!hasLocationFilters && savedPlaces.hasNextPage ? (
-                  <Button type="button" variant="secondary" disabled={savedPlaces.isFetchingNextPage}
-                    onClick={() => void savedPlaces.fetchNextPage()}>
-                    {t(savedPlaces.isFetchingNextPage ? "Loading places..." : "Load more places")}
-                  </Button>
-                ) : null}
+                <MobileSavedPlacesList
+                  places={places}
+                  selectedId={selectedId}
+                  editing={!!editor}
+                  editingId={editor?.id}
+                  viewMoreLabel={t("View more")}
+                  onSelect={selectPlace}
+                />
+                {hasMoreSavedPlaces && <div ref={savedPlacesSentinel}>
+                  {isFetchingNextPage && <Spinner label="Loading places..." />}
+                  {isFetchNextPageError && <ErrorState message="Could not load more places." onRetry={() => void fetchNextSavedPage()} />}
+                </div>}
               </>
+            ) : (
+              <EmptyState title={minimumRating > 0
+                ? "No saved places match your filters."
+                : search.trim() ? "No saved places match your search." : "No saved places yet"} />
             )
             )}
-        {saved && (isMobile ? <PageActionBar className="place__action-bar">{searchForm}</PageActionBar>
-          : headerActions ? createPortal(<div className="header-search-controls">{searchForm}<HeaderFilters selects={[{ label: "City", value: city, onChange: setCity, options: cityOptions }, { label: "User", value: owner, onChange: setOwner, options: ownerOptions }]} date={{ label: view === "history" ? "Visited" : "Last check-in", from: dateFrom, to: dateTo, setFrom: setDateFrom, setTo: setDateTo }} /></div>, headerActions) : searchForm)}
-            </>
             </div>
+
+            {filterOpen && (
+              <PlaceDialog title={t("Filter saved places")} className="place__dialog--filters" onClose={() => {
+                setFilterOpen(false);
+                filterRef.current?.focus();
+              }}>
+                <div className="mobile-place-filters">
+                  <SelectField label={t("Minimum rating")} value={minimumRatingDraft} options={ratingOptions}
+                    onChange={setMinimumRatingDraft} />
+                  <div className="dialog-actions mobile-place-filters__actions">
+                    <Button type="button" variant="danger" className="dialog-action dialog-action--danger"
+                      onClick={() => { setActiveRating(0); setMinimumRatingDraft("0"); setFilterOpen(false); }}>
+                      {t("Clear rating filter")}
+                    </Button>
+                    <Button type="button" className="dialog-action dialog-action--normal"
+                      onClick={() => { setActiveRating(Number(minimumRatingDraft)); setFilterOpen(false); }}>
+                      {t("Apply filters")}
+                    </Button>
+                  </div>
+                </div>
+              </PlaceDialog>
+            )}
 
             {editorOpen && editor?.coordinate && (
               <PlaceDialog
@@ -438,66 +318,6 @@ export function MobilePlacePage() {
               </PlaceDialog>
             )}
 
-            {homeDialogOpen && (
-              <PlaceDialog
-                title={t("Home location")}
-                className="place__dialog--home"
-                onClose={() => setHomeDialogOpen(false)}
-              >
-                <div className="place__home-dialog">
-                  {home.query.isPending || home.query.isFetching ? (
-                    <Spinner />
-                  ) : home.query.isError ? (
-                    <>
-                      <p role="alert">{t("Could not load your home location. Add it manually or retry.")}</p>
-                      <div className="place__form-actions">
-                        <Button type="button" className="dialog-action dialog-action--normal" onClick={startHomePick}>{t("Add manually")}</Button>
-                        <Button type="button" className="dialog-action dialog-action--normal" onClick={() => void home.query.refetch()}>
-                          {t("Retry")}
-                        </Button>
-                      </div>
-                    </>
-                  ) : home.query.data ? (
-                    <>
-                      <p className="place__coordinate-readout">
-                        {home.query.data.latitude.toFixed(6)}, {home.query.data.longitude.toFixed(6)}
-                      </p>
-                      <div className="dialog-actions">
-                        <Button
-                          variant="danger"
-                          className="dialog-action dialog-action--danger"
-                          onClick={() => {
-                            setHomeDialogOpen(false);
-                            setConfirmHomeRemoval(true);
-                          }}
-                        >
-                          {t("Remove home marker")}
-                        </Button>
-                        <Button
-                          className="dialog-action dialog-action--normal"
-                          onClick={startHomePick}
-                        >
-                          {t("Change home location")}
-                        </Button>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <p>{t("Home not set.")}</p>
-                      <div className="place__form-actions">
-                        <Button
-                          className="dialog-action dialog-action--normal"
-                          onClick={startHomePick}
-                        >
-                          {t("Add now")}
-                        </Button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </PlaceDialog>
-            )}
-
             {placeToMove && moveConfirmationOpen && (
               <ConfirmationDialog
                 title="Move this place?"
@@ -512,33 +332,6 @@ export function MobilePlacePage() {
                 })}</p>
               </ConfirmationDialog>
             )}
-            {homeRelocationDraft && homeMoveConfirmationOpen && (
-              <ConfirmationDialog
-                title="Change your home location?"
-                confirmLabel="Change home location"
-                onConfirm={confirmHomeRelocation}
-                onClose={() => setHomeMoveConfirmationOpen(false)}
-              >
-                <p>{t("Your home marker will move to {latitude}, {longitude}.", {
-                  latitude: homeRelocationDraft.latitude.toFixed(6),
-                  longitude: homeRelocationDraft.longitude.toFixed(6),
-                })}</p>
-              </ConfirmationDialog>
-            )}
-            {selectedPhoto && photoRelocating && photoMoveConfirmationOpen && photoSelection?.draft && (
-              <ConfirmationDialog
-                title="Move this photo?"
-                confirmLabel="Move photo"
-                onConfirm={confirmPhotoMove}
-                onClose={() => setPhotoMoveConfirmationOpen(false)}
-              >
-                <p>{t("{name} will move to {latitude}, {longitude}.", {
-                  name: selectedPhoto.originalFilename,
-                  latitude: photoSelection.draft.latitude.toFixed(6),
-                  longitude: photoSelection.draft.longitude.toFixed(6),
-                })}</p>
-              </ConfirmationDialog>
-            )}
             {placeToDelete && (
               <ConfirmationDialog
                 title="Delete this place?"
@@ -548,17 +341,6 @@ export function MobilePlacePage() {
                 onClose={() => setPlaceToDelete(null)}
               >
                 <p>{t("{name} will be removed from the map.", { name: placeToDelete.name })}</p>
-              </ConfirmationDialog>
-            )}
-            {confirmHomeRemoval && (
-              <ConfirmationDialog
-                title="Remove your home location?"
-                confirmLabel="Remove home location"
-                danger
-                onConfirm={removeHomeLocation}
-                onClose={() => setConfirmHomeRemoval(false)}
-              >
-                <p>{t("The home marker will be removed. You can set it again later.")}</p>
               </ConfirmationDialog>
             )}
           </div>

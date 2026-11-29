@@ -6,7 +6,7 @@ import { PlaceMarker } from "../../../../../../src/features/place/components/Pla
 import { MobilePlaceMarker } from "../../../../../../apps/mobile/src/places/MobilePlaceMarker";
 import type { Place } from "../../../../../../src/features/place/types";
 
-vi.mock("react-map-gl/mapbox", () => ({ useMap: () => ({ current: { project: () => ({ x: 0, y: 0 }),
+vi.mock("../../../../../../src/features/locations/components/TomTomMap", () => ({ useMap: () => ({ current: { project: () => ({ x: 0, y: 0 }),
   unproject: () => ({ wrap: () => ({ lat: 3, lng: 4 }) }) } }), Marker: () => null }));
 vi.mock("../../../../../../src/features/place/hooks/usePlaces", () => ({ usePlace: () => ({ data: undefined }) }));
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });

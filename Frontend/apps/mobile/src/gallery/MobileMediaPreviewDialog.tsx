@@ -19,7 +19,7 @@ CarouselDots,
 } from "@animate-ui/react/primitives/carousel";
 import { Particles,ParticlesEffect } from "@animate-ui/react/primitives/effects/particles";
 import { lazy, Suspense, useLayoutEffect, useState } from "react";
-import { useMobilePhotoZoom } from "./useMobilePhotoZoom";
+import { useMobileMediaZoom } from "./useMobileMediaZoom";
 import "./mobile-media-tiles.css";
 
 const SaveToAlbumDialog = lazy(registerUiModule("Save to album dialog", () => import("./MobileSaveToAlbumDialog").then((module) => ({ default: module.MobileSaveToAlbumDialog }))));
@@ -95,17 +95,18 @@ import { usePreviewSlide,type PreviewSlideProps } from "@/features/media/compone
 import { useMediaPreviewDialog,type MediaPreviewDialogProps } from "@/features/media/components/useMediaPreviewDialog";
 
 export function MobileMediaPreviewDialog(props: MediaPreviewDialogProps & {
-  immersive?: boolean; videoAudio?: MobileVideoAudio; initialVideoTime?: number;
+  immersive?: boolean; initialVideoAudio?: Pick<MobileVideoAudio, "volume" | "muted">; initialVideoTime?: number;
 }) {
-  const { media, total = media.length, loadingMore = false, loadMoreError = false, onLoadMore, favoriteBusy = false, immersive = false, videoAudio } = props;
-  const { reset, canDrag, handlers } = useMobilePhotoZoom();
+  const { media, total = media.length, loadingMore = false, loadMoreError = false, onLoadMore, favoriteBusy = false, immersive = false } = props;
+  const { reset, canDrag, handleVideoTap, handlers } = useMobileMediaZoom();
   const { t, dialogRef, closeRef, albumButtonRef, albumDialogOpen, setAlbumDialogOpen, copyingImage, favoriteBurst, setFavoriteBurst, hasMore, loop, slideCount, carouselRef, api, current, currentIndex, albums, inAlbum, imageCopied, close, toggleFavorite, copyImage, goToLocation, closeAlbum } = useMediaPreviewDialog(props, immersive, immersive ? canDrag : undefined);
-  const photoZoom = immersive && current?.mediaKind === "image";
+  const mediaZoom = immersive && (current?.mediaKind === "image" || current?.mediaKind === "video");
   const immersiveVideo = immersive && current?.mediaKind === "video";
   const [videoStage, setVideoStage] = useState<HTMLElement | null>(null);
   const [entryVideoTime, setEntryVideoTime] = useState(props.initialVideoTime ?? 0);
+  const [videoAudio, setVideoAudio] = useState(props.initialVideoAudio);
   const CloseButton = immersive ? IconButton : "button";
-  useLayoutEffect(reset, [current?.id, reset]);
+  useLayoutEffect(() => reset, [current?.id, reset]);
   useLayoutEffect(() => {
     setVideoStage(immersiveVideo ? dialogRef.current?.querySelector<HTMLElement>("[data-video-stage]") ?? null : null);
     if (current?.id !== props.initialMediaId) setEntryVideoTime(0);
@@ -137,6 +138,7 @@ export function MobileMediaPreviewDialog(props: MediaPreviewDialogProps & {
       className="media-lightbox media-preview-dialog"
       data-immersive={immersive || undefined}
       data-immersive-video={immersiveVideo || undefined}
+      {...(mediaZoom ? handlers : undefined)}
       onClose={immersive ? (event) => { if (!event.currentTarget.open) close(); } : undefined}
       aria-label={t("Media viewer")}
       onCancel={(event) => {
@@ -167,7 +169,6 @@ export function MobileMediaPreviewDialog(props: MediaPreviewDialogProps & {
         type="button"
         className="viewer-icon-btn media-lightbox__close"
         aria-label={t(immersiveVideo ? "Close media preview" : "Close image preview")}
-        title={immersive ? undefined : t("Close image preview")}
         onClick={dismissViewer}
       >
         <X size={immersive ? 18 : 20} aria-hidden="true" />
@@ -182,7 +183,6 @@ export function MobileMediaPreviewDialog(props: MediaPreviewDialogProps & {
               type="button"
               className="viewer-icon-btn media-preview-dialog__action"
               aria-label={t(imageCopied ? "Image copied" : "Copy image")}
-              title={t(imageCopied ? "Image copied" : "Copy image")}
               aria-busy={copyingImage || undefined}
               disabled={copyingImage}
               onClick={(event) => {
@@ -215,7 +215,6 @@ export function MobileMediaPreviewDialog(props: MediaPreviewDialogProps & {
             type="button"
             className="viewer-icon-btn media-preview-dialog__action media-preview-dialog__album-action"
             aria-label={t("Save to album")}
-            title={t("Save to album")}
             aria-pressed={inAlbum}
             aria-busy={albums.isPending || undefined}
             onClick={() => setAlbumDialogOpen(true)}
@@ -234,7 +233,6 @@ export function MobileMediaPreviewDialog(props: MediaPreviewDialogProps & {
               type="button"
               className="viewer-icon-btn media-preview-dialog__action"
               aria-label={t(current.location ? "View photo location" : "Set photo location")}
-              title={t(current.location ? "View photo location" : "Set photo location")}
               onClick={goToLocation}
             >
               <MapPin
@@ -254,7 +252,7 @@ export function MobileMediaPreviewDialog(props: MediaPreviewDialogProps & {
         aria-label={t("Media viewer")}
       >
         <div ref={carouselRef} className="media-preview-dialog__viewport" data-slot="carousel-content"
-          data-photo-zoom={photoZoom || undefined} {...(photoZoom ? handlers : undefined)}>
+          data-media-zoom={mediaZoom || undefined}>
           <div className="media-preview-dialog__track">
             {media.map((item, index) => {
               const distance = Math.abs(index - currentIndex);
@@ -313,7 +311,9 @@ export function MobileMediaPreviewDialog(props: MediaPreviewDialogProps & {
       {immersiveVideo && current && (
         <MobileVideoPlayer immersive stage={videoStage?.dataset.videoStage === current.id ? videoStage : null}
           src={mediaUrl(current.id)} poster={mediaPreviewUrl(current.id)} name={current.originalFilename}
-          audio={videoAudio} startTime={current.id === props.initialMediaId ? entryVideoTime : 0} />
+          audio={videoAudio && { ...videoAudio, onChange: (volume, muted) => setVideoAudio({ volume, muted }) }}
+          startTime={current.id === props.initialMediaId ? entryVideoTime : 0}
+          onSurfaceTap={handleVideoTap} />
       )}
       {albumDialogOpen && current ? (
         <Suspense fallback={null}>

@@ -11,13 +11,9 @@
   position: relative;
 }
 
-:is(.place, .locations) .map-controls > .mapboxgl-map {
+:is(.place, .locations) .map-controls > .tomtom-map {
   position: relative;
   z-index: 0;
-}
-
-:is(.place, .locations) .map-controls .mapboxgl-ctrl:has(> .mapboxgl-ctrl-logo) {
-  display: none !important;
 }
 
 .map-loading-overlay {
@@ -59,8 +55,6 @@
   100% { opacity: 1; transform: translateY(-4px); }
 }
 
-
-
 @media (prefers-reduced-motion: no-preference) {
   :is(.place__pin, .locations__pin)[data-marker-motion="true"]:is(:hover, :focus-visible):not([aria-pressed="true"]) {
     animation: map-marker-bounce 0.8s linear infinite;
@@ -81,7 +75,7 @@
   animation: none !important;
 }
 
-:is(.place, .locations) .map-controls .mapboxgl-ctrl-group:has(.mapboxgl-ctrl-geolocate) {
+:is(.place, .locations) .map-controls .maplibregl-ctrl-group:has(.maplibregl-ctrl-geolocate) {
   background: var(--surface-raised);
   box-shadow: var(--shadow-sm);
   margin: 0 0 8px 8px;
@@ -89,30 +83,30 @@
   height: 54px;
 }
 
-:is(.place, .locations) .map-controls .mapboxgl-ctrl-group .mapboxgl-ctrl-geolocate {
+:is(.place, .locations) .map-controls .maplibregl-ctrl-group .maplibregl-ctrl-geolocate {
   width: 100%;
   height: 100%;
   position: relative;
 }
 
-:is(.place, .locations) .map-controls .mapboxgl-ctrl-geolocate .mapboxgl-ctrl-icon {
+:is(.place, .locations) .map-controls .maplibregl-ctrl-geolocate .maplibregl-ctrl-icon {
   background-size: 30px 30px;
   position: relative;
 }
 
-:is(.place, .locations) .map-controls .mapboxgl-ctrl-geolocate:not(:disabled):is(:hover, :active, .mapboxgl-ctrl-geolocate-active) {
+:is(.place, .locations) .map-controls .maplibregl-ctrl-geolocate:not(:disabled):is(:hover, :active, .maplibregl-ctrl-geolocate-active) {
   background-color: var(--surface-raised);
 }
 
-:is(.place, .locations) .map-controls .mapboxgl-ctrl-geolocate .mapboxgl-ctrl-icon {
+:is(.place, .locations) .map-controls .maplibregl-ctrl-geolocate .maplibregl-ctrl-icon {
   filter: brightness(0) invert(1);
 }
 
-:is(.place, .locations) .map-controls .mapboxgl-ctrl-geolocate:not(:disabled):is(:hover, :focus-visible) {
+:is(.place, .locations) .map-controls .maplibregl-ctrl-geolocate:not(:disabled):is(:hover, :focus-visible) {
   background-color: var(--surface-raised);
 }
 
-:is(.place, .locations) .map-controls .mapboxgl-ctrl-geolocate:not(:disabled):is(:hover, :focus-visible)::before {
+:is(.place, .locations) .map-controls .maplibregl-ctrl-geolocate:not(:disabled):is(:hover, :focus-visible)::before {
   background: oklch(0.92 0 0);
   border-radius: var(--radius-inner);
   content: "";
@@ -121,7 +115,7 @@
   pointer-events: none;
 }
 
-:is(.place, .locations) .map-controls .mapboxgl-ctrl-geolocate:not(:disabled):is(:hover, :focus-visible) .mapboxgl-ctrl-icon {
+:is(.place, .locations) .map-controls .maplibregl-ctrl-geolocate:not(:disabled):is(:hover, :focus-visible) .maplibregl-ctrl-icon {
   filter: brightness(0) saturate(100%) invert(24%) sepia(17%) saturate(1636%) hue-rotate(322deg) brightness(91%);
 }
 
@@ -144,168 +138,10 @@
   z-index: 7;
 }
 
-:is(.place, .locations) .map-controls .map-appearance-control {
-  top: 68px;
-}
-
-:is(.place, .locations) .map-controls[data-scene="streets"] .map-appearance-control { display: none; }
-.place .map-controls[data-scene="streets"] .place__add-marker-control,
-.locations .map-controls[data-scene="streets"] :is(.locations__add-marker-control, .locations__camera-control) { top: 68px; }
-.place .map-controls[data-scene="streets"] .place__map-home-control,
-.locations .map-controls[data-scene="streets"] .locations__map-home-control { top: 128px; }
-
-:is(.place, .locations) .map-appearance {
-  display: grid;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-:is(.place, .locations) .map-appearance__section {
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
-}
-
-:is(.place, .locations) .map-appearance__heading {
-  margin: 0 0 8px;
-  color: var(--text-muted);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-
-:is(.place, .locations) .map-appearance__grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-:is(.place, .locations) .map-appearance__option {
-  display: flex;
-  position: relative;
-  isolation: isolate;
-  min-width: 0;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 6px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.75rem;
-  cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
-}
-
-:is(.place, .locations) .map-appearance__option > :not(.map-appearance__selection-indicator) {
-  position: relative;
-  z-index: 1;
-}
-
-:is(.place, .locations) .map-appearance__selection-indicator {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--accent-wash);
-  pointer-events: none;
-}
-
-:is(.place, .locations) .map-appearance__option:hover {
-  background: var(--surface-hover);
-}
-
-:is(.place, .locations) .map-appearance__option:hover .map-appearance__selection-indicator {
-  background: var(--surface-hover);
-}
-
-:is(.place, .locations) .map-appearance__option:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-:is(.place, .locations) .map-appearance__option[aria-pressed="true"] {
-  background: transparent;
-  border-color: var(--text-strong);
-  color: var(--text-strong);
-}
-
-:is(.place, .locations) .map-appearance__grid--themes {
-  row-gap: 8px;
-}
-
-:is(.place, .locations) .map-appearance__theme {
-  min-height: 54px;
-  flex-direction: column;
-  gap: 4px;
-}
-
-:is(.place, .locations) .map-appearance__swatches {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  height: 12px;
-}
-
-:is(.place, .locations) .map-appearance__swatches span {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--map-swatch, #6A3F36);
-}
-
-:is(.place, .locations) .map-appearance__swatches {
-  transition: transform 140ms ease-out;
-}
-
-@media (hover: hover) {
-  :is(.place, .locations) .map-appearance__option:hover .map-appearance__swatches {
-    transform: translateY(-2px);
-  }
-}
-
-:is(.place, .locations) .map-appearance__swatches span:nth-child(2) {
-  background: var(--map-swatch-secondary, #C8A796);
-}
-
-:is(.place, .locations) .map-appearance__swatches span:nth-child(3) {
-  background: var(--map-swatch-tertiary, #C8A796);
-}
-
-:is(.place, .locations) .map-appearance__theme[data-theme="faded"] {
-  --map-swatch: #C8A796;
-  --map-swatch-secondary: #C8A796;
-  --map-swatch-tertiary: #F8E4BE;
-}
-
-:is(.place, .locations) .map-appearance__theme[data-theme="mono"] {
-  --map-swatch: #6A3F36;
-  --map-swatch-secondary: #6A3F36;
-  --map-swatch-tertiary: #C8A796;
-}
-
-:is(.place, .locations) .map-appearance__theme[data-theme="ocean"] {
-  --map-swatch: #6A3F36;
-  --map-swatch-secondary: #C8A796;
-  --map-swatch-tertiary: #C8A796;
-}
-
-:is(.place, .locations) .map-appearance__theme[data-theme="warm"] {
-  --map-swatch: #EEA988;
-  --map-swatch-secondary: #EEA988;
-  --map-swatch-tertiary: #6A3F36;
-}
-
-:is(.place, .locations) .map-appearance__theme[data-theme="vivid"] {
-  --map-swatch: #EEA988;
-  --map-swatch-secondary: #C8A796;
-  --map-swatch-tertiary: #6A3F36;
-}
+.place .map-controls .place__add-marker-control,
+.locations .map-controls :is(.locations__add-marker-control, .locations__camera-control) { top: 68px; }
+.place .map-controls .place__map-home-control,
+.locations .map-controls .locations__map-home-control { top: 128px; }
 
 :is(.place, .locations) .map-controls :is(.place__scenes-title, .locations__scenes-title) {
   display: grid;
@@ -317,10 +153,6 @@
   min-height: 44px;
   padding: 0 12px 0 0;
   white-space: nowrap;
-}
-
-:is(.place, .locations) .map-controls .map-appearance-control > summary {
-  transform: none;
 }
 
 :is(.place, .locations) .map-controls :is(.place__scenes, .locations__scenes):not([open]) summary {
@@ -505,7 +337,7 @@
   .place__scenes:not([open]), .locations__scenes:not([open]),
   .place__map-home-control, .locations__map-home-control,
   .place__add-marker-control, .locations__add-marker-control, .locations__camera-control,
-  .mapboxgl-ctrl-group:has(.mapboxgl-ctrl-geolocate),
+  .maplibregl-ctrl-group:has(.maplibregl-ctrl-geolocate),
   .place__location-search:not(:focus-within) .place__location-search-form
 ) {
   border: 2px solid var(--border-control);
@@ -515,9 +347,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   :is(.place, .locations) .home-location-marker button { transition: none; }
-  :is(.place, .locations) .map-appearance__option { transition: none; }
-  :is(.place, .locations) .map-appearance__swatches { transition: none; transform: none !important; }
-  :is(.place, .locations) .map-controls .map-appearance-control > summary { transition: none; }
+
 }
 
 @media (hover: hover) and (pointer: fine) and (min-width: 641px) {
@@ -561,18 +391,18 @@
 }
 
 @media (max-width: 640px) {
-  :is(.place, .locations) .map-controls :is(.place__scenes, .locations__scenes, .place__location-search, .place__map-home-control, .locations__map-home-control, .place__add-marker-control, .locations__add-marker-control, .locations__camera-control, .mapboxgl-ctrl-group:has(.mapboxgl-ctrl-geolocate)) {
+  :is(.place, .locations) .map-controls :is(.place__scenes, .locations__scenes, .place__location-search, .place__map-home-control, .locations__map-home-control, .place__add-marker-control, .locations__add-marker-control, .locations__camera-control, .maplibregl-ctrl-group:has(.maplibregl-ctrl-geolocate)) {
     transition: opacity 180ms ease, visibility 180ms ease;
   }
-  :is(.place, .locations) .map-controls:has(:is(.place__marker, .locations__marker)[data-selected="true"]) :is(.place__scenes, .locations__scenes, .place__location-search, .place__map-home-control, .locations__map-home-control, .place__add-marker-control, .locations__add-marker-control, .locations__camera-control, .mapboxgl-ctrl-group:has(.mapboxgl-ctrl-geolocate)) {
+  :is(.place, .locations) .map-controls:has(:is(.place__marker, .locations__marker)[data-selected="true"]) :is(.place__scenes, .locations__scenes, .place__location-search, .place__map-home-control, .locations__map-home-control, .place__add-marker-control, .locations__add-marker-control, .locations__camera-control, .maplibregl-ctrl-group:has(.maplibregl-ctrl-geolocate)) {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
   }
   @media (prefers-reduced-motion: reduce) {
-    :is(.place, .locations) .map-controls :is(.place__scenes, .locations__scenes, .place__location-search, .place__map-home-control, .locations__map-home-control, .place__add-marker-control, .locations__add-marker-control, .locations__camera-control, .mapboxgl-ctrl-group:has(.mapboxgl-ctrl-geolocate)) { transition: none; }
+    :is(.place, .locations) .map-controls :is(.place__scenes, .locations__scenes, .place__location-search, .place__map-home-control, .locations__map-home-control, .place__add-marker-control, .locations__add-marker-control, .locations__camera-control, .maplibregl-ctrl-group:has(.maplibregl-ctrl-geolocate)) { transition: none; }
   }
-  :is(.place, .locations) .map-controls .mapboxgl-ctrl-group:has(.mapboxgl-ctrl-geolocate) {
+  :is(.place, .locations) .map-controls .maplibregl-ctrl-group:has(.maplibregl-ctrl-geolocate) {
     width: 44px;
     height: 44px;
   }
@@ -586,12 +416,10 @@
     width: min(220px, calc(100% - 62px));
   }
 
-  :is(.place, .locations) .map-controls :is(.place__scenes, .locations__scenes)[open]:not(.map-appearance-control) {
+  :is(.place, .locations) .map-controls :is(.place__scenes, .locations__scenes)[open] {
     width: max-content;
     max-width: calc(100% - 62px);
   }
-
-  :is(.place, .locations) .map-controls .map-appearance-control { top: 58px; }
 
   :is(.place, .locations) .map-controls :is(.place__map-home-control, .locations__map-home-control) {
     top: 108px;
@@ -604,10 +432,10 @@
   .locations .map-controls .locations__camera-control { top: 158px; width: 44px; height: 44px; }
   .locations .map-controls .locations__map-home-control { top: 208px; }
 
-  .place .map-controls[data-scene="streets"] .place__add-marker-control,
-  .locations .map-controls[data-scene="streets"] :is(.locations__add-marker-control, .locations__camera-control) { top: 58px; }
-  .place .map-controls[data-scene="streets"] .place__map-home-control,
-  .locations .map-controls[data-scene="streets"] .locations__map-home-control { top: 108px; }
+  .place .map-controls .place__add-marker-control,
+  .locations .map-controls :is(.locations__add-marker-control, .locations__camera-control) { top: 58px; }
+  .place .map-controls .place__map-home-control,
+  .locations .map-controls .locations__map-home-control { top: 108px; }
 
   :is(.place, .locations) .map-controls :is(.place__scenes-title, .locations__scenes-title) {
     grid-template-columns: 34px minmax(0, 1fr) 16px;
@@ -652,28 +480,6 @@
     min-height: 44px;
   }
 
-  :is(.place, .locations) .map-appearance { gap: 6px; }
-
-  :is(.place, .locations) .map-appearance__section { padding: 6px; }
-
-  :is(.place, .locations) .map-appearance__grid { gap: 6px; }
-
-  :is(.place, .locations) .map-appearance__option {
-    min-height: 44px;
-    padding: 4px;
-    font-size: 0.75rem;
-  }
-
-  :is(.place, .locations) .map-appearance__theme {
-    min-height: 44px;
-    gap: 3px;
-  }
-
-  :is(.place, .locations) .map-appearance__swatches span {
-    width: 7px;
-    height: 7px;
-  }
-
   :is(.place, .locations) .map-controls :is(.place__scene-list, .locations__scene-list) {
     gap: 3px;
     padding: 3px 3px 2px;
@@ -690,19 +496,6 @@
     font-size: 0.75rem;
     white-space: nowrap;
   }
-
-  :is(.place, .locations) .map-controls:has(.place__scenes[open]:not(.map-appearance-control), .locations__scenes[open]:not(.map-appearance-control)) .map-appearance-control {
-    visibility: hidden;
-  }
-
-  :is(.place, .locations) .map-appearance__heading {
-    margin-bottom: 6px;
-    font-size: 0.6875rem;
-  }
-
-  :is(.place, .locations) .map-appearance__section { border-radius: 5px; }
-
-  :is(.place, .locations) .map-appearance__option { border-radius: 3px; }
 
   :is(.place, .locations) :is(.place__map-panel, .locations__map-panel) {
     height: max(360px, calc(100dvh - var(--app-topbar-height, 68px) - 220px));
@@ -825,19 +618,17 @@
 }
 
 .place .map-controls .place__map-home-control { top: 128px; }
-.place .map-controls[data-scene="streets"] .place__map-home-control { top: 68px; }
+.place .map-controls .place__map-home-control { top: 68px; }
 
 @media (max-width: 640px) {
   .place .map-controls .place__map-home-control { top: 108px; }
-  .place .map-controls[data-scene="streets"] .place__map-home-control { top: 58px; }
+  .place .map-controls .place__map-home-control { top: 58px; }
 }
 
-.place .map-controls .place__scenes[open]:not(.map-appearance-control) {
+.place .map-controls .place__scenes[open] {
   width: min(200px, calc(100% - 62px));
 }
-.place .map-controls .place__scenes.map-appearance-control[open] {
-  width: min(224px, calc(100% - 62px));
-}
+
 .place .map-controls .place__scenes[open] > .place__scenes-title {
   grid-template-columns: 44px minmax(0, 1fr) 20px;
   justify-content: stretch;

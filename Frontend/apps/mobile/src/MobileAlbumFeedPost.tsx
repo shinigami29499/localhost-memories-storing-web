@@ -48,7 +48,6 @@ export function MobileAlbumFeedPost({ album, canDelete }: Props) {
             type="button"
             className="mobile-album-feed-post__action mobile-album-feed-post__delete"
             aria-label={t("Delete album {name}", { name: album.name })}
-            title={t("Delete album?")}
             onClick={() => setDeleting(true)}
           >
             <X size={22} aria-hidden="true" />
@@ -62,7 +61,6 @@ export function MobileAlbumFeedPost({ album, canDelete }: Props) {
         role="region"
         aria-label={t("Album images")}
         aria-keyshortcuts="ArrowLeft ArrowRight"
-        title={t("Open album {name}", { name: album.name })}
         tabIndex={0}
         onKeyDown={(event) => {
           if (event.key === "ArrowRight") { event.preventDefault(); void nextImage(); }

@@ -60,7 +60,6 @@ export function AlbumCard({ album, isOwner, showOwner = false, onEdit, selection
             type="button"
             className="album-card__edit"
             aria-label={t("Edit album {name}", { name: album.name })}
-            title={t("Edit album")}
             onClick={() => onEdit(album)}
           >
             <PencilLine size={16} aria-hidden="true" />

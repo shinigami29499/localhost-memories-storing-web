@@ -162,7 +162,7 @@
   display: grid;
   place-items: center;
   min-height: 100vh;
-  padding: 24px;
+  padding: 24px 12px;
 }
 
 .error-page__content {
@@ -237,6 +237,16 @@ body {
 .btn { min-height: 44px; box-shadow: none; transition: none; }
 .btn--secondary { background: var(--surface); }
 .btn--primary:hover:not(:disabled) { filter: none; }
+
+@media (hover: hover) and (pointer: fine) {
+  .btn--primary:not(.dialog-action, .album-date-sheet__footer .btn):hover:not(:disabled, :active) {
+    background-color: color-mix(in oklch, var(--accent-strong) 86%, var(--surface));
+  }
+}
+
+.btn--primary:not(.dialog-action, .album-date-sheet__footer .btn):active:not(:disabled) {
+  background-color: color-mix(in oklch, var(--accent-strong) 72%, var(--surface));
+}
 .btn:disabled:not(.dialog-actions:has(> .dialog-action[aria-busy="true"]) > .dialog-action) { opacity: 1; color: var(--text); background: var(--surface-hover); border-color: var(--border-control); }
 .dialog-actions:has(> .dialog-action[aria-busy="true"]) > .dialog-action:disabled { opacity: 1; }
 input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]),

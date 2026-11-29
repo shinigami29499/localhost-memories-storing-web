@@ -1,23 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useInfiniteQuery, useIsMutating, useQueryClient } from "@tanstack/react-query";
-import { useSearchParams, useNavigate } from "react-router-dom";
-import { Button, ErrorState, showToast } from "@/components/ui";
+import { useNavigate } from "react-router-dom";
+import { Button,ErrorState } from "@/components/ui";
 import { PageDataPlaceholder } from "@/components/ui/PageDataPlaceholder";
+import { LoadingImage } from "@/components/ui/LoadingImage";
 import { MobileConfirmationDialog as ConfirmationDialog } from "../gallery/MobileConfirmationDialog";
-import { useLocale } from "@/context/LocaleContext";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { useAuthStore } from "@/store/authStore";
-import { ApiError } from "@/services/api";
 import { mediaPreviewUrl } from "@/utils/media";
-import { useHomeLocation } from "@/features/locations/hooks/useHomeLocation";
-import { useLocations } from "@/features/locations/hooks/useLocations";
-import { useMapBounds } from "@/features/locations/hooks/useMapBounds";
-import { locationService } from "@/features/locations/services/locationService";
 import { MobileLocationMap as LocationMap } from "./MobileLocationMap";
 import { MobileLocationEditor as LocationEditor } from "./MobileLocationEditor";
 import { MobilePhotoMarkerPreview } from "./MobilePhotoMarkerPreview";
-import type { MediaFile, PickedLocation } from "@/features/media/types";
-import type { HomeLocation } from "@/features/locations/types";
 import "./mobile-travel.css";
 
 import { useTravelPageController } from "@/pages/locations/useTravelPageController";
@@ -55,12 +44,10 @@ export function MobileTravelPage() {
                 ))}</ul>
               </div>
             )}
-          {query.isLoading ? (
-            <div className="locations__map-panel"><PageDataPlaceholder layout="map" label={t("Loading photos...")} /></div>
-          ) : query.isError && !media.length ? (
+          {query.isError && !media.length && (
             <ErrorState message="Could not load photos." onRetry={() => void query.refetch()} />
-          ) : (
-            <>
+          )}
+          <>
               <div ref={workspaceRef} className={`locations__workspace${showDetails ? "" : " locations__workspace--map-only"}`}>
             <div className="locations__map-panel">
               <LocationMap MarkerPreview={MobilePhotoMarkerPreview} media={media} selected={selected} focused={focused} draft={draft} editable={canEdit && !saving}
@@ -105,7 +92,7 @@ export function MobileTravelPage() {
                   </span>
                 </div>
                 {failedPreviews.has(selected.id) ? <p role="alert">{t("Could not load this media.")}</p> : (
-                  <img className="locations__selected-photo" src={mediaPreviewUrl(selected.id)}
+                  <LoadingImage className="locations__selected-photo" src={mediaPreviewUrl(selected.id)}
                     alt={selected.originalFilename}
                     onError={() => setFailedPreviews((previous) => new Set(previous).add(selected.id))} />
                 )}
@@ -144,8 +131,7 @@ export function MobileTravelPage() {
                   </Button>
                 </div>
               )}
-            </>
-          )}
+          </>
               <details className="locations__unlocated" onToggle={(event) => setShowUnlocated(event.currentTarget.open)}>
                 <summary>{t("Photos without a location")}</summary>
                 {unlocated.isPending && showUnlocated ? <PageDataPlaceholder layout="media" label={t("Loading photos...")} /> : null}
@@ -161,7 +147,7 @@ export function MobileTravelPage() {
                               queryClient.setQueryData(["media", "detail", item.id], item);
                               select(item, true);
                             }} aria-pressed={selectedId === item.id}>
-                              <img src={mediaPreviewUrl(item.id, false, 320)} alt="" loading="lazy" />
+                              <LoadingImage src={mediaPreviewUrl(item.id, false, 320)} alt="" loading="lazy" />
                               <span>{item.originalFilename}</span>
                             </button>
                           </li>
