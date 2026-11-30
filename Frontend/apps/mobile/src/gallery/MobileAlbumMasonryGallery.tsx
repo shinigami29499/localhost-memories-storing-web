@@ -6,10 +6,15 @@ import { Button, EmptyState, ErrorState, Spinner } from "@/components/ui";
 import { LoadingImage } from "@/components/ui/LoadingImage";
 import { useLocale } from "@/context/LocaleContext";
 import { useInfiniteAlbumMedia } from "@/features/albums/hooks/useAlbums";
+import type { MediaKindFilter } from "@/features/media/types";
 import { useAnimationStore } from "@/store/animationStore";
 import { mediaPreviewUrl } from "@/utils/media";
 import { MobileMediaPreviewDialog } from "./MobileMediaPreviewDialog";
 import "./mobile-album-masonry-gallery.css";
+
+const galleryEntranceLimit = 8;
+const galleryEntranceStagger = .055;
+const galleryEntranceEase = [.16, 1, .3, 1] as const;
 
 function prefersFullRow(id: string) {
   let hash = 0;
@@ -17,27 +22,36 @@ function prefersFullRow(id: string) {
   return (hash >>> 0) % 3 === 0;
 }
 
-export function MobileAlbumMasonryGallery({ albumId, mediaCount, active }: {
+export function MobileAlbumMasonryGallery({ albumId, mediaCount, active, mediaKind }: {
   albumId: string;
   mediaCount: number;
   active: boolean;
+  mediaKind?: MediaKindFilter;
 }) {
   const { t } = useLocale();
   const motionEnabled = useAnimationStore((state) => state.enabled);
   const reduceMotion = useReducedMotion();
   const animate = motionEnabled && !reduceMotion;
   const empty = mediaCount === 0;
-  const query = useInfiniteAlbumMedia(albumId, 20, !empty);
+  const query = useInfiniteAlbumMedia(albumId, 20, !empty, mediaKind);
   const pages = query.data?.pages;
   const media = empty ? [] : pages?.flatMap((page) => page.items) ?? [];
+  const entranceTileCount = Math.min(pages?.[0]?.items.length ?? 0, galleryEntranceLimit);
   const [ratios, setRatios] = useState<Record<string, number>>({});
   const [failedPreviews, setFailedPreviews] = useState<Record<string, string>>({});
   const [previewId, setPreviewId] = useState<string | null>(null);
   const { fetchNextPage, hasNextPage, isFetching, isFetchNextPageError } = query;
+  const noMatchingMedia = !empty && !query.isPending && !query.isError && !media.length;
   const canLoadMore = Boolean(hasNextPage && pages?.at(-1)?.items.length);
   const loadMore = useCallback(() => void fetchNextPage({ cancelRefetch: false }), [fetchNextPage]);
   const closePreview = useCallback(() => setPreviewId(null), []);
   const sentinel = useRef<HTMLDivElement>(null);
+  const galleryRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setPreviewId(null);
+    galleryRef.current?.closest<HTMLElement>(".mobile-album-detail__tab-panel")?.scrollTo({ top: 0 });
+  }, [mediaKind]);
 
   useEffect(() => {
     const target = sentinel.current;
@@ -63,11 +77,14 @@ export function MobileAlbumMasonryGallery({ albumId, mediaCount, active }: {
   });
 
   return (
-    <div className="mobile-album-masonry">
+    <div ref={galleryRef} className="mobile-album-masonry">
       <div className="mobile-album-masonry__grid" role="group" aria-label={t("Gallery")}>
-        <AnimatePresence initial={false} mode="popLayout">
-          {tiles.map(({ item, fullRow, column, row, rowSpan }) => {
+        <AnimatePresence mode="popLayout">
+          {tiles.map(({ item, fullRow, column, row, rowSpan }, index) => {
             const src = mediaPreviewUrl(item.id);
+            const enterFromSide = animate && active && index < entranceTileCount;
+            const fromLeft = fullRow ? index % 2 === 0 : column === 0;
+            const entranceX = `${fromLeft ? "-" : ""}${fullRow ? 36 : 72}%`;
             return (
               <motion.div key={item.id} className="mobile-album-masonry__tile" data-full-row={fullRow || undefined}
                 style={{ gridColumn: `${column + 1} / span ${fullRow ? 2 : 1}`, gridRow: `${row} / span ${rowSpan}` }}
@@ -75,8 +92,11 @@ export function MobileAlbumMasonryGallery({ albumId, mediaCount, active }: {
                 exit={animate ? { opacity: 0, pointerEvents: "none" } : undefined}
                 transition={animate ? { duration: .24, ease: "easeOut" } : { duration: 0 }}>
                 <motion.div className="mobile-album-masonry__content"
-                  initial={{ opacity: animate ? 0 : 1 }} animate={{ opacity: 1 }}
-                  transition={animate ? { duration: .24, ease: "easeOut" } : { duration: 0 }}>
+                  initial={enterFromSide ? { opacity: 0, x: entranceX, y: 16 } : animate && active && { opacity: 0 }}
+                  animate={{ opacity: 1, x: "0%", y: 0 }}
+                  transition={enterFromSide
+                    ? { duration: .48, delay: index * galleryEntranceStagger, ease: galleryEntranceEase }
+                    : { duration: animate && active ? .24 : 0, ease: "easeOut" }}>
                 <button type="button" className="mobile-album-masonry__open"
                   aria-label={item.originalFilename} aria-haspopup="dialog" onClick={() => setPreviewId(item.id)}>
                   {failedPreviews[item.id] === src ? (
@@ -100,11 +120,15 @@ export function MobileAlbumMasonryGallery({ albumId, mediaCount, active }: {
           })}
         </AnimatePresence>
       </div>
-      {empty ? <EmptyState title={t("No media yet")} />
+      {empty || noMatchingMedia ? <EmptyState title={t(empty || !mediaKind ? "No media yet" : mediaKind === "video" ? "No videos in this album" : "No images in this album")}
+        hint={t(empty || !mediaKind ? "Images and videos added to this album will appear here."
+          : mediaKind === "video" ? "Videos added to this album will appear here."
+          : mediaKind === "image" ? "Images added to this album will appear here."
+            : "Images and videos added to this album will appear here.")} />
         : query.isPending && !media.length ? <Spinner label={t("Loading media...")} />
         : query.isError && !query.data ? (
           <ErrorState message={t("Could not load media.")} onRetry={() => void query.refetch()} />
-        ) : !media.length ? <EmptyState title={t("No media yet")} /> : null}
+        ) : null}
       {!empty && canLoadMore && <div ref={sentinel} className="mobile-album-masonry__sentinel" aria-hidden="true" />}
       {!empty && query.isFetchingNextPage && <Spinner label={t("Loading media...")} />}
       {!empty && isFetchNextPageError && (

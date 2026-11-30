@@ -8,7 +8,7 @@ export const useAnimationStore = create<{
   iconsEnabled: boolean;
   setIconsEnabled: (enabled: boolean) => void;
 }>((set) => ({
-  enabled: window.localStorage.getItem(storageKey) === "true",
+  enabled: window.localStorage.getItem(storageKey) !== "false",
   iconsEnabled: true,
   setEnabled: (enabled) => {
     window.localStorage.setItem(storageKey, String(enabled));

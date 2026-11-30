@@ -4,6 +4,7 @@ import { TOMTOM_LANGUAGE, TOMTOM_ORIGIN, tomTomKey } from "./tomTomConfig";
 export interface LocationSearchResult extends HomeLocation {
   id: string;
   placeName: string;
+  classificationCodes?: string[];
 }
 
 const SEARCH_ERROR = "Could not search locations. Check your connection and try again.";
@@ -22,14 +23,22 @@ function parseResult(value: unknown): LocationSearchResult {
     || typeof longitude !== "number" || !Number.isFinite(longitude) || longitude < -180 || longitude > 180)
     throw new Error(INVALID_RESPONSE);
 
+  const poi = isRecord(value.poi) ? value.poi : undefined;
+  const classificationCodes = Array.isArray(poi?.classifications)
+    ? poi.classifications.flatMap((item: unknown) =>
+        isRecord(item) && typeof item.code === "string" && item.code.trim() ? [item.code.trim()] : [])
+    : [];
   const address = [
-    isRecord(value.poi) ? value.poi.name : undefined,
+    poi?.name,
     value.address.freeformAddress,
   ].filter((part): part is string => typeof part === "string" && !!part.trim());
   const placeName = [...new Set(address)].join(", ");
   if (!placeName) throw new Error(INVALID_RESPONSE);
 
-  return { id: value.id, latitude, longitude, placeName };
+  return {
+    id: value.id, latitude, longitude, placeName,
+    ...(classificationCodes.length > 0 && { classificationCodes }),
+  };
 }
 
 export async function searchLocations(query: string, signal?: AbortSignal): Promise<LocationSearchResult[]> {

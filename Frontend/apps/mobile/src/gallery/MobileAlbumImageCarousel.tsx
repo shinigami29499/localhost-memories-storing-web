@@ -6,6 +6,7 @@ import { IconButton } from "@/components/ui";
 import { LoadingImage } from "@/components/ui/LoadingImage";
 import { useLocale } from "@/context/LocaleContext";
 import { useInfiniteAlbumMedia } from "@/features/albums/hooks/useAlbums";
+import { useDelayedPlaceholder } from "@/hooks/useDelayedPlaceholder";
 import { useAnimationStore } from "@/store/animationStore";
 import { mediaPreviewUrl, mediaUrl } from "@/utils/media";
 import { MobileMediaPreviewDialog } from "./MobileMediaPreviewDialog";
@@ -19,6 +20,7 @@ export function MobileAlbumImageCarousel({ albumId, mediaCount }: { albumId: str
   const { t } = useLocale();
   const motionEnabled = useAnimationStore((state) => state.enabled);
   const query = useInfiniteAlbumMedia(albumId, 20, mediaCount !== 0);
+  const showLoading = useDelayedPlaceholder(mediaCount !== 0 && query.isPending, albumId);
   const media = query.data?.pages.flatMap((page) => page.items) ?? [];
   const total = query.data?.pages[0]?.total ?? mediaCount ?? 0;
   const track = useRef<HTMLDivElement>(null);
@@ -135,7 +137,7 @@ export function MobileAlbumImageCarousel({ albumId, mediaCount }: { albumId: str
   if (!media.length) {
     return <div className="mobile-album-carousel__empty">
       <ImageIcon size={24} aria-hidden="true" />
-      {mediaCount !== 0 && query.isPending ? t("Loading media...") : t("No cover available")}
+      {mediaCount !== 0 && query.isPending ? showLoading ? t("Loading media...") : null : t("No cover available")}
       {query.isError && <button type="button" className="btn btn--secondary"
         onClick={() => void query.refetch()}>{t("Try again")}</button>}
     </div>;

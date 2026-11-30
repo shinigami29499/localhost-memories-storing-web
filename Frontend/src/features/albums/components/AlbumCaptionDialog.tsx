@@ -13,11 +13,11 @@ export function AlbumCaptionDialog(props: AlbumCaptionDialogProps) {
         <Dialog.Viewport className="confirmation-dialog-viewport">
           <Dialog.Popup className="confirmation-dialog album-caption-dialog">
             <header className="album-caption-dialog__header">
-              <Dialog.Title className="album-caption-dialog__title">{t("Album caption")}</Dialog.Title>
+              <Dialog.Title className="album-caption-dialog__title">{t("Description")}</Dialog.Title>
             </header>
             <div className="album-caption-dialog__content">
               <label className="album-caption-dialog__field">
-                <span className="sr-only">{t("Album caption")}</span>
+                <span className="sr-only">{t("Description")}</span>
                 <textarea
                   value={caption}
                   onChange={(event) => setCaption(event.target.value)}

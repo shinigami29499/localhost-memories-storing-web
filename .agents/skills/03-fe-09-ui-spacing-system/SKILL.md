@@ -18,7 +18,7 @@ Use this skill as the primary project guidance for spacing and grouping alongsid
 ## Typography baseline
 
 - Use `1rem` (16px at the default root size) for standalone body copy.
-- Use the [frontend UI standard](../../../Instructions/frontend-ui-standard.md) for paired mobile text. Set titles to 18px bold and supporting text to 13px. Reuse the mobile item typography tokens for account labels, directory rows, card bylines, and empty states. Compact bottom-navigation labels keep their own scale.
+- Use the shared item typography tokens from the [frontend UI standard](../../../Instructions/frontend-ui-standard.md) for paired titles and supporting text on desktop and mobile. Compact bottom-navigation labels keep their own scale.
 - Keep existing font sizes as authored. Change or reduce an established size only when the user requests it.
 
 ## Workflow

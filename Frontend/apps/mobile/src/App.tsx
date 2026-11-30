@@ -78,28 +78,31 @@ const routes: RouteObject[] = [
           { path: "/notifications", ...uiRoute("MobileNotificationsPage.tsx", () => import("./MobileNotificationsPage").then((module) => module.MobileNotificationsPage)) },
           { path: "/notifications/settings", element: <Navigate replace to="/notifications" /> },
           {
+            id: "mobile-gallery",
             element: <MobileGalleryLayout />,
+            loader: albumsRoute.loader,
+            shouldRevalidate: () => false,
             children: [
-              { path: "/album", ...albumsRoute },
+              { path: "/album", element: null },
+              {
+                path: "/album/:albumId",
+                ...albumDetailRoute,
+                loader: async (args) => {
+                  const { albumId } = args.params;
+                  const prepareHeading = albumId && /^\/album\/?$/.test(window.location.pathname)
+                    && typeof document.startViewTransition === "function" && useAuthStore.getState().accessToken
+                    && useAnimationStore.getState().enabled
+                    && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                  const [component] = await Promise.all([
+                    albumDetailRoute.loader(args),
+                    prepareHeading && queryClient.prefetchQuery({
+                      queryKey: albumKeys.detail(albumId), queryFn: () => albumService.get(albumId), retry: false,
+                    }),
+                  ]);
+                  return component;
+                },
+              },
             ],
-          },
-          {
-            path: "/album/:albumId",
-            ...albumDetailRoute,
-            loader: async (args) => {
-              const { albumId } = args.params;
-              const prepareHeading = albumId && /^\/album\/?$/.test(window.location.pathname)
-                && typeof document.startViewTransition === "function" && useAuthStore.getState().accessToken
-                && useAnimationStore.getState().enabled
-                && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-              const [component] = await Promise.all([
-                albumDetailRoute.loader(args),
-                prepareHeading && queryClient.prefetchQuery({
-                  queryKey: albumKeys.detail(albumId), queryFn: () => albumService.get(albumId), retry: false,
-                }),
-              ]);
-              return component;
-            },
           },
           { path: "/gallery", element: <Navigate replace to="/album" /> },
           { path: "/gallery/album", element: <Navigate replace to="/album" /> },
@@ -117,7 +120,6 @@ const routes: RouteObject[] = [
           { path: "/albums/:albumId", element: <LegacyAlbumRedirect /> },
           { path: "/saved", element: <LegacyAlbumRedirect /> },
           { path: "/saved/:albumId", element: <LegacyAlbumRedirect /> },
-          { path: "/upload", ...uiRoute("MobileUploadPage.tsx", () => import("./uploads/MobileUploadPage").then((module) => module.MobileUploadPage)) },
           { path: "/location/travel", ...uiRoute("MobileTravelPage.tsx", () => import("./places/MobileTravelPage").then((module) => module.MobileTravelPage)) },
           {
             element: <MobileSearchLayout />,
@@ -139,10 +141,7 @@ const routes: RouteObject[] = [
           { path: "/location/place", element: <LegacyLocationRedirect /> },
           { path: "/profile", ...uiRoute("MobileProfilePage.tsx", () => import("./MobileProfilePage").then((module) => module.ProfilePage)) },
           { path: "/setting", ...uiRoute("MobileSettingsPage.tsx", () => import("./settings/MobileSettingsPage").then((module) => module.SettingsPage)) },
-          { path: "/uploads", element: <Navigate replace to="/upload" /> },
           { path: "/settings", element: <Navigate replace to="/setting" /> },
-          { path: "/sync/upload", element: <Navigate replace to="/upload" /> },
-          { path: "/uploads/new", element: <Navigate replace to="/upload" /> },
           { path: "/locations", element: <Navigate replace to="/location/travel" /> },
           { path: "/food", element: <Navigate replace to="/location" /> },
           { path: "/location/food", element: <Navigate replace to="/location" /> },

@@ -4,12 +4,14 @@ import { mediaPreviewUrl } from "../../../utils/media";
 import { PhotoPicker } from "../../media/components/PhotoPicker";
 import { PlaceDialog } from "../../place/components/PlaceDialog";
 import { ALBUM_NAME_MAX_LENGTH } from "../types";
+import { useDelayedPlaceholder } from "../../../hooks/useDelayedPlaceholder";
 
 import { useAlbumFormDialog,type AlbumFormDialogProps } from "./useAlbumFormDialog";
 
 export function AlbumFormDialog(props: AlbumFormDialogProps) {
   const { album, onDelete } = props;
-  const { t, language, editing, name, setName, isPublic, setIsPublic, previewMediaId, setPreviewMediaId, displayedPreviewId, isPhotoPickerOpen, setIsPhotoPickerOpen, busy, confirmingDelete, setConfirmingDelete, closeDialog, registerDraft, retainDrafts, selectedImage, submit, confirmDelete } = useAlbumFormDialog(props);
+  const { t, language, editing, name, setName, previewMediaId, setPreviewMediaId, displayedPreviewId, isPhotoPickerOpen, setIsPhotoPickerOpen, busy, confirmingDelete, setConfirmingDelete, closeDialog, registerDraft, retainDrafts, selectedImage, submit, confirmDelete } = useAlbumFormDialog(props);
+  const showSelectedImageLoading = useDelayedPlaceholder(Boolean(previewMediaId && selectedImage.isPending), previewMediaId ?? undefined);
   return (
     <PlaceDialog title={t(editing ? "Edit album" : "New album")} onClose={closeDialog} closeDisabled={busy || isPhotoPickerOpen} className="album-dialog"
       subtitle={album ? t("by {owner}", { owner: album.owner.username }) : undefined}
@@ -32,17 +34,10 @@ export function AlbumFormDialog(props: AlbumFormDialogProps) {
               </Button>
               <small className="album-form__hint">
                 {previewMediaId ? selectedImage.isError ? t("Could not load media.")
-                  : selectedImage.data?.originalFilename ?? t("Loading images...") : t("Default (first image)")}
+                  : selectedImage.data?.originalFilename ?? (showSelectedImageLoading ? t("Loading images...") : "") : t("Default (first image)")}
               </small>
             </div>
           ) : null}
-          <label className="album-form__toggle">
-            <input type="checkbox" checked={isPublic} onChange={(event) => setIsPublic(event.target.checked)} />
-            <span>
-              <strong>{t("Public album")}</strong>
-              <small>{t("Anyone signed in can view a public album. Private albums are only visible to you.")}</small>
-            </span>
-          </label>
         </fieldset>
         <footer className="place__form-actions">
           <div className="place__form-actions-primary dialog-actions">

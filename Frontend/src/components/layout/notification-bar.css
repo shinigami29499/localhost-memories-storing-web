@@ -24,7 +24,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 0.72rem;
+  font-size: 0.81rem;
   font-weight: 700;
   letter-spacing: 0.03em;
   cursor: pointer;
@@ -49,7 +49,7 @@
   border-radius: 999px;
   background: #6A3F36;
   color: #F4F3EE;
-  font-size: 0.65rem;
+  font-size: 0.73125rem;
   font-weight: 700;
   line-height: 1;
 }
@@ -99,7 +99,7 @@
 .notification-bar__panel h2 {
   margin: 0;
   color: var(--text-strong);
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 650;
 }
 
@@ -107,11 +107,11 @@
   margin: 0;
   padding: 16px;
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: 0.984375rem;
 }
 
 .notification-bar__connection {
-  font-size: 0.75rem !important;
+  font-size: 0.84375rem !important;
 }
 
 .notification-bar__list {
@@ -142,21 +142,21 @@
 
 .notification-bar__message {
   color: var(--text-strong);
-  font-size: 0.875rem;
+  font-size: 0.984375rem;
   overflow-wrap: anywhere;
 }
 
 .notification-bar__caption {
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .notification-bar__item time {
   color: var(--text-muted);
-  font-size: 0.7rem;
+  font-size: 0.7875rem;
 }
 
 .notification-bar__retry {

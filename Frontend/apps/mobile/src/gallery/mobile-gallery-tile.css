@@ -8,7 +8,7 @@
   bottom: 5px;
   color: var(--text-strong);
   display: inline-flex;
-  font-size: 0.75rem;
+  font-size: 0.84375rem;
   font-variant-numeric: tabular-nums;
   height: calc(1lh + 10px);
   justify-content: center;
@@ -34,16 +34,16 @@
 }
 
 .gallery-tile__title, .gallery-tile__author { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gallery-tile__title { font-size: 0.75rem; font-weight: 400; line-height: 1.25; }
+.gallery-tile__title { font-size: 0.84375rem; font-weight: 400; line-height: 1.25; }
 .gallery-tile__time { font-size: 0.9em; font-weight: 400; }
-.gallery-tile__author { font-size: 0.675rem; line-height: 1.2; }
+.gallery-tile__author { font-size: 0.759375rem; line-height: 1.2; }
 
 @media (max-width: 767px) {
   .gallery-tile { aspect-ratio: 3 / 3.95; }
   .gallery-tile__info { top: calc(100% * 3 / 3.95); padding: 0 5%; }
   .gallery-tile__title, .gallery-tile__author { flex-shrink: 0; }
-  .gallery-tile__title { font-size: 0.75rem; line-height: 1.2; }
-  .gallery-tile__author { font-size: 0.675rem; }
-  .gallery-tile__badge { font-size: clamp(0.625rem, 5.5cqw, 0.75rem); line-height: 1.2; transform: scale(0.8); transform-origin: bottom right; }
+  .gallery-tile__title { font-size: 0.84375rem; line-height: 1.2; }
+  .gallery-tile__author { font-size: 0.759375rem; }
+  .gallery-tile__badge { font-size: clamp(0.703125rem, 6.1875cqw, 0.84375rem); line-height: 1.2; transform: scale(0.8); transform-origin: bottom right; }
 }
 

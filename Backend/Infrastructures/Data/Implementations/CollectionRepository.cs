@@ -20,9 +20,8 @@ public sealed class CollectionRepository(ApplicationDbContext db) : ICollectionR
         IQueryable<Collection> query = scope switch
         {
             "mine" => db.Collections.AsNoTracking().Where(collection => collection.OwnerId == viewerId),
-            "public" => db.Collections.AsNoTracking().Where(collection => collection.IsPublic && collection.OwnerId != viewerId),
-            "feed" => db.Collections.AsNoTracking().Where(collection => collection.IsPublic || collection.OwnerId == viewerId),
-            "all" => db.Collections.AsNoTracking(),
+            "public" => db.Collections.AsNoTracking().Where(collection => collection.OwnerId != viewerId),
+            "feed" or "all" => db.Collections.AsNoTracking(),
             _ => throw new ArgumentOutOfRangeException(nameof(scope)),
         };
         if (!string.IsNullOrWhiteSpace(search))
@@ -39,6 +38,16 @@ public sealed class CollectionRepository(ApplicationDbContext db) : ICollectionR
                 .ThenByDescending(collection => collection.Id).Take(limit + 1), mediaId, viewerId)
             .ToListAsync(cancellationToken);
     }
+
+    public Task<int> CountFeedCollectionsForDateAsync(
+        DateOnly albumDate, DateTime dayStartUtc, DateTime dayEndUtc,
+        CancellationToken cancellationToken = default)
+        => db.Collections.AsNoTracking()
+            .Where(collection => collection.AlbumDate == albumDate
+                || (collection.AlbumDate == null
+                    && collection.CreatedAt >= dayStartUtc
+                    && collection.CreatedAt < dayEndUtc))
+            .CountAsync(cancellationToken);
 
     public async Task<IReadOnlyList<(Guid MediaId, Guid AlbumId)>> GetOwnedMembershipAsync(
         Guid ownerId, IReadOnlyCollection<Guid> mediaIds, CancellationToken cancellationToken = default)
@@ -67,7 +76,7 @@ public sealed class CollectionRepository(ApplicationDbContext db) : ICollectionR
         Guid excludedOwnerId, Guid? mediaId, CancellationToken cancellationToken = default)
         => await Project(
                 db.Collections.AsNoTracking()
-                    .Where(collection => collection.IsPublic && collection.OwnerId != excludedOwnerId)
+                    .Where(collection => collection.OwnerId != excludedOwnerId)
                     .OrderByDescending(collection => collection.CreatedAt)
                     .ThenByDescending(collection => collection.Id),
                 mediaId, excludedOwnerId)
@@ -92,10 +101,8 @@ public sealed class CollectionRepository(ApplicationDbContext db) : ICollectionR
         => db.Collections.FirstOrDefaultAsync(collection => collection.Id == collectionId, cancellationToken);
 
     public Task<Collection?> FindUploadDestinationAsync(
-        Guid collectionId, Guid contributorId, CancellationToken cancellationToken = default)
-        => db.Collections.AsNoTracking().FirstOrDefaultAsync(collection =>
-            collection.Id == collectionId && (collection.IsPublic || collection.OwnerId == contributorId),
-            cancellationToken);
+        Guid collectionId, CancellationToken cancellationToken = default)
+        => db.Collections.AsNoTracking().FirstOrDefaultAsync(collection => collection.Id == collectionId, cancellationToken);
 
     public async Task<CollectionFavorite?> FindCollectionFavoriteAsync(
         Guid userId, Guid collectionId, bool includeDeleted, CancellationToken cancellationToken = default)
@@ -207,6 +214,20 @@ public sealed class CollectionRepository(ApplicationDbContext db) : ICollectionR
 
     public void AddCollectionFavorite(CollectionFavorite favorite) => db.CollectionFavorites.Add(favorite);
 
+    public void AddCollectionLocationRequest(CollectionLocationRequest request)
+        => db.CollectionLocationRequests.Add(request);
+
+    public async Task<IReadOnlyList<Services.Responses.Collections.CollectionLocationRequestResponse>> GetLocationRequestsAsync(
+        Guid ownerId, int limit, CancellationToken cancellationToken = default)
+        => await db.CollectionLocationRequests.AsNoTracking()
+            .Where(request => request.Collection.OwnerId == ownerId && request.RequesterId != ownerId)
+            .OrderByDescending(request => request.CreatedAt)
+            .Take(limit)
+            .Select(request => new Services.Responses.Collections.CollectionLocationRequestResponse(
+                request.Id, request.CollectionId, request.Collection.Name, ownerId,
+                request.RequesterId, request.Requester.Username, request.CreatedAt))
+            .ToListAsync(cancellationToken);
+
     // Custom previews may come from library media or the shared preview pool.
     private IQueryable<CollectionSource> Project(
         IQueryable<Collection> query, Guid? mediaId, Guid? viewerId)
@@ -232,6 +253,11 @@ public sealed class CollectionRepository(ApplicationDbContext db) : ICollectionR
             viewerId.HasValue && db.CollectionFavorites.Any(favorite =>
                 favorite.CollectionId == collection.Id && favorite.UserId == viewerId.Value))
         {
+            CustomBannerMediaId = collection.BannerMediaFileId != null
+                && collection.BannerMediaFile != null
+                && collection.BannerMediaFile.MediaKind == MediaKinds.Image
+                && collection.BannerMediaFile.DeletedAt == null
+                ? collection.BannerMediaFileId : null,
             ImageCount = collection.MediaItems.Count(item => item.MediaFile.DeletedAt == null && item.MediaFile.MediaKind == MediaKinds.Image),
             VideoCount = collection.MediaItems.Count(item => item.MediaFile.DeletedAt == null && item.MediaFile.MediaKind == MediaKinds.Video),
             Contributors = db.Users

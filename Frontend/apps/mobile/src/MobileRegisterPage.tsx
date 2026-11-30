@@ -41,7 +41,7 @@ export function RegisterPage() {
       showToast.success(t("Account created successfully"));
       setCreated(true);
     } catch (error) {
-      showToast.error(error instanceof Error ? error.message : t("Registration failed."));
+      showToast.error(error instanceof Error ? t(error.message) : t("Registration failed."));
     } finally {
       pending.current = false;
       setBusy(false);

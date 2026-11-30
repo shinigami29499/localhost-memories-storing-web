@@ -7,6 +7,7 @@ export interface Album {
   id: string;
   name: string;
   caption: string;
+  /** Legacy API field. Album access no longer depends on this value. */
   isPublic: boolean;
   owner: { id: string; username: string; avatarSeed?: string | null };
   contributors?: { id: string; username: string; avatarSeed?: string | null }[];
@@ -18,21 +19,36 @@ export interface Album {
   previewMediaId: string | null;
   previewIsFavorited: boolean;
   customPreviewMediaId: string | null;
+  bannerMediaId?: string | null;
+  customBannerMediaId?: string | null;
   containsMedia: boolean;
   createdAt: string;
   albumDate?: string | null;
+  location?: { latitude: number; longitude: number } | null;
+}
+
+export interface AlbumLocationRequestEvent {
+  eventId: string;
+  albumId: string;
+  albumName: string;
+  ownerId: string;
+  actorId: string;
+  username: string;
+  type: "location-request";
+  created: false;
+  createdAt: string;
 }
 
 export interface CreateAlbumInput {
   name: string;
-  isPublic?: boolean;
   caption?: string;
   albumDate?: string;
 }
 
 export interface UpdateAlbumInput {
   name: string;
-  isPublic: boolean;
   previewMediaId: string | null;
+  banner?: { mediaId: string | null };
   caption?: string;
+  location?: { latitude: number; longitude: number };
 }

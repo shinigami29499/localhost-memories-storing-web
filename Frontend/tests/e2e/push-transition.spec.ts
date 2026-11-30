@@ -60,6 +60,58 @@ test("page push captures outgoing page and cleans up after rapid swaps", async (
   await expect(exit).toHaveCount(0);
 });
 
+for (const width of [390, 1280]) test(`album to locations navigation plays a page push at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await page.addInitScript(() => {
+    localStorage.setItem("shinigacim-auth", JSON.stringify({ state: { user: { id: "me", username: "viewer", role: "admin", status: "active", createdAt: "2026-01-01" }, accessToken: "test", refreshToken: "test" }, version: 0 }));
+  });
+  await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/library/album/page") return route.fulfill({ json: { items: [], hasMore: false } });
+    if (path === "/api/place/home-location") return route.fulfill({ json: null });
+    if (path.endsWith("/page") && path.startsWith("/api/place/")) {
+      return route.fulfill({ json: { items: [], page: 1, limit: 20, total: 0 } });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.route("**/hubs/**", (route) => route.abort());
+  await page.goto("/album");
+  await expect(page.locator(".gallery-layout")).toBeVisible();
+  await expect(page.getByText("No albums yet", { exact: true })).toBeVisible();
+  const content = page.locator("#main-content");
+  const initialBounds = await content.boundingBox();
+  await page.evaluate(() => {
+    const original = Element.prototype.animate;
+    Element.prototype.animate = function (...args) {
+      if (this.id === "main-content" && Array.isArray(args[0])
+        && args[0].some((frame) => frame.transform === "translateX(100%)")) {
+        this.setAttribute("data-test-push-started", "true");
+        if (typeof args[1] === "object" && args[1]) args[1] = { ...args[1], duration: 1500 };
+      }
+      return original.apply(this, args);
+    };
+  });
+  await page.getByRole("link", { name: "Locations", exact: true }).click();
+  const exit = page.locator('[data-push-transition="exit"]');
+  await expect(page).toHaveURL(/\/location$/);
+  await expect(exit).toHaveCount(1);
+  await expect(exit.locator(".gallery-layout")).toBeAttached();
+  const header = page.locator(".app-topbar__title");
+  await expect(header.locator('[data-slot="swapping-text-in"]').first()).toBeVisible();
+  await expect.poll(() => header.evaluate((element) =>
+    element.getAnimations({ subtree: true }).filter((animation) => animation.playState === "running").length,
+  )).toBeGreaterThan(0);
+  await expect(content).toHaveAttribute("data-test-push-started", "true");
+  await expect(content.locator(".place")).toBeVisible();
+  await expect.poll(() => content.evaluate((element) => {
+    const animation = element.getAnimations().find((candidate) => candidate.effect?.getTiming().duration === 1500);
+    return typeof animation?.currentTime === "number" ? animation.currentTime : 0;
+  })).toBeGreaterThan(300);
+  const animatedBounds = await content.boundingBox();
+  expect(animatedBounds!.x).toBeGreaterThan(initialBounds!.x + 1);
+  expect(animatedBounds!.x).toBeLessThan(initialBounds!.x + initialBounds!.width - 1);
+});
+
 test("reduced motion avoids push snapshots", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await setup(page);

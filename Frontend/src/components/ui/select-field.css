@@ -1,17 +1,17 @@
-.select-field { display: grid; gap: 4px; min-width: 0; font-size: .875rem; }
+.select-field { display: grid; gap: 4px; min-width: 0; font-size: 0.984375rem; }
 .select-field__trigger {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
   width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
+  min-height: 49.5px;
+  padding: 9px 13.5px;
   border: 1px solid var(--border-control);
   background: var(--surface-raised);
   color: var(--text-strong);
   font: inherit;
-  font-size: 1rem;
+  font-size: 1.125rem;
   text-align: left;
   cursor: pointer;
 }
@@ -33,7 +33,7 @@
   background: var(--surface-raised);
   box-shadow: var(--shadow-lg);
   color: var(--text-strong);
-  font-size: .875rem;
+  font-size: 0.984375rem;
 }
 .select-field__list { display: flex; flex-direction: column; gap: 2px; }
 .select-field__item {

@@ -49,7 +49,7 @@ export function UsersPage() {
   const headerActions = document.getElementById("page-header-actions");
   const searchForm = (
     <form className={`place__search-bar${isMobile ? "" : " place__search-bar--header"}`} role="search" onSubmit={(event) => event.preventDefault()}>
-      <input type="search" aria-label={t("Search users")} placeholder={t("Search users")} value={search} maxLength={120} onChange={(event) => setSearch(event.target.value)} />
+      <input type="search" aria-label={t("Search users")} placeholder={t("Search...")} value={search} maxLength={120} onChange={(event) => setSearch(event.target.value)} />
       {search && <><span className="place__search-divider" aria-hidden="true" /><button type="button" className="place__search-clear" aria-label={t("Clear search")} onClick={() => setSearch("")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" /></svg></button></>}
       <AnimateIcon animateOnHover animateOnTap={false} completeOnStop asChild><span className="place__search-icon" aria-hidden="true"><Search size={22} /></span></AnimateIcon>
     </form>

@@ -13,4 +13,6 @@ The entry point prepares UI resources and registered modules before the router s
 
 The User directory uses `/user`, `/user/pending`, and `/user/blocked`. Legacy `/users` paths and `/admin/users` replace the current history entry and preserve query strings, fragments, and navigation state.
 
+The gallery layout route loads the album list module so dated detail entries can rebuild their backdrop after reload or re-entry.
+
 The Place and User routes share `layout/MobileSearchLayout.tsx`, preserving one search control during navigation. The shared layout hides the control on map and history routes.

@@ -4,12 +4,14 @@ import { useProfileData } from "@/features/users/hooks/useProfileData";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { ErrorState } from "@/components/ui/Status";
 import { PageDataPlaceholder } from "@/components/ui/PageDataPlaceholder";
+import { useDelayedPlaceholder } from "@/hooks/useDelayedPlaceholder";
 import { MobileAvatarPicker, MobileAvatarPickerPlaceholder } from "./MobileAvatarPicker";
 import "./mobile-profile.css";
 
 export function ProfilePage() {
   const { language, t } = useLocale();
   const { user, profile, albums, mediaCounts } = useProfileData();
+  const showAvatarPlaceholder = useDelayedPlaceholder(profile.isPending, user?.id);
 
   if (!user) {
     return <main className="mobile-profile"><p role="status">{t("Profile unavailable.")}</p></main>;
@@ -55,7 +57,7 @@ export function ProfilePage() {
             {t("Choose an avatar, then save your changes.")}
           </p>
         )}
-        {profile.isPending && <MobileAvatarPickerPlaceholder label={t("Loading...")} />}
+        {showAvatarPlaceholder && <MobileAvatarPickerPlaceholder label={t("Loading...")} />}
         {profile.isSuccess && (
           <MobileAvatarPicker key={user.id} user={profile.data} headingId="mobile-profile-avatar" hintId="mobile-profile-avatar-hint" />
         )}

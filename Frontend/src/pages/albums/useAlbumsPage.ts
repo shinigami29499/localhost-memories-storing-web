@@ -8,11 +8,12 @@ import { albumService } from "../../features/albums/services/albumService";
 import type { Album } from "../../features/albums/types";
 import { ApiError } from "../../services/api";
 
-export function useAlbumsPage({ onAlbumCreated, listLocationKey, rememberSelection, initialDate }: {
+export function useAlbumsPage({ onAlbumCreated, listLocationKey, rememberSelection, initialDate, initialAlbumId }: {
   onAlbumCreated?: (albumId: string) => void;
   listLocationKey?: string;
   rememberSelection?: boolean;
   initialDate?: string;
+  initialAlbumId?: string;
 } = {}) {
   const { t } = useLocale();
   const navigate = useNavigate();
@@ -21,7 +22,7 @@ export function useAlbumsPage({ onAlbumCreated, listLocationKey, rememberSelecti
   const [creating, setCreating] = useState(false);
   const [favoriteBusyAlbumId, setFavoriteBusyAlbumId] = useState<string | null>(null);
   const favoritePending = useRef(false);
-  const [position, setPosition] = useState(() => readAlbumPosition(storageKey, initialDate));
+  const [position, setPosition] = useState(() => readAlbumPosition(storageKey, initialDate, initialAlbumId));
   const { date: selectedDate } = position;
   const selectedDateKey = format(selectedDate, "yyyy-MM-dd");
   const today = new Date();
@@ -46,10 +47,10 @@ export function useAlbumsPage({ onAlbumCreated, listLocationKey, rememberSelecti
   const items = useMemo(() => albumsByDate.get(selectedDateKey) ?? [], [albumsByDate, selectedDateKey]);
   const matchingIndex = position.albumId ? items.findIndex((album) => album.id === position.albumId) : -1;
   const albumIndex = matchingIndex >= 0 ? matchingIndex : Math.max(0, Math.min(position.index, items.length - 1));
-  const selectDate = (date: Date) => {
-    if (isSameDay(date, selectedDate)) return;
-    if (rememberSelection) rememberPosition(format(date, "yyyy-MM-dd"), 0);
-    setPosition({ date, index: 0 });
+  const selectDate = (date: Date, albumId?: string) => {
+    if (isSameDay(date, selectedDate) && !albumId) return;
+    if (rememberSelection) rememberPosition(format(date, "yyyy-MM-dd"), 0, albumId);
+    setPosition({ date, index: 0, albumId });
   };
   const selectAlbumIndex = (index: number) => {
     const albumId = items[index]?.id;
@@ -64,8 +65,8 @@ export function useAlbumsPage({ onAlbumCreated, listLocationKey, rememberSelecti
     }
   };
   const rememberOpenedAlbum = (index: number) => rememberPosition(selectedDateKey, index, items[index]?.id);
-  const createAlbum = async ({ name, isPublic }: { name: string; isPublic?: boolean }, albumDate = selectedDateKey) => {
-    const created = await albumService.create({ name, isPublic, albumDate });
+  const createAlbum = async ({ name }: { name: string }, albumDate = selectedDateKey) => {
+    const created = await albumService.create({ name, albumDate });
     await invalidate();
     return () => {
       rememberPosition(albumDayKey(created) ?? albumDate, 0, created.id);
@@ -92,13 +93,13 @@ export function useAlbumsPage({ onAlbumCreated, listLocationKey, rememberSelecti
     selectAlbumIndex, rememberOpenedAlbum, createAlbum, favoriteBusyAlbumId, toggleFavorite };
 }
 
-function albumDayKey(album: Album): string | undefined {
+export function albumDayKey(album: Album): string | undefined {
   if (album.albumDate) return album.albumDate;
   const createdAt = new Date(album.createdAt);
   return isValid(createdAt) ? format(createdAt, "yyyy-MM-dd") : undefined;
 }
 
-function readAlbumPosition(key: string, initialDate?: string): { date: Date; index: number; albumId?: string } {
+function readAlbumPosition(key: string, initialDate?: string, initialAlbumId?: string): { date: Date; index: number; albumId?: string } {
   try {
     const saved = JSON.parse(sessionStorage.getItem(key) ?? "null");
     if (typeof saved?.date === "string") {
@@ -115,5 +116,5 @@ function readAlbumPosition(key: string, initialDate?: string): { date: Date; ind
     // Ignore unavailable storage or malformed history data.
   }
   const date = initialDate ? parseISO(initialDate) : new Date();
-  return { date: isValid(date) && !isFuture(date) ? date : new Date(), index: 0 };
+  return { date: isValid(date) && !isFuture(date) ? date : new Date(), index: 0, albumId: initialAlbumId };
 }

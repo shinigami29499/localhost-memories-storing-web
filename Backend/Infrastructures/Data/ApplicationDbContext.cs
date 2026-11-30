@@ -21,6 +21,7 @@ public class ApplicationDbContext(
     public DbSet<Collection> Collections => Set<Collection>();
     public DbSet<CollectionMedia> CollectionMedia => Set<CollectionMedia>();
     public DbSet<CollectionFavorite> CollectionFavorites => Set<CollectionFavorite>();
+    public DbSet<CollectionLocationRequest> CollectionLocationRequests => Set<CollectionLocationRequest>();
     public DbSet<MediaFavorite> MediaFavorites => Set<MediaFavorite>();
     public DbSet<Place> Places => Set<Place>();
     public DbSet<PlaceMedia> PlaceMedia => Set<PlaceMedia>();
@@ -176,9 +177,15 @@ public class ApplicationDbContext(
                 .HasForeignKey(c => c.PreviewMediaFileId)
                 .OnDelete(DeleteBehavior.NoAction);
 
+            entity.HasOne(c => c.BannerMediaFile)
+                .WithMany()
+                .HasForeignKey(c => c.BannerMediaFileId)
+                .OnDelete(DeleteBehavior.NoAction);
+
             entity.HasIndex(c => new { c.OwnerId, c.CreatedAt });
             entity.HasIndex(c => new { c.IsPublic, c.CreatedAt });
             entity.HasIndex(c => c.PreviewMediaFileId);
+            entity.HasIndex(c => c.BannerMediaFileId);
 
             entity.HasQueryFilter(c => c.DeletedAt == null);
         });
@@ -223,6 +230,24 @@ public class ApplicationDbContext(
             entity.HasIndex(favorite => new { favorite.UserId, favorite.CreatedAt });
 
             entity.HasQueryFilter(favorite => favorite.DeletedAt == null);
+        });
+
+        modelBuilder.Entity<CollectionLocationRequest>(entity =>
+        {
+            entity.HasOne(request => request.Collection)
+                .WithMany()
+                .HasForeignKey(request => request.CollectionId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(request => request.Requester)
+                .WithMany()
+                .HasForeignKey(request => request.RequesterId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasIndex(request => new { request.CollectionId, request.CreatedAt });
+            entity.HasIndex(request => request.RequesterId);
+
+            entity.HasQueryFilter(request => request.DeletedAt == null);
         });
 
         modelBuilder.Entity<MediaFavorite>(entity =>

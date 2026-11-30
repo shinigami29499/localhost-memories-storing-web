@@ -5,6 +5,7 @@ import { HighlightItem } from "@animate-ui/react/primitives/effects/highlight";
 import { AnimateIcon } from "../../../components/animate-ui/icons/icon";
 import { UploadLift } from "../../../components/animate-ui/icons/upload-lift";
 import { Button, ErrorState, NavigationHighlight, Spinner } from "../../../components/ui";
+import { useDelayedPlaceholder } from "../../../hooks/useDelayedPlaceholder";
 import { mediaPreviewUrl } from "../../../utils/media";
 import { usePhotoPicker, type PhotoPickerProps } from "./usePhotoPicker";
 
@@ -13,6 +14,8 @@ const sources = [{ value: "gallery", label: "Gallery" }, { value: "preview", lab
 export function PhotoPicker(props: PhotoPickerProps) {
   const { selectedIds = [], backdropClassName = "", viewportClassName = "" } = props;
   const { t, inputRef, bodyRef, selectedRef, source, picked, setPicked, initialized, tabId, initialImage, query, busy, dialogProps, viewportStyle, full, images, upload, previewTransfer, cancelPreviewUpload, dismissPreviewUpload, close, changeSource, handleScroll, confirm } = usePhotoPicker(props);
+  const showInitializationLoading = useDelayedPlaceholder(!initialized, props.selectedId ?? "selected-image");
+  const showQueryLoading = useDelayedPlaceholder(initialized && query.isPending, source);
   return (
     <Dialog.Root {...dialogProps}>
       <Dialog.Portal>
@@ -42,9 +45,11 @@ export function PhotoPicker(props: PhotoPickerProps) {
               </Tabs.List>
               <div ref={bodyRef} className="place-picker__body" role="tabpanel" tabIndex={-1} aria-labelledby={`${tabId}-${source}`}
                 onScroll={handleScroll}>
-                {!initialized ? initialImage.isError ? (
-                  <ErrorState message={t("Could not load media.")} onRetry={() => void initialImage.refetch()} />
-                ) : <Spinner label={t("Loading images...")} /> : (
+                {!initialized ? (
+                  initialImage.isError ? (
+                    <ErrorState message={t("Could not load media.")} onRetry={() => void initialImage.refetch()} />
+                  ) : showInitializationLoading ? <Spinner label={t("Loading images...")} /> : null
+                ) : (
                   <>
                     <input ref={inputRef} type="file" accept="image/*" hidden onChange={(event) => {
                       void upload(event.currentTarget.files?.[0]);
@@ -68,7 +73,7 @@ export function PhotoPicker(props: PhotoPickerProps) {
                         </button>
                       ))}
                     </div>
-                    {query.isPending || query.isFetchingNextPage ? <Spinner label={t("Loading images...")} /> : null}
+                    {showQueryLoading || query.isFetchingNextPage ? <Spinner label={t("Loading images...")} /> : null}
                     {query.isError && !query.isFetchNextPageError ? (
                       <ErrorState message={t("Could not load media.")} onRetry={() => void query.refetch()} />
                     ) : null}

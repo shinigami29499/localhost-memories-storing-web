@@ -1,0 +1,405 @@
+.mobile-album-location {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 12rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--mobile-bg);
+}
+
+.mobile-album-location--editor {
+  --album-location-side-offscreen: calc(100% + max(var(--page-gutter, 1rem), 50vw - 13rem) + 1rem);
+  position: fixed;
+  z-index: 100010;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  border-radius: 0;
+  background: transparent;
+}
+
+body:has(> .mobile-album-location--editor) :is(.mobile-album-detail__footer, .mobile-bottom-slot) > :is(
+  .mobile-album-detail__add, .mobile-album-detail__filter, .mobile-menu-bar__add, .mobile-album-date-heading
+),
+body:has(> .mobile-album-location--editor) .mobile-bottom-slot::after {
+  opacity: 0 !important;
+  transition: none !important;
+}
+
+.mobile-album-location:not(.mobile-album-location--editor) .maplibregl-ctrl-bottom-right {
+  right: .5rem;
+  bottom: .5rem;
+}
+
+.mobile-album-location .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  border-radius: .5rem;
+  background-color: var(--mobile-surface-raised);
+  color: var(--mobile-text);
+}
+
+.mobile-album-location .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+
+.mobile-album-location__backdrop {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--mobile-bg) 50%, transparent);
+  backdrop-filter: blur(1rem);
+  -webkit-backdrop-filter: blur(1rem);
+}
+
+.mobile-album-location--editor > p {
+  position: relative;
+}
+
+.mobile-album-location > p {
+  padding: 1rem;
+  color: var(--mobile-text);
+}
+
+.mobile-album-location__marker {
+  --album-location-pin-scale: 1;
+  --album-location-pin-size: calc(2.25rem * var(--album-location-pin-scale));
+  --album-location-pin-inset: calc(.25rem * var(--album-location-pin-scale));
+  display: flex;
+  position: relative;
+  width: var(--album-location-pin-size);
+  height: calc(var(--album-location-pin-size) + var(--album-location-pin-inset));
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: var(--album-location-pin-inset);
+}
+
+.mobile-album-location:not(.mobile-album-location--editor) .mobile-album-location__marker {
+  --album-location-pin-scale: 3;
+}
+
+.mobile-album-location__marker::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--album-location-pin-size);
+  border-radius: 50%;
+  background: #95664e;
+}
+
+.mobile-album-location__marker::after {
+  content: "";
+  position: absolute;
+  bottom: calc(.125rem * var(--album-location-pin-scale));
+  width: calc(.625rem * var(--album-location-pin-scale));
+  height: calc(.625rem * var(--album-location-pin-scale));
+  background: #95664e;
+  transform: rotate(45deg);
+}
+
+.mobile-album-location__marker-avatar {
+  position: relative;
+  z-index: 1;
+  width: calc(1.75rem * var(--album-location-pin-scale));
+  height: calc(1.75rem * var(--album-location-pin-scale));
+  border-radius: 50%;
+}
+
+.mobile-album-location__search {
+  position: absolute;
+  z-index: 3;
+  inset: max(1rem, env(safe-area-inset-top)) var(--page-gutter, 1rem) auto;
+  max-width: 26rem;
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--action-size);
+  align-items: start;
+  gap: .5rem;
+  color: var(--mobile-text);
+}
+
+.mobile-album-location--editor .mobile-album-location__search > :is(.place__location-search, .place__location-search:focus-within) {
+  position: relative;
+  inset: auto;
+  width: 100%;
+}
+
+:root .mobile-album-location__search > .mobile-album-location__dimension {
+  background: var(--mobile-text);
+  color: var(--mobile-bg);
+  box-shadow: var(--mobile-shadow);
+}
+
+.mobile-album-location--editor .mobile-search {
+  margin: 0;
+  width: 100%;
+}
+
+.mobile-album-location--editor .mobile-search__field {
+  --album-location-search-fill: var(--mobile-text);
+  border-color: var(--album-location-search-fill);
+  background: var(--album-location-search-fill);
+  color: var(--mobile-bg);
+  box-shadow: var(--mobile-shadow);
+}
+
+.mobile-album-location--editor .mobile-search__placeholder {
+  color: color-mix(in srgb, var(--mobile-bg) 65%, var(--mobile-text));
+}
+
+:root .mobile-album-location--editor .mobile-search__input-wrap input,
+:root .mobile-album-location--editor .mobile-search__input-wrap input:focus {
+  padding: 0;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: transparent;
+  border-radius: 0;
+}
+
+.mobile-album-location--editor .mobile-search__field:focus-within {
+  border-color: var(--mobile-bg);
+  box-shadow: inset 0 var(--mobile-shadow-long) var(--mobile-shadow-long-color),
+    inset 0 var(--mobile-shadow-short) rgb(var(--ui-white-rgb) / .12);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mobile-album-location--editor .mobile-search__field:not(:focus-within):hover {
+    border-color: color-mix(in srgb, var(--album-location-search-fill) 50%, var(--mobile-bg));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) .mobile-album-location--editor .mobile-search__field {
+    transition: border-color 180ms ease, box-shadow 320ms ease;
+  }
+}
+
+.mobile-album-location--editor :is(.place__location-search-results, .place__location-search-message) {
+  margin: .5rem 0 0;
+  padding: .5rem;
+  border-radius: 1rem;
+  background: var(--mobile-surface);
+  color: var(--mobile-text);
+  list-style: none;
+  max-height: min(16rem, 40dvh);
+  overflow: auto;
+}
+
+.mobile-album-location--editor .place__location-search-results button {
+  width: 100%;
+  padding: 0.84375rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.mobile-album-location__details,
+.mobile-album-location > .mobile-album-location__offline,
+.mobile-album-location > .mobile-album-location__loading {
+  position: absolute;
+  z-index: 2;
+  width: min(26rem, calc(100% - 2 * var(--page-gutter, 1rem)));
+  margin-inline: auto;
+  padding: .75rem 1rem;
+  border-radius: 1rem;
+  background: var(--mobile-surface);
+  color: var(--mobile-text);
+  box-shadow: var(--mobile-shadow);
+}
+
+.mobile-album-location__details {
+  inset: calc(max(1rem, env(safe-area-inset-top)) + 4rem) 0 auto;
+  max-height: 20dvh;
+  overflow: auto;
+}
+
+.mobile-album-location__details--readonly {
+  inset-block-start: calc(env(safe-area-inset-top, 0px) + 1rem);
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .25rem 1rem .25rem .25rem;
+  min-height: 3.5rem;
+  border: 1px solid #4a5056;
+  border-radius: 2rem;
+  background: #252a30;
+  color: #f4f6f7;
+  box-shadow: 0 -2px 6px rgb(0 0 0 / .14), 0 5px 16px rgb(0 0 0 / .32);
+  font-size: 1.125rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+:root .mobile-album-location__details--readonly > .mobile-album-location__back {
+  flex: 0 0 3rem;
+  width: 3.375rem;
+  height: 3.375rem;
+  background: transparent;
+  color: inherit;
+}
+
+.mobile-album-location > .mobile-album-location__offline {
+  inset: auto 0 9rem;
+}
+
+.mobile-album-location > .mobile-album-location__loading {
+  inset: 45% 0 auto;
+}
+
+.mobile-album-location__details p {
+  margin: 0;
+}
+
+.mobile-album-location__details p button {
+  min-height: 3.375rem;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.mobile-album-location__actions > .mobile-album-location__confirm {
+  grid-column: 2;
+}
+
+.mobile-album-location__actions {
+  position: absolute;
+  z-index: 2;
+  inset: auto 0 var(--mobile-nav-bottom, max(1rem, env(safe-area-inset-bottom)));
+  width: min(26rem, calc(100% - 2 * var(--page-gutter, 1rem)));
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: var(--action-size) minmax(0, 1fr) var(--action-size);
+  align-items: center;
+  gap: 1.5rem;
+}
+
+:root .mobile-album-location__actions > button {
+  min-height: var(--action-size);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: var(--mobile-text);
+  color: var(--mobile-bg);
+  box-shadow: var(--mobile-shadow);
+  transition: background-color var(--mobile-action-color-duration) ease,
+    color var(--mobile-action-color-duration) ease;
+}
+
+:root .mobile-album-location__actions > .icon-button {
+  width: var(--action-size);
+  height: var(--action-size);
+}
+
+:root .mobile-album-location.mobile-album-location--editor .mobile-album-location__actions > button.btn:disabled:disabled,
+:root .mobile-album-location__actions > button:disabled {
+  opacity: 1;
+  border-color: transparent;
+  background: var(--mobile-text);
+  color: var(--mobile-bg);
+  cursor: default;
+}
+
+:root .mobile-album-location__actions > button:disabled svg {
+  color: inherit !important;
+}
+
+:root .mobile-album-location__actions > .mobile-album-location__confirm {
+  --control-radius: 999px;
+  position: relative;
+  width: 100%;
+  border-radius: 999px;
+  transform-origin: top left;
+}
+
+.mobile-album-location__confirm-text {
+  --album-location-label-shift: calc(100% + .6em);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.mobile-album-location__confirm-text > span {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  white-space: nowrap;
+}
+
+.mobile-album-location__confirm-next {
+  opacity: 0;
+  translate: 0 calc(-1 * var(--album-location-label-shift));
+}
+.mobile-album-location__confirm-next svg { flex: none; inline-size: 1.5rem; block-size: 1.5rem; }
+
+.mobile-album-location__locate[data-replaces-edit] .icon-button__icon {
+  overflow: hidden;
+}
+.mobile-album-location__locate[data-replaces-edit] .icon-button__icon > svg { grid-area: 1 / 1; }
+.mobile-album-location__edit-icon { translate: 0 -100%; }
+
+@media (hover: hover) and (pointer: fine) {
+  :root .mobile-album-location__actions > button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--mobile-text) 86%, var(--mobile-bg));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion="on"] .mobile-album-location--editor > .tomtom-map {
+    animation: album-location-map-enter 400ms cubic-bezier(.22, 1, .36, 1) both;
+  }
+  :root[data-motion="on"] .mobile-album-location__backdrop {
+    animation: album-location-backdrop-enter 400ms cubic-bezier(.22, 1, .36, 1) both;
+  }
+  :root[data-motion="on"] .mobile-album-location--editor :is(.place__location-search, .mobile-album-location__dimension) {
+    animation: album-location-backdrop-enter 400ms cubic-bezier(.22, 1, .36, 1) both;
+  }
+  :root[data-motion="on"] .mobile-album-location__actions > .mobile-album-location__back {
+    animation: album-location-back-enter 400ms cubic-bezier(.22, 1, .36, 1) both;
+  }
+  :root[data-motion="on"] .mobile-album-location__locate:not([data-replaces-edit]) {
+    animation: album-location-locate-enter 400ms cubic-bezier(.22, 1, .36, 1) both;
+  }
+  :root[data-motion="on"] .mobile-album-location__locate[data-replaces-edit] svg {
+    transition: translate 250ms ease;
+    @starting-style {
+      &.mobile-album-location__locate-icon { translate: 0 100%; }
+      &.mobile-album-location__edit-icon { translate: 0 0; }
+    }
+  }
+  :root[data-motion="on"] .mobile-album-location[data-closing] .mobile-album-location__locate[data-replaces-edit] {
+    .mobile-album-location__locate-icon { translate: 0 100%; }
+    .mobile-album-location__edit-icon { translate: 0 0; }
+  }
+  :root[data-motion="on"] .mobile-album-location__confirm-text:has(.mobile-album-location__confirm-next)
+    > .mobile-album-location__confirm-current {
+    animation: album-location-current-label-enter 250ms cubic-bezier(.4, 0, .2, 1) backwards;
+  }
+  :root[data-motion="on"] .mobile-album-location__confirm-next {
+    animation: album-location-footer-label-exit 250ms cubic-bezier(.4, 0, .2, 1) backwards;
+  }
+}
+
+@keyframes album-location-current-label-enter {
+  from { opacity: 0; translate: 0 var(--album-location-label-shift); }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes album-location-footer-label-exit {
+  from { opacity: 1; translate: 0 0; }
+  to { opacity: 0; translate: 0 calc(-1 * var(--album-location-label-shift)); }
+}
+@keyframes album-location-map-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes album-location-backdrop-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes album-location-back-enter {
+  from { opacity: 0; translate: calc(-1 * var(--album-location-side-offscreen)) 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes album-location-locate-enter {
+  from { opacity: 0; translate: var(--album-location-side-offscreen) 0; }
+  to { opacity: 1; translate: 0 0; }
+}

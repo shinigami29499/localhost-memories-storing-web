@@ -77,6 +77,14 @@ public sealed class MediaRepository(ApplicationDbContext db) : IMediaRepository
                     .SetProperty(collection => collection.UpdatedAt, utcNow)
                     .SetProperty(collection => collection.UpdatedBy, actorId),
                 cancellationToken);
+        await db.Collections.IgnoreQueryFilters()
+            .Where(collection => collection.BannerMediaFileId == mediaId)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(collection => collection.BannerMediaFileId, (Guid?)null)
+                    .SetProperty(collection => collection.UpdatedAt, utcNow)
+                    .SetProperty(collection => collection.UpdatedBy, actorId),
+                cancellationToken);
         await db.CollectionMedia.IgnoreQueryFilters()
             .Where(item => item.MediaFileId == mediaId)
             .ExecuteDeleteAsync(cancellationToken);

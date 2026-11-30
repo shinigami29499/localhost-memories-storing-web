@@ -1,19 +1,23 @@
 @import "tailwindcss";
+@import "../../../../src/styles/action-size.css";
+@import "../../../../src/styles/typography.css";
 @source "../../../../src";
 @source "..";
 
 :root {
   color-scheme: dark;
   --bg-dark: oklch(0.1 0 20);
-  --bg: #1c1c1c;
+  --bg: #080808;
   --bg-light: oklch(0.2 0 20);
   --surface: var(--bg-light);
-  --surface-raised: #080808;
+  --surface-raised: #1c1c1c;
   --surface-hover: oklch(0.30 0 0);
   --sidebar-bg: var(--surface);
   --navigation-bg: var(--surface);
   --surface-card: var(--surface);
   --surface-card-raised: var(--surface-raised);
+  --ui-white: #f5f5f5;
+  --ui-white-rgb: 245 245 245;
   --border: oklch(0.4 0 20);
   --border-muted: oklch(0.3 0 20);
   --border-card: var(--border);
@@ -23,10 +27,7 @@
   --text-muted: oklch(0.76 0 20);
   --text-strong: var(--text);
   --text-disabled: oklch(0.6 0 20);
-  --mobile-item-title-size: 1.125rem;
-  --mobile-item-title-weight: 700;
-  --mobile-item-support-size: .8125rem;
-  --mobile-item-line-height: 1.25;
+  --mobile-item-support-size: 0.9140625rem;
   --highlight: oklch(0.5 0 20);
   --primary: oklch(0.96 0 0);
   --secondary: oklch(0.76 0 0);
@@ -64,7 +65,7 @@
   --star-filled: #f3a723;
   --trash: #6A3F36;
   --danger-wash: color-mix(in oklch, var(--surface-raised) 88%, var(--error-solid));
-  --text-on-danger: #fff;
+  --text-on-danger: var(--ui-white);
   --dialog-danger-text: var(--danger);
   --dialog-danger-border: var(--error-border);
   --dialog-danger-wash: var(--danger-wash);
@@ -122,10 +123,8 @@ body,
 body {
   background-color: var(--bg);
   color: var(--text);
-  font-family: "DynaPuff", system-ui;
-  font-optical-sizing: auto;
-  font-variation-settings: "wdth" 100;
-  font-size: 1rem;
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  font-size: 1.125rem;
   line-height: 1.5;
 }
 
@@ -207,10 +206,9 @@ select option:hover {
   align-items: center;
   gap: 8px;
   justify-content: center;
-  min-height: 44px;
-  padding: 10px 20px;
   border: 1px solid transparent;
   font: inherit;
+  font-size: var(--action-label-size);
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -254,17 +252,17 @@ select option:hover {
 .btn--danger-solid {
   background: var(--dialog-danger-solid);
   border-color: var(--dialog-danger-solid);
-  color: #fff;
+  color: var(--ui-white);
 }
 
 .btn--danger-solid:hover:not(:disabled) {
   background: var(--dialog-danger-solid);
   border-color: var(--dialog-danger-solid);
-  color: #fff;
+  color: var(--ui-white);
 }
 
 .btn--danger-solid:focus-visible {
-  --focus-icon-inner: #fff;
+  --focus-icon-inner: var(--ui-white);
 }
 
 .btn--danger [data-trash-icon] {
@@ -369,16 +367,16 @@ textarea::placeholder {
 .empty-state__title {
   margin: 0 0 8px;
   color: var(--text-strong);
-  font-size: var(--mobile-item-title-size);
-  font-weight: var(--mobile-item-title-weight);
-  line-height: var(--mobile-item-line-height);
+  font-size: var(--item-title-size);
+  font-weight: var(--item-title-weight);
+  line-height: var(--item-line-height);
   overflow-wrap: anywhere;
 }
 
 .empty-state__hint {
   color: var(--text-muted);
-  font-size: var(--mobile-item-support-size);
-  line-height: var(--mobile-item-line-height);
+  font-size: var(--item-support-size);
+  line-height: var(--item-line-height);
   max-width: 48ch;
   margin: 4px auto 0;
   overflow-wrap: anywhere;
@@ -386,30 +384,6 @@ textarea::placeholder {
 
 .empty-state__action {
   margin-top: 16px;
-}
-
-.error-state {
-  display: grid;
-  justify-items: center;
-  gap: 16px;
-  padding: 28px 20px;
-  border: 1px solid var(--danger);
-  border-radius: var(--radius);
-  background: var(--surface);
-  text-align: center;
-}
-
-.error-state__message {
-  max-width: 48ch;
-  margin: 0;
-  color: var(--text-strong);
-  overflow-wrap: anywhere;
-}
-
-.error-state__actions {
-  display: flex;
-  justify-content: center;
-  padding: 16px;
 }
 
 @media (max-width: 640px) {
@@ -492,7 +466,7 @@ textarea::placeholder {
   padding: 20px 24px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-  font-size: 1.125rem;
+  font-size: 1.265625rem;
   font-weight: 600;
   color: var(--text);
 }
@@ -503,7 +477,7 @@ textarea::placeholder {
   padding: 12px;
   border: 0;
   background: var(--surface-raised);
-  font-size: 0.9375rem;
+  font-size: 1.0546875rem;
   color: var(--text-muted);
   line-height: 1.6;
 }
@@ -539,12 +513,12 @@ textarea::placeholder {
 }
 .place__dialog-header { align-items: center; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; flex: 0 0 auto; gap: 8px; min-height: 80px; padding: 12px; }
 .place__dialog-icon { flex: 0 0 56px; height: 56px; width: 56px; }
-.place__dialog-icon .place__chip { border-radius: calc(var(--radius) / 2); font-size: 2rem; height: 56px; width: 56px; }
+.place__dialog-icon .place__chip { border-radius: calc(var(--radius) / 2); font-size: 2.25rem; height: 56px; width: 56px; }
 .place__dialog-heading { flex: 1; min-width: 0; }
 .place__dialog-actions { align-items: center; display: flex; flex: 0 0 auto; gap: 4px; margin-left: auto; }
-.place__dialog-subtitle { color: var(--text-muted); font-size: 0.75rem; line-height: 1.25; margin: 2px 0 0; overflow-wrap: anywhere; }
-.place__dialog-title { color: var(--text-strong); flex: 1; font-size: 1.125rem; font-weight: 600; line-height: 1.2; margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.place__dialog-close { align-items: center; background: transparent; border: 0; border-radius: 8px; color: var(--text-muted); cursor: pointer; display: inline-flex; flex: 0 0 40px; height: 40px; justify-content: center; width: 40px; }
+.place__dialog-subtitle { color: var(--text-muted); font-size: 0.84375rem; line-height: 1.25; margin: 2px 0 0; overflow-wrap: anywhere; }
+.place__dialog-title { color: var(--text-strong); flex: 1; font-size: 1.265625rem; font-weight: 600; line-height: 1.2; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.place__dialog-close { align-items: center; background: transparent; border: 0; border-radius: 8px; color: var(--text-muted); cursor: pointer; display: inline-flex; flex: 0 0 40px; height: 45px; justify-content: center; width: 45px; }
 .place__dialog-close:hover { background: var(--surface-hover); color: var(--text-strong); }
 .place__dialog-close:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
 .place__dialog-close:disabled { cursor: not-allowed; opacity: 0.6; }
@@ -557,9 +531,9 @@ textarea::placeholder {
 
 .dialog-actions--confirm { grid-template-columns: minmax(0, 30%) minmax(0, 1fr); }
 .dialog-actions > .dialog-action:only-child { grid-column: 1 / -1; }
-.dialog-actions > .dialog-action { box-sizing: border-box; min-width: 0; padding-inline: 8px; width: 100%; }
+.dialog-actions > .dialog-action { box-sizing: border-box; min-width: 0; padding-inline: 9px; width: 100%; }
 .dialog-actions__prompt { align-self: center; color: var(--dialog-danger-text); font-weight: 600; }
-.dialog-actions__note { color: var(--text); font-size: 0.8125rem; line-height: 1.5; margin: 0; }
+.dialog-actions__note { color: var(--text); font-size: 0.9140625rem; line-height: 1.5; margin: 0; }
 
 .dialog-action:hover:not(:disabled) { filter: none; }
 .dialog-action--secondary,
@@ -578,7 +552,7 @@ textarea::placeholder {
 .dialog-action--danger-confirm:hover:not(:disabled) {
   background: var(--dialog-danger-solid);
   border: 1px solid var(--dialog-danger-solid);
-  color: #fff;
+  color: var(--ui-white);
 }
 .dialog-action--normal,
 .dialog-action--normal:hover:not(:disabled) {

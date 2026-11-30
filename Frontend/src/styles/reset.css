@@ -27,10 +27,8 @@ body,
 body {
   background-color: var(--bg);
   color: var(--text);
-  font-family: "DynaPuff", system-ui;
-  font-optical-sizing: auto;
-  font-variation-settings: "wdth" 100;
-  font-size: 1rem;
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  font-size: 1.125rem;
   line-height: 1.5;
 }
 

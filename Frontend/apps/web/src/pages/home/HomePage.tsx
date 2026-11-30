@@ -21,7 +21,6 @@ export function HomePage() {
             <header className="home-page__header">
               <p className="home-page__eyebrow">{t("Your library")}</p>
               <h1>{t("Home")}<span className="brand__dot">.</span></h1>
-              <p>{t(isAdmin ? "Browse all albums, including private albums." : "Browse albums you own and albums shared publicly.")}</p>
             </header>
 
             {albumsQuery.isPending ? <PageDataPlaceholder layout="cards" label={t("Loading albums...")} /> : albumsQuery.isError && albums.length === 0 ? (

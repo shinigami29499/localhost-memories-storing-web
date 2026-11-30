@@ -1,9 +1,11 @@
+import { CircleAlert } from "lucide-react";
 import { LoaderCircle } from "@/components/animate-ui/icons/loader-circle";
 import { useLocale } from "../../context/LocaleContext";
 import type { ReactNode } from "react";
 import { SwappingText } from "@animate-ui/react/primitives/texts/swapping";
 import { useAnimationStore } from "../../store/animationStore";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import "./status.css";
 
 export function Spinner({ label = "Loading...", page = false }: { label?: string; page?: boolean }) {
   const { t } = useLocale();
@@ -46,11 +48,18 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
   const { t } = useLocale();
   return (
     <div className="error-state">
-      <p className="error-state__message" role="alert">{t(message)}</p>
+      <div className="error-state__content">
+        <span className="error-state__icon" aria-hidden="true">
+          <CircleAlert size={16} />
+        </span>
+        <p className="error-state__message" role="alert">{t(message)}</p>
+      </div>
       {onRetry ? (
-        <button type="button" className="btn btn--secondary" onClick={onRetry}>
-          {t("Try again")}
-        </button>
+        <div className="error-state__actions">
+          <button type="button" className="btn btn--secondary" onClick={onRetry}>
+            {t("Try again")}
+          </button>
+        </div>
       ) : null}
     </div>
   );

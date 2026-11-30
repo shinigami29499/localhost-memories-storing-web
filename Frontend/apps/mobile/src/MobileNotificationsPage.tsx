@@ -1,21 +1,12 @@
-import { useState } from "react";
 import { useViewTransitionState } from "react-router-dom";
 import { motion } from "motion/react";
-import { Image, LayoutGrid, Upload } from "lucide-react";
-import { ImageIcon } from "@/components/animate-ui/icons/image";
-import { VideoIcon } from "@/components/animate-ui/icons/video";
+import { Image } from "lucide-react";
 import { Button, EntrancePlaceholder } from "@/components/ui";
 import { useNotificationBell } from "@/features/notifications/useNotificationBell";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useAnimationStore } from "@/store/animationStore";
-import { MobilePageLink, useOpenMobilePage } from "./layout/mobilePageNavigation";
+import { MobilePageLink } from "./layout/mobilePageNavigation";
 import "./mobile-notifications.css";
-
-const filters = [
-  { id: "all", label: "All", Icon: LayoutGrid },
-  { id: "album", label: "Albums", Icon: ImageIcon },
-  { id: "upload", label: "Uploads", Icon: VideoIcon },
-] as const;
 
 function emphasizeNames(message: string, names: string[]) {
   return message.split(/(\uE000\d+\uE001)/u).map((part, index) => {
@@ -25,13 +16,12 @@ function emphasizeNames(message: string, names: string[]) {
 }
 
 export function MobileNotificationsPage() {
-  const openPage = useOpenMobilePage();
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
-  const animateRows = useAnimationStore((state) => state.enabled) && !reducedMotion;
-  const irisEntering = useViewTransitionState("/notifications");
-  const { language, t, notifications, unreadCount, describe, markAllRead, openNotification } = useNotificationBell(() => openPage("/album"));
-  const [filter, setFilter] = useState<(typeof filters)[number]["id"]>("all");
-  const visible = notifications.filter(({ kind }) => filter === "all" || kind === filter);
+  const motionEnabled = useAnimationStore((state) => state.enabled) && !reducedMotion;
+  const enteringWithFade = useViewTransitionState("/notifications");
+  const animateRows = motionEnabled && !enteringWithFade;
+  const { language, t, notifications, unreadCount, describe, markAllRead, openNotification } = useNotificationBell(undefined, false);
+  const visible = notifications.filter((notification) => notification.kind === "album");
   const localToday = new Date().toDateString();
   const timeFormat = new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit" });
   const dateFormat = new Intl.DateTimeFormat(language, { dateStyle: "medium" });
@@ -43,17 +33,9 @@ export function MobileNotificationsPage() {
   return (
     <main className="mobile-notifications" id="main-content" tabIndex={-1}>
       <div className="mobile-notifications__content">
-      <div className="mobile-notifications__filters" role="group" aria-label={t("Filter notifications")}>
-        {filters.map(({ id, label, Icon }) => (
-          <Button key={id} type="button" variant="ghost" className="mobile-media-pill"
-            aria-pressed={filter === id} onClick={() => setFilter(id)}>
-            <Icon aria-hidden="true" />{t(label)}
-          </Button>
-        ))}
-      </div>
       {groups.length === 0 && (
         <p className="mobile-notifications__empty" role="status">
-          {t(filter === "all" ? "Notifications will appear here when available." : "No notifications in this category.")}
+          {t("Notifications will appear here when available.")}
         </p>
       )}
       {groups.map(({ label, items }, index) => (
@@ -67,29 +49,27 @@ export function MobileNotificationsPage() {
           <ul className="mobile-notification__list">
             {items.map((notification, rowIndex) => {
               const { names, message } = describe(notification);
-              const album = notification.kind === "album";
               const unread = !notification.readAt;
-              const Icon = album ? Image : Upload;
               const date = new Date(notification.createdAt);
               const timestamp = Number.isNaN(date.valueOf()) ? null : date;
               const listIndex = index === 0 ? rowIndex : groups[0].items.length + rowIndex;
-              const entranceDelay = animateRows ? (irisEntering ? .22 : 0) + Math.min(listIndex, 6) * .04 : 0;
+              const entranceDelay = animateRows ? Math.min(listIndex, 6) * .04 : 0;
               return (
-                <li key={album ? `album:${notification.eventId}` : notification.id}>
+                <li key={notification.eventId}>
                   <EntrancePlaceholder show={listIndex > 0} enabled={animateRows} delay={entranceDelay} />
                   <motion.div initial={animateRows ? { opacity: 0 } : false} animate={{ opacity: 1 }}
                     transition={{ duration: animateRows ? .24 : 0, delay: entranceDelay }}>
-                  <MobilePageLink to={album ? `/album/${notification.albumId}` : "/album"}
+                  <MobilePageLink to={`/album/${notification.albumId}`}
                     className="mobile-notifications__item" data-unread={unread || undefined}
                     onClick={(event) => {
                       if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
                         openNotification(event, notification);
                       }
                     }}>
-                    <span className="mobile-notifications__item-icon" aria-hidden="true"><Icon /></span>
+                    <span className="mobile-notifications__item-icon" aria-hidden="true"><Image /></span>
                     <span className="mobile-notifications__item-title">
                       {unread && <span className="mobile-notifications__sr-only">{t("Unread")}. </span>}
-                      {t(album ? "Public album" : "Upload activity")}
+                      {t(notification.type === "location-request" ? "Location request" : notification.type === "media-added" ? "New media" : "Album")}
                     </span>
                     <span className="mobile-notifications__message">{emphasizeNames(message, names)}</span>
                     {timestamp && <time dateTime={notification.createdAt}>

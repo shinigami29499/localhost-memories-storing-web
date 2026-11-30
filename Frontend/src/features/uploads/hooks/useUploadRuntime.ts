@@ -5,7 +5,7 @@ import { useLocale } from "../../../context/LocaleContext";
 import { showToast } from "../../../components/ui/Toast";
 import { startUploadRuntime } from "../services/uploadRuntime";
 
-export function useUploadRuntime(): void {
+export function useUploadRuntime(notifyOnStored: boolean): void {
   const userId = useAuthStore((state) => state.user?.id);
   const status = useAuthStore((state) => state.user?.status);
   const { t } = useLocale();
@@ -18,7 +18,7 @@ export function useUploadRuntime(): void {
     return startUploadRuntime(userId, ({ albumId, name }) => {
       void queryClient.invalidateQueries({ queryKey: ["albums"] });
       void queryClient.invalidateQueries({ queryKey: ["media"] });
-      showToast.success(translate.current("{name} uploaded", { name }), { id: `album-upload:${albumId}` });
+      if (notifyOnStored) showToast.success(translate.current("{name} uploaded", { name }), { id: `album-upload:${albumId}` });
     }, status === "active");
-  }, [userId, status, queryClient]);
+  }, [userId, status, queryClient, notifyOnStored]);
 }

@@ -20,4 +20,9 @@ public record CollectionDto(
     public DateOnly? AlbumDate { get; init; }
     public bool PreviewIsFavorited { get; init; }
     public bool IsFavorited { get; init; }
+    public Guid? BannerMediaId { get; init; }
+    public Guid? CustomBannerMediaId { get; init; }
+    public CollectionLocationDto? Location { get; init; }
 }
+
+public sealed record CollectionLocationDto(double Latitude, double Longitude);

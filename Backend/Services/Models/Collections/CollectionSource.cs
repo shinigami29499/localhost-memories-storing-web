@@ -14,5 +14,6 @@ public sealed record CollectionSource(
 {
     public int ImageCount { get; init; }
     public int VideoCount { get; init; }
+    public Guid? CustomBannerMediaId { get; init; }
     public IReadOnlyList<Services.Models.Users.UserSummaryDto> Contributors { get; init; } = [];
 }

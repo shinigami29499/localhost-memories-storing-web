@@ -47,7 +47,7 @@ function AlbumDetail({ albumId }: { albumId: string | undefined }) {
         <div className="gallery-page__content">
           <div className="gallery-page__inner">
             {missing ? (
-              <EmptyState title="Album not found" hint="It may be private or deleted." />
+              <EmptyState title="Album not found" />
             ) : (
               <ErrorState message={t("Could not load this album.")} onRetry={() => void album.refetch()} />
             )}
@@ -72,8 +72,6 @@ function AlbumDetail({ albumId }: { albumId: string | undefined }) {
           <header className="album-hero">
             <div className="album-hero__text">
               <p className="gallery-page__eyebrow">
-                {t(data.isPublic ? "Public album" : "Private album")}
-                {" · "}
                 {t("by {owner}", { owner: isOwner ? t("You") : data.owner.username })}
               </p>
               <h1>{data.name}<span className="brand__dot">.</span></h1>
@@ -93,24 +91,22 @@ function AlbumDetail({ albumId }: { albumId: string | undefined }) {
                   onClick={() => void changeFilter(showImages, !showVideos)}>
                   <VideoIcon aria-hidden="true" />
                 </Button>
-                {data.isPublic ? (
-                  <AnimateIcon animateOnHover animateOnTap completeOnStop asChild>
-                    <CopyButton
-                      type="button"
-                      content={window.location.href}
-                      copied={copied}
-                      className="btn btn--secondary album-hero__icon-button"
-                      aria-label={t("Copy share link")}
-                      onClick={(event) => { event.preventDefault(); void copyLink(); }}
-                    >
-                      <CopyButtonIcon
-                        aria-hidden="true"
-                        icon={<ExternalLink size={18} />}
-                        copiedIcon={<Check size={18} />}
-                      />
-                    </CopyButton>
-                  </AnimateIcon>
-                ) : null}
+                <AnimateIcon animateOnHover animateOnTap completeOnStop asChild>
+                  <CopyButton
+                    type="button"
+                    content={window.location.href}
+                    copied={copied}
+                    className="btn btn--secondary album-hero__icon-button"
+                    aria-label={t("Copy share link")}
+                    onClick={(event) => { event.preventDefault(); void copyLink(); }}
+                  >
+                    <CopyButtonIcon
+                      aria-hidden="true"
+                      icon={<ExternalLink size={18} />}
+                      copiedIcon={<Check size={18} />}
+                    />
+                  </CopyButton>
+                </AnimateIcon>
                 {isOwner ? (
                   <>
                     <Button

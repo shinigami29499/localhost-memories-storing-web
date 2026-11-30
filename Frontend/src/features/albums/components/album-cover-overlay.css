@@ -4,12 +4,12 @@
 
 [data-album-cover-tone="dark"] {
   --album-cover-foreground: #000;
-  --album-cover-scrim: 255 255 255;
+  --album-cover-scrim: var(--ui-white-rgb);
 }
 
 [data-album-cover-tone="light"],
 [data-album-cover-tone="unreadable"] {
-  --album-cover-foreground: #fff;
+  --album-cover-foreground: var(--ui-white);
   --album-cover-scrim: 0 0 0;
 }
 
@@ -45,7 +45,7 @@
 }
 
 .album-cover-overlay--dark-bottom-shadow {
-  --album-cover-foreground: #fff;
+  --album-cover-foreground: var(--ui-white);
   --album-cover-gradient: linear-gradient(to bottom, transparent, rgb(0 0 0 / .35) 1rem,
     rgb(0 0 0 / .8) 2.5rem, rgb(0 0 0 / .96));
   --album-cover-overlay-opacity: 1;

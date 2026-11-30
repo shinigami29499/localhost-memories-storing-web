@@ -19,13 +19,14 @@ it("blocks closing the mobile album form during a save", async () => {
   const onSubmit = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
   const onClose = vi.fn();
   await act(async () => root.render(<QueryClientProvider client={client}><MobileAlbumFormDialog onSubmit={onSubmit} onClose={onClose} /></QueryClientProvider>));
+  expect(document.querySelector('input[type="checkbox"]')).toBeNull();
   const input = document.querySelector<HTMLInputElement>(".album-form__field input")!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "My album");
     input.dispatchEvent(new Event("input", { bubbles: true }));
     document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
   });
-  expect(onSubmit).toHaveBeenCalledWith({ name: "My album", isPublic: false, previewMediaId: null });
+  expect(onSubmit).toHaveBeenCalledWith({ name: "My album", previewMediaId: null });
   expect(document.querySelector<HTMLButtonElement>('button[aria-label="Cancel action"]')?.disabled).toBe(true);
   expect(onClose).not.toHaveBeenCalled();
   await act(async () => finish());

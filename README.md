@@ -1,7 +1,7 @@
 # ShinigaCim — Local Media-Sharing Site
 
 A locally hosted media library: registered users upload images and videos, organize them
-into private or public albums, and browse albums they can view from Home. The backend is
+into albums that anyone signed in can view, and browse them from Home. The backend is
 an ASP.NET Core 8 Web API backed by PostgreSQL; the frontend is React 18 + Vite + TypeScript.
 
 Everything runs on one machine — no cloud services are required.
@@ -75,7 +75,7 @@ to remove the pin. `POST /api/location/travel/scan?offset=0` returns `scanned`,
 `located`, `failedMediaIds`, `nextOffset`, and `hasMore`; repeat using `nextOffset`
 until `hasMore` is false. Start a later retry at offset zero.
 
-Home lists owned and public albums using their preview images. Opening an album loads
+Home lists all albums using their preview images. Opening an album loads
 its paged media; Pictures, Videos, and Favorites browse the user's media library.
 Uploads are managed separately and create standalone media records. Administrators can
 restore deleted media from Trash.
@@ -266,8 +266,8 @@ npm test -- --run
 - **Auth:** public registration, plaintext passwords (local development only),
   JWT access tokens (15 min) + rotating refresh tokens (7 days, stored as SHA-256
   hashes). Refresh-token reuse revokes the whole token family (theft detection).
-- **Home:** owned and public albums appear as preview cards; album media loads after opening an album.
-- **Albums:** private or public albums organize media and support custom preview images.
+- **Home:** all albums appear as preview cards; album media loads after opening an album.
+- **Albums:** anyone signed in can view all albums, including albums previously marked private. Album settings remain owner-only.
 - **Gallery:** Pictures, Videos, and Favorites browse standalone media records.
 - **Media:** images (jpg/jpeg/png/gif/webp) and videos (mp4/webm/mov/m4v/avi/mkv), up to
   100 MB each (configurable). Files live on disk; the DB stores metadata only. Serving
@@ -311,7 +311,7 @@ npm test -- --run
 | `/library/gallery/{id}/favorite`                 | POST/DELETE    | add/remove a media favorite                                    |
 | `/library/gallery/{id}/file`                     | GET            | authorized with header or `?accessToken=`                      |
 | `/library/gallery/{id}` / `/library/gallery/{id}/restore` | DELETE/POST | admin — media trash/restore                                |
-| `/library/album?scope=`                          | GET            | current user's or public albums                                |
+| `/library/album?scope=`                          | GET            | own albums (`mine`) or other users' albums (legacy `public`)   |
 | `/library/album`                                 | POST           | create an album                                                |
 | `/library/album/{id}`                            | GET/PUT/DELETE | read, update, or delete an album                               |
 | `/library/album/{id}/media`                      | GET/POST       | list or add album media                                        |

@@ -31,7 +31,7 @@ export function RegisterPage() {
       showToast.success(t("Account created successfully"));
       setCreated(true);
     } catch (err) {
-      showToast.error(err instanceof Error ? err.message : t("Registration failed."));
+      showToast.error(err instanceof Error ? t(err.message) : t("Registration failed."));
     } finally {
       pending.current = false;
       setBusy(false);
@@ -57,7 +57,10 @@ export function RegisterPage() {
         <form className="login__card" onSubmit={submit} aria-labelledby="register-title">
           <span className="login__badge">{t("JOIN THE COMMUNITY")}</span>
           <h1 id="register-title" className="login__title">{t("Create account")}<span className="brand__dot">.</span></h1>
-          <p className="login__subtitle">{t("Pick a name and start sharing moments.")}</p>
+          <p className="login__subtitle login__subtitle--register">
+            <span className="login__subtitle-default">{t("Pick a name and start sharing moments.")}</span>
+            <span className="login__approval-note">{t("New accounts await approval. You can sign in to view content while you wait; changes need approval.")}</span>
+          </p>
 
           <label className="login__label" htmlFor="username">{t("Username")}</label>
           <Input

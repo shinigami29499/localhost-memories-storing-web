@@ -1,5 +1,6 @@
 using Domains.Entities;
 using Services.Models.Collections;
+using Services.Responses.Collections;
 
 namespace Infrastructures.Data.Interfaces;
 
@@ -11,9 +12,12 @@ public interface ICollectionRepository
     Task<IReadOnlyList<CollectionSource>> GetCollectionsPageAsync(
         Guid viewerId, string scope, Guid? mediaId, int limit, DateTime? cursorDate, Guid? cursorId, string? search,
         CancellationToken cancellationToken = default);
+    Task<int> CountFeedCollectionsForDateAsync(
+        DateOnly albumDate, DateTime dayStartUtc, DateTime dayEndUtc,
+        CancellationToken cancellationToken = default);
     Task<IReadOnlyList<CollectionSource>> GetOwnedCollectionsAsync(
         Guid ownerId, Guid? mediaId, CancellationToken cancellationToken = default);
-    /// <summary>Public collections owned by other users; the viewer's own appear only in the "mine" scope.</summary>
+    /// <summary>Collections owned by other users.</summary>
     Task<IReadOnlyList<CollectionSource>> GetPublicCollectionsAsync(
         Guid excludedOwnerId, Guid? mediaId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<CollectionSource>> GetAllCollectionsAsync(
@@ -22,7 +26,7 @@ public interface ICollectionRepository
         Guid collectionId, Guid? viewerId, CancellationToken cancellationToken = default);
     Task<Collection?> FindCollectionAsync(Guid collectionId, CancellationToken cancellationToken = default);
     Task<Collection?> FindUploadDestinationAsync(
-        Guid collectionId, Guid contributorId, CancellationToken cancellationToken = default);
+        Guid collectionId, CancellationToken cancellationToken = default);
     Task<CollectionFavorite?> FindCollectionFavoriteAsync(
         Guid userId, Guid collectionId, bool includeDeleted, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Guid>> GetCollectionMediaIdsPageAsync(
@@ -49,4 +53,7 @@ public interface ICollectionRepository
     void AddCollection(Collection collection);
     void AddCollectionMedia(CollectionMedia collectionMedia);
     void AddCollectionFavorite(CollectionFavorite favorite);
+    void AddCollectionLocationRequest(CollectionLocationRequest request);
+    Task<IReadOnlyList<CollectionLocationRequestResponse>> GetLocationRequestsAsync(
+        Guid ownerId, int limit, CancellationToken cancellationToken = default);
 }

@@ -1,0 +1,38 @@
+:root {
+  --action-size: 2.8125rem;
+  --action-target-size: 3rem;
+  --action-label-size: var(--item-title-size);
+  --action-glyph-size: 1.25rem;
+  --ui-icon-size: 1.40625rem;
+}
+
+:where(button, [role="button"], input:is([type="button"], [type="submit"], [type="reset"])) {
+  font-size: var(--action-label-size);
+}
+
+.btn {
+  min-block-size: var(--action-size);
+  padding: 7.875px 22.5px;
+}
+
+.btn:not(.icon-button) :where(svg.lucide, svg[viewBox="0 0 24 24"][stroke="currentColor"]) {
+  --ui-glyph-zoom: 1;
+  inline-size: var(--action-glyph-size);
+  block-size: var(--action-glyph-size);
+  flex-shrink: 0;
+}
+
+/* Glyphs with their own dimensions; token-sized slots opt out below. */
+:where(svg.lucide, svg[viewBox="0 0 24 24"][stroke="currentColor"]) {
+  zoom: var(--ui-glyph-zoom, 1.125);
+}
+
+:where(.icon-button__icon, .mobile-menu-bar, .mobile-menu-bar__action-icons,
+  .mobile-search__field, .place__rating-filter-clear, .place__search-clear,
+  .album-date-card__metadata-icon, .mobile-shell-header__support-content,
+  .album-date-card__byline, .mobile-album-detail__byline, .star-rating,
+  .place__marker, .locations__marker, .place__pin, .locations__pin, .place__home-pin,
+  .locations__home-pin, .maplibregl-marker, .user-avatar, .community-art) {
+  --ui-glyph-zoom: 1;
+}
+

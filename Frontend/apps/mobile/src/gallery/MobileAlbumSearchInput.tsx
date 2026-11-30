@@ -6,7 +6,7 @@ export function MobileAlbumSearchInput({ value, onChange }: { value: string; onC
   return (
     <div className="album-dialog__search">
       <input type="search" value={value} maxLength={120} onChange={(event) => onChange(event.target.value)}
-        aria-label={t("Search albums")} placeholder={t("Search albums")} />
+        aria-label={t("Search albums")} placeholder={t("Search...")} />
       {value && <button type="button" className="album-dialog__search-clear" aria-label={t("Clear search")}
  onMouseDown={(event) => event.preventDefault()} onClick={() => onChange("")}>
         <XIcon size={16} aria-hidden="true" />

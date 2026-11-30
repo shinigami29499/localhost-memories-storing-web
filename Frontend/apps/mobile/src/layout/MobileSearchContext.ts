@@ -4,10 +4,6 @@ type MobileSearchContextValue = {
   value: string;
   setValue: (value: string) => void;
   inputRef: RefObject<HTMLInputElement | null>;
-  calendarRef: RefObject<HTMLButtonElement | null>;
-  calendarAction: RefObject<(() => void) | null>;
-  filterRef: RefObject<HTMLButtonElement | null>;
-  filterAction: RefObject<(() => void) | null>;
 };
 
 export const MobileSearchContext = createContext<MobileSearchContextValue | null>(null);

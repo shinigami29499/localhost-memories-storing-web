@@ -6,7 +6,7 @@ function holdResponse() {
   return { pending, release };
 }
 
-test("notification inbox hides the menu and filters account activity", async ({ page }) => {
+test("notification inbox hides the menu and ignores transfer activity", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.addInitScript(() => {
@@ -17,7 +17,7 @@ test("notification inbox hides the menu and filters account activity", async ({ 
     ] }, version: 0 }));
     localStorage.setItem("shinigacim-album-notifications", JSON.stringify({ state: { items: [
       { eventId: "event-1", albumId: "album-1", albumName: "Weekend trip", username: "Jo", userId: "u1",
-        created: true, createdAt: new Date(Date.now() - 86400000).toISOString(), readAt: null },
+        created: true, createdAt, readAt: null },
     ] }, version: 0 }));
   });
 
@@ -35,15 +35,12 @@ test("notification inbox hides the menu and filters account activity", async ({ 
   await expect(page.getByRole("button", { name: "Notification settings" })).toHaveCount(0);
   await expect(page.locator("body [title]")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Earlier" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Earlier" })).toHaveCount(0);
   await expect(page.locator(".mobile-notification__list .entrance-placeholder")).toHaveCount(0);
   await expect(page.getByText("Other account")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 
-  await page.getByRole("button", { name: "Uploads", exact: true }).click();
-  await expect(page.getByRole("link", { name: /Upload activity/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Weekend trip/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "All", exact: true }).click();
+  await expect(page.getByRole("link", { name: /Upload activity/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Weekend trip/ })).toHaveAttribute("href", "/album/album-1");
   const markAll = page.getByRole("button", { name: "Mark all as read" });
   await markAll.click();
@@ -57,7 +54,7 @@ test("notification inbox hides the menu and filters account activity", async ({ 
   await page.getByRole("link", { name: /Weekend trip/ }).click();
   await expect(page).toHaveURL(/\/album\/album-1$/);
   const back = page.getByRole("button", { name: "Back", exact: true });
-  await back.click();
+  await page.goBack();
   await expect(page).toHaveURL(/\/notifications$/);
 
   await more.click();
@@ -66,7 +63,6 @@ test("notification inbox hides the menu and filters account activity", async ({ 
   await back.click();
   await expect(page).toHaveURL(/\/setting$/);
   await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeFocused();
-  await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
 });
 
 test("notification rows keep placeholders through their staggered entrance", async ({ page }) => {
@@ -74,10 +70,10 @@ test("notification rows keep placeholders through their staggered entrance", asy
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.addInitScript(() => {
     localStorage.setItem("shinigacim.animations-enabled", "true");
-    localStorage.setItem("shinigacim-upload-notifications", JSON.stringify({ state: { items:
+    localStorage.setItem("shinigacim-album-notifications", JSON.stringify({ state: { items:
       Array.from({ length: 7 }, (_, index) => ({
-        id: `upload-${index}`, userId: "u1", createdAt: new Date().toISOString(),
-        readAt: null, username: "Sam", images: index + 1,
+        eventId: `album-${index}`, albumId: `album-${index}`, albumName: `Album ${index}`, created: true,
+        userId: "u1", createdAt: new Date().toISOString(), readAt: null, username: "Sam",
       })),
     }, version: 0 }));
   });
@@ -101,161 +97,44 @@ test("notification rows keep placeholders through their staggered entrance", asy
   await page.getByRole("button", { name: "Notifications, unread items" }).click();
   expect(await entrance).toBe(true);
   await expect(page.locator(".mobile-notification__list .entrance-placeholder")).toHaveCount(0);
-  await page.getByRole("button", { name: "Uploads", exact: true }).click();
   await expect(page.locator(".mobile-notifications__item")).toHaveCount(7);
 });
 
-for (const source of ["/", "/setting"]) {
-  test(`notification iris opens and closes at the bell center from ${source}`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.emulateMedia({ colorScheme: "light", reducedMotion: "no-preference" });
-    await page.addInitScript(() => {
-      localStorage.setItem("shinigacim.animations-enabled", "true");
-      const createdAt = new Date().toISOString();
-      localStorage.setItem("shinigacim-upload-notifications", JSON.stringify({ state: { items:
-        Array.from({ length: 3 }, (_, index) => ({
-          id: `upload-${index}`, userId: "u1", createdAt, readAt: null, username: "Sam", images: index + 1,
-        })),
-      }, version: 0 }));
-      const start = document.startViewTransition.bind(document);
-      document.startViewTransition = (update) => {
-        const transition = start(update);
-        void transition.ready.then(() => {
-          const root = document.documentElement;
-          const shell = document.querySelector<HTMLElement>(".mobile-shell[data-notification-iris]");
-          if (!shell) return;
-          const style = getComputedStyle(root);
-          if (shell.dataset.notificationIris === "closing") {
-            const oldPage = getComputedStyle(root, "::view-transition-old(root)");
-            const radii: number[] = [];
-            const recordExit = () => {
-              if (shell.dataset.notificationIris !== "closing") return;
-              const match = /^circle\(([\d.]+)px at /.exec(oldPage.clipPath);
-              if (match) radii.push(Number(match[1]));
-              requestAnimationFrame(recordExit);
-            };
-            const exit = {
-              x: style.getPropertyValue("--notification-iris-x"),
-              y: style.getPropertyValue("--notification-iris-y"),
-              radius: parseFloat(style.getPropertyValue("--notification-iris-radius")),
-              layer: oldPage.zIndex,
-              radii,
-            };
-            recordExit();
-            void transition.finished.then(() => { root.dataset.testIrisExit = JSON.stringify(exit); });
-            return;
-          }
-          const header = shell.querySelector<HTMLElement>(".mobile-shell-header")!;
-          const back = header.querySelector<HTMLElement>(".mobile-shell-header__back")!;
-          root.dataset.testIris = JSON.stringify({
-            x: style.getPropertyValue("--notification-iris-x"),
-            y: style.getPropertyValue("--notification-iris-y"),
-            radius: parseFloat(style.getPropertyValue("--notification-iris-radius")),
-            headerLayer: getComputedStyle(header).viewTransitionName,
-            backLayer: getComputedStyle(back).viewTransitionName,
-          });
-          const frames: { radius: number; headerTop: number; headerHeight: number }[] = [];
-          let titleRevealed = false;
-          const recordFrame = () => {
-            if (!shell.hasAttribute("data-notification-iris")) {
-              root.dataset.testIrisFrames = JSON.stringify({ frames, titleRevealed });
-              return;
-            }
-            const clip = getComputedStyle(root, "::view-transition-new(root)").clipPath;
-            const match = /^circle\(([\d.]+)px at /.exec(clip);
-            if (match) {
-              const bounds = header.getBoundingClientRect();
-              frames.push({ radius: Number(match[1]), headerTop: bounds.top, headerHeight: bounds.height });
-            }
-            titleRevealed ||= header.querySelector('[data-slot="swapping-text"] > .sr-only')?.textContent === "Notifications";
-            requestAnimationFrame(recordFrame);
-          };
-          recordFrame();
-        }).catch(() => {});
-        return transition;
-      };
-      const homeBackFrames: { backVisible: boolean; avatar: number; avatarOnTop: boolean }[] = [];
-      let returning = false;
-      document.addEventListener("click", (event) => {
-        const bell = event.target instanceof Element && event.target.closest(".mobile-notification__trigger");
-        if (bell) {
-          const rect = bell.getBoundingClientRect();
-          document.documentElement.dataset.testBellCenter = JSON.stringify([`${rect.left + rect.width / 2}px`, `${rect.top + rect.height / 2}px`]);
+test("notification fade includes the heading and unread rows and restores bell focus", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    localStorage.setItem("shinigacim.animations-enabled", "true");
+    localStorage.setItem("shinigacim-album-notifications", JSON.stringify({ state: { items: [
+      { eventId: "album", albumId: "album", albumName: "Album", created: true,
+        userId: "u1", createdAt: new Date().toISOString(), readAt: null, username: "Sam" },
+    ] }, version: 0 }));
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = (update) => {
+      const transition = start(update);
+      void transition.ready.then(() => {
+        const title = document.querySelector(".mobile-page-title");
+        const row = document.querySelector(".mobile-notification__list li > div");
+        const snapshot = getComputedStyle(document.documentElement, "::view-transition-new(root)");
+        if (title?.textContent === "Notifications" && row) {
+          document.documentElement.dataset.inboxFade = [
+            snapshot.animationName, snapshot.clipPath, getComputedStyle(title).viewTransitionName, getComputedStyle(row).opacity,
+          ].join("|");
         }
-        if (event.target instanceof Element && event.target.closest(".mobile-shell-header__back")
-          && location.pathname === "/notifications") returning = true;
-      });
-      const routeFrames = () => {
-        const shell = document.querySelector<HTMLElement>(".mobile-shell");
-        const back = shell?.querySelector<HTMLElement>(".mobile-shell-header__back");
-        const avatar = shell?.querySelector<HTMLElement>(".mobile-shell-header__avatar");
-        if (returning && avatar && back?.closest('[data-home="true"]') && back.inert) {
-          const backStyle = getComputedStyle(back);
-          const avatarStyle = getComputedStyle(avatar);
-          homeBackFrames.push({ backVisible: backStyle.visibility === "visible", avatar: Number(avatarStyle.opacity),
-            avatarOnTop: Number(avatarStyle.zIndex) > Number(backStyle.zIndex) });
-          if (avatarStyle.opacity === "1" && backStyle.visibility === "hidden") {
-            document.documentElement.dataset.testHomeBack = JSON.stringify(homeBackFrames);
-            returning = false;
-          }
-        }
-        requestAnimationFrame(routeFrames);
-      };
-      requestAnimationFrame(routeFrames);
-    });
-
-    await page.goto(source);
-    const more = page.getByRole("button", { name: "More", exact: true });
-    const menuPosition = await more.boundingBox();
-    await page.getByRole("button", { name: "Notifications, unread items", exact: true }).click({ position: { x: 15, y: 18 } });
-    await expect(page).toHaveURL(/\/notifications$/);
-    const root = page.locator("html");
-    await expect(root).toHaveAttribute("data-test-iris", /"radius":\d+/);
-    const { x, y, radius, headerLayer, backLayer } = JSON.parse((await root.getAttribute("data-test-iris"))!);
-    expect([x, y]).toEqual(JSON.parse((await root.getAttribute("data-test-bell-center"))!));
-    expect([headerLayer, backLayer], "The header and Back belong in the same iris layer as the page").toEqual(["none", "none"]);
-    await expect(page.locator(".mobile-page-loading")).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Notifications", exact: true }).locator(".mobile-page-title"))
-      .toHaveCSS("background-image", "none");
-    await expect(page.locator(".mobile-shell")).not.toHaveAttribute("data-notification-iris");
-    await expect(root).toHaveAttribute("data-test-iris-frames", /"titleRevealed":true/);
-    const { frames } = JSON.parse((await root.getAttribute("data-test-iris-frames"))!) as {
-      frames: { radius: number; headerTop: number; headerHeight: number }[];
+      }, () => {});
+      return transition;
     };
-    expect(frames.length).toBeGreaterThan(12);
-    expect(frames[0].radius).toBeLessThan(radius * .1);
-    expect(frames.at(-1)!.radius).toBeGreaterThan(radius * .99);
-    expect(Math.max(...frames.slice(1).map((frame, index) => frame.radius - frames[index].radius))).toBeLessThan(radius * .2);
-    expect(frames.every((frame, index) => index === 0 || frame.radius >= frames[index - 1].radius)).toBe(true);
-    expect(new Set(frames.map(({ headerTop, headerHeight }) => `${headerTop}/${headerHeight}`)).size).toBe(1);
-    const rows = page.locator(".mobile-notification__list li");
-    await expect(rows).toHaveCount(3);
-    for (const row of await rows.all()) {
-      await expect(row).toHaveCSS("opacity", "1");
-    }
-    expect(await more.boundingBox()).toEqual(menuPosition);
-    await expect(page.locator(".mobile-shell")).toHaveCSS("background-color", "rgb(255, 255, 255)");
-    await expect(more).toHaveCSS("background-color", "rgb(234, 231, 227)");
-    await page.getByRole("button", { name: "Back" }).click();
-    await expect(page).toHaveURL(new RegExp(`${source}$`));
-    await expect(root).toHaveAttribute("data-test-iris-exit", /./);
-    const exit = JSON.parse((await root.getAttribute("data-test-iris-exit"))!);
-    expect([exit.x, exit.y]).toEqual([x, y]);
-    expect(exit.layer).toBe("1");
-    const radii: number[] = exit.radii;
-    expect(radii.length).toBeGreaterThan(2);
-    expect(radii[0]).toBeGreaterThan(exit.radius * .9);
-    expect(radii.at(-1)).toBeLessThan(exit.radius * .1);
-    expect(radii.every((value, index) => index === 0 || value <= radii[index - 1])).toBe(true);
-    await expect(page.getByRole("button", { name: "Notifications, unread items", exact: true })).toBeFocused();
-    if (source === "/") {
-      await expect(root).toHaveAttribute("data-test-home-back", /./);
-      const returnFrames = JSON.parse((await root.getAttribute("data-test-home-back"))!);
-      expect(returnFrames).toContainEqual({ backVisible: false, avatar: 1, avatarOnTop: true });
-      expect(returnFrames.some(({ avatar, backVisible, avatarOnTop }) => avatar > 0 && avatar < 1 && backVisible && avatarOnTop)).toBe(true);
-    }
   });
-}
+  await page.goto("/");
+  const bell = page.getByRole("button", { name: "Notifications, unread items", exact: true });
+  await bell.click();
+  await expect(page).toHaveURL("/notifications");
+  await expect(page.getByRole("heading", { name: "Notifications", exact: true })).toBeFocused();
+  await expect(page.locator("html")).toHaveAttribute("data-inbox-fade", "mobile-page-fade-in|none|none|1");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL("/");
+  await expect(bell).toBeFocused();
+});
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -282,36 +161,12 @@ test.beforeEach(async ({ page }) => {
   }));
 });
 
-test("Profile reserves the avatar grid and expands the Add action into Save avatar", async ({ page }) => {
+test("Profile reserves the avatar grid and shows Save avatar", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.addInitScript(() => {
     localStorage.setItem("shinigacim.animations-enabled", "true");
     localStorage.setItem("shinigacim.toasts-enabled", "false");
-    const startTransition = document.startViewTransition.bind(document);
-    document.startViewTransition = (update) => {
-      const transition = startTransition(update);
-      void transition.ready.then(() => {
-        const root = document.documentElement;
-        const action = root.querySelector<HTMLElement>(".mobile-menu-bar__add");
-        if (!action) return;
-        const destination = action.getBoundingClientRect().width;
-        const widths: number[] = [];
-        const sample = () => {
-          const group = getComputedStyle(root, "::view-transition-group(mobile-menu-action)");
-          const width = Number.parseFloat(group.width);
-          if (!Number.isFinite(width)) {
-            root.dataset.profileActionWidths = JSON.stringify({ destination, widths });
-            return;
-          }
-          widths.push(width);
-          requestAnimationFrame(sample);
-        };
-        delete root.dataset.profileActionWidths;
-        sample();
-      }, () => {});
-      return transition;
-    };
   });
   const user = { id: "u1", username: "viewer", role: "admin", status: "active", createdAt: "2026-01-01" };
   let savedAvatarSeed: string | undefined;
@@ -338,29 +193,7 @@ test("Profile reserves the avatar grid and expands the Add action into Save avat
   const center = page.locator(".mobile-menu-bar__add");
   const menu = page.locator(".mobile-menu-bar");
   await expect(center).toHaveCSS("border-radius", "50%");
-  const collapsed = (await center.boundingBox())!.width;
-  const expanded = (await page.locator(".mobile-bottom-slot").boundingBox())!.width;
-  const assertActionTransition = async (from: number, to: number) => {
-    await expect.poll(() => page.locator("html").evaluate((root) => {
-      const sample = JSON.parse(root.dataset.profileActionWidths ?? "null");
-      return sample?.destination;
-    })).toBe(to);
-    const { widths }: { widths: number[] } = JSON.parse((await page.locator("html").getAttribute("data-profile-action-widths"))!);
-    expect(widths[0]).toBeCloseTo(from, 0);
-    for (const progress of [0.2, 0.5, 0.8]) {
-      expect(widths.some((width) => Math.abs((width - from) / (to - from) - progress) < 0.18)).toBe(true);
-    }
-  };
   const original = await center.elementHandle();
-  const transitions: string[] = [];
-  await page.exposeFunction("recordProfileTransition", (property: string) => { transitions.push(property); });
-  await page.evaluate(() => {
-    document.addEventListener("transitionrun", ({ target, propertyName }) => {
-      if (!(target instanceof Element)) return;
-      const records = Reflect.get(window, "recordProfileTransition");
-      if (target.matches(".mobile-menu-bar") && propertyName === "transform") records("menu slide");
-    });
-  });
   const openProfile = async () => {
     await page.getByRole("button", { name: "More", exact: true }).click();
     await page.getByRole("dialog", { name: "More" }).getByRole("link", { name: "User profile", exact: true }).click();
@@ -372,14 +205,12 @@ test("Profile reserves the avatar grid and expands the Add action into Save avat
   try {
     await expect(saveButton).toBeVisible();
     await expect(saveButton).toBeDisabled();
-    await expect(saveButton.locator("svg")).toHaveCount(0);
+    await expect(saveButton.locator(".mobile-menu-bar__action-icons")).toHaveCount(0);
     await expect(menu).toHaveAttribute("inert", "");
-    await assertActionTransition(collapsed, expanded);
-    await expect.poll(() => transitions).toContain("menu slide");
     await expect.poll(() => menu.evaluate((element) => element.getBoundingClientRect().top)).toBeGreaterThanOrEqual(844);
     const menuWidth = (await page.locator(".mobile-bottom-slot").boundingBox())!.width;
     await expect.poll(async () => (await center.boundingBox())?.width).toBeCloseTo(menuWidth, 0);
-    await expect(saveButton).toHaveCSS("height", "52px");
+    await expect(saveButton).toHaveCSS("height", "40px");
     await expect.poll(() => saveButton.evaluate((button) => window.innerHeight - button.getBoundingClientRect().bottom)).toBe(16);
     expect(await center.evaluate((element, initial) => element === initial, original)).toBe(true);
     await expect(grid.locator(".mobile-avatar-picker__placeholder")).toHaveCount(8);
@@ -441,10 +272,9 @@ test("Profile reserves the avatar grid and expands the Add action into Save avat
   }
 
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await assertActionTransition(expanded, collapsed);
   await expect(menu).not.toHaveAttribute("inert", "");
   await expect(center).toHaveCSS("border-radius", "50%");
-  await expect(center.locator("svg")).toHaveCount(1);
+  await expect(center.locator(".mobile-menu-bar__plus")).toBeVisible();
   await openProfile();
   await expect(page.getByRole("navigation", { name: "Avatar pagination" }).locator('[aria-current="page"]')).toHaveText("2");
   await expect(grid.getByRole("radio").nth(1)).toHaveAccessibleName("Current avatar");
@@ -470,6 +300,28 @@ for (const width of [320, 390]) {
     const iconBounds = (await selectedIcon.boundingBox())!;
     const labelBounds = (await selectedLabel.boundingBox())!;
 
+    expect(navigationBounds.height).toBe(40);
+    expect(addBounds.width).toBe(40);
+    expect(addBounds.height).toBe(40);
+    for (const y of [addBounds.y - 3, addBounds.y + addBounds.height + 3]) {
+      expect(await add.evaluate((element, point) =>
+        document.elementFromPoint(point.x, point.y)?.closest("button") === element,
+      { x: addBounds.x + addBounds.width / 2, y })).toBe(true);
+    }
+    expect(addBounds.y + addBounds.height / 2).toBeCloseTo(navigationBounds.y + navigationBounds.height / 2, 0);
+    await expect(navigation).toHaveCSS("padding-block", "0px");
+    await expect(selected).toHaveCSS("font-size", "14px");
+    for (const tab of await navigation.getByRole("link").all()) {
+      const bounds = (await tab.boundingBox())!;
+      expect(bounds.height).toBeGreaterThanOrEqual(48);
+      await expect(tab.locator("svg")).toHaveCSS("width", "20px");
+      await expect(tab.locator("svg")).toHaveCSS("height", "20px");
+      for (const y of [navigationBounds.y - 2, navigationBounds.y + navigationBounds.height + 2]) {
+        expect(await tab.evaluate((element, point) =>
+          document.elementFromPoint(point.x, point.y)?.closest("a") === element,
+        { x: bounds.x + bounds.width / 2, y })).toBe(true);
+      }
+    }
     expect(navigationBounds.x).toBeCloseTo(slotBounds.x, 0);
     expect(lastTabBounds.x + lastTabBounds.width).toBeLessThan(addBounds.x);
     expect(addBounds.x + addBounds.width).toBeCloseTo(slotBounds.x + slotBounds.width, 0);
@@ -480,8 +332,77 @@ for (const width of [320, 390]) {
     await expect(navigation.getByRole("link", { name: "Album" })).toHaveAccessibleName("Album");
     await expect(navigation.locator('a:not([data-highlighted]) span').first()).toHaveCSS("position", "absolute");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+
+    const more = page.getByRole("button", { name: "More", exact: true });
+    for (const control of [page.getByRole("button", { name: "Notifications" }), more]) {
+      await expect(control).toHaveCSS("width", "40px");
+      await expect(control).toHaveCSS("height", "40px");
+    }
+    await more.click();
+    const logout = page.getByRole("dialog", { name: "More" }).getByRole("button", { name: "Log out" });
+    await expect(logout).toHaveCSS("height", "40px");
   });
 }
+
+test("mobile tab timing stays consistent on and off the album page", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => localStorage.setItem("shinigacim.animations-enabled", "true"));
+  await page.goto("/user");
+
+  const navigation = page.locator(".mobile-menu-bar");
+  const indicator = navigation.locator(".mobile-menu-bar__indicator");
+  await navigation.evaluate((element) => {
+    new MutationObserver(() => {
+      element.dataset.highlightHistory = `${element.dataset.highlightHistory ?? ""},${element.dataset.item}`;
+    }).observe(element, { attributes: true, attributeFilter: ["data-item"] });
+    element.addEventListener("transitionrun", (event) => {
+      if (!(event.target instanceof HTMLElement)) return;
+      const property = event.target === element ? "grid-template-columns"
+        : event.target.classList.contains("mobile-menu-bar__indicator") ? "transform" : "";
+      if (event.propertyName !== property) return;
+      const transition = event.target.getAnimations().find((animation) =>
+        animation instanceof CSSTransition && animation.transitionProperty === property);
+      element.dataset[property === "transform" ? "indicatorDuration" : "columnsDuration"] =
+        String(transition?.effect?.getTiming().duration);
+    });
+  });
+  const expectTabTiming = async (handoffDuration: string) => {
+    await expect(navigation).toHaveCSS("transition-duration", `${handoffDuration}, 0.26s`);
+    await expect(indicator).toHaveCSS("transition-duration", "0.26s, 0.32s");
+    const [barEasing, indicatorEasing] = await Promise.all([
+      navigation.evaluate((element) => getComputedStyle(element).transitionTimingFunction.split(", cubic")[1]),
+      indicator.evaluate((element) => getComputedStyle(element).transitionTimingFunction.split(", ease")[0]),
+    ]);
+    expect(`cubic${barEasing}`).toBe(indicatorEasing);
+  };
+
+  await expectTabTiming("0.26s");
+  await navigation.getByRole("link", { name: "Album" }).click();
+  await expect(page.locator(".mobile-albums-page")).toBeVisible();
+  await expectTabTiming("0.5s");
+  await expect(navigation).toHaveAttribute("data-columns-duration", "260");
+  await expect(navigation).toHaveAttribute("data-indicator-duration", "260");
+  await navigation.evaluate(async (element) => {
+    await Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished));
+  });
+  await expect(navigation).toHaveAttribute("data-highlight-history", ",album");
+  await navigation.evaluate((element) => {
+    delete element.dataset.columnsDuration;
+    delete element.dataset.indicatorDuration;
+    delete element.dataset.highlightHistory;
+  });
+  await navigation.getByRole("link", { name: "User" }).click();
+  await expect(page).toHaveURL(/\/user$/);
+  await expectTabTiming("0.26s");
+  await expect(navigation).toHaveAttribute("data-columns-duration", "260");
+  await expect(navigation).toHaveAttribute("data-indicator-duration", "260");
+  await expect(navigation).toHaveAttribute("data-highlight-history", ",user");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(navigation).toHaveCSS("transition-duration", "0s");
+  await expect(indicator).toHaveCSS("transition-duration", "0s");
+});
 
 test("mobile tab highlight previews a mouse drag and opens the released tab", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -588,9 +509,14 @@ test("mobile tab highlight supports touch drags and cancellation", async ({ page
   await expect(page).toHaveURL(/\/album$/);
   await expect(navigation.locator('[data-menu-item="album"]')).toHaveAttribute("aria-current", "page");
 
+  await navigation.evaluate(async (element) => {
+    await Promise.all(element.getAnimations({ subtree: true }).map((animation) => animation.finished));
+  });
+  const inactiveHomeBounds = (await home.boundingBox())!;
+  const inactiveHome = { x: inactiveHomeBounds.x + inactiveHomeBounds.width / 2, y };
   const userBounds = (await navigation.getByRole("link", { name: "User" }).boundingBox())!;
   const farRight = { x: userBounds.x + userBounds.width / 2, y };
-  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+  await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [inactiveHome] });
   await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [farRight] });
   await expect(navigation).toHaveAttribute("data-item", "place");
   await expect(page).toHaveURL(/\/album$/);
@@ -652,13 +578,9 @@ for (const width of [320, 390]) {
     await expect(page.getByRole("main", { name: "Home" })).toBeEmpty();
     const account = page.locator(".mobile-shell-header__title-position");
     await expect(account.getByRole("link")).toHaveCount(0);
-    await expect(account.locator(".mobile-shell-header__avatar")).toHaveCSS("border-top-width", "4px");
-    await expect(account.locator(".mobile-shell-header__username")).toHaveCSS("font-weight", "700");
-    await expect(account.locator(".mobile-shell-header__username")).toHaveCSS("font-size", "18px");
-    await expect(account.getByText("Admin", { exact: true })).toHaveCSS("font-size", "13px");
-    await expect(account.locator(".mobile-shell-header__dot")).toHaveCount(0);
-    expect((await account.locator(".mobile-shell-header__labels").boundingBox())!.height)
-      .toBeLessThanOrEqual((await account.locator(".mobile-shell-header__avatar").boundingBox())!.height);
+    await expect(account.locator(".mobile-shell-header__avatar")).toHaveCSS("border-top-width", "0px");
+    await expect(account.getByRole("heading", { name: "Home", exact: true })).toBeVisible();
+    await expect(account.getByText("viewer", { exact: true })).toBeVisible();
     await account.locator(".mobile-shell-header__avatar").click();
     await expect(page).toHaveURL(/\/$/);
     const navigation = page.getByRole("navigation", { name: "Main navigation" });
@@ -671,14 +593,14 @@ for (const width of [320, 390]) {
     const homeTabBounds = await homeTab.boundingBox();
     const slotBounds = await page.locator(".mobile-bottom-slot").boundingBox();
     const pageGutter = await page.locator("html").evaluate((root) => Number.parseFloat(getComputedStyle(root).getPropertyValue("--page-gutter")));
-    expect(navigationBounds?.height).toBe(56);
-    await expect(navigation).toHaveCSS("padding-block", "3px");
+    expect(navigationBounds?.height).toBe(40);
+    await expect(navigation).toHaveCSS("padding-block", "0px");
     expect(homeTabBounds?.height).toBeGreaterThanOrEqual(48);
     expect(homeTabBounds?.width).toBeGreaterThanOrEqual(48);
     expect(slotBounds?.x).toBeCloseTo(pageGutter, 1);
     expect(width - slotBounds!.x - slotBounds!.width).toBeCloseTo(pageGutter, 1);
     expect(navigationBounds?.x).toBeCloseTo(slotBounds!.x, 1);
-    await expect(homeTab).toHaveCSS("font-size", "12px");
+    await expect(homeTab).toHaveCSS("font-size", "14px");
     await expect(homeTab).toHaveAttribute("aria-current", "page");
     await expect(navigation).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(indicator).toHaveCSS("background-color", "rgb(34, 34, 34)");
@@ -690,12 +612,11 @@ for (const width of [320, 390]) {
       await expect(control.locator("svg")).toHaveCSS("height", "20px");
     }
     const tabs = await navigation.getByRole("link").all();
-    const menuControls = [...tabs, add];
     let previousRight = 0;
-    for (const control of menuControls) {
+    for (const control of tabs) {
       const icon = control.locator("svg");
-      await expect(icon).toHaveCSS("width", "24px");
-      await expect(icon).toHaveCSS("height", "24px");
+      await expect(icon).toHaveCSS("width", "20px");
+      await expect(icon).toHaveCSS("height", "20px");
       const bounds = (await control.boundingBox())!;
       expect(bounds.width).toBeGreaterThanOrEqual(48);
       expect(bounds.height).toBeGreaterThanOrEqual(48);
@@ -715,8 +636,8 @@ for (const width of [320, 390]) {
     const lastTabBounds = await tabs[3].boundingBox();
     const addBounds = await add.boundingBox();
     expect(lastTabBounds!.x + lastTabBounds!.width).toBeLessThan(addBounds!.x);
-    expect((await add.boundingBox())?.width).toBe(56);
-    expect((await add.boundingBox())?.height).toBe(56);
+    expect(addBounds?.width).toBe(40);
+    expect(addBounds?.height).toBe(40);
     await expect(page.locator(".mobile-shell")).toHaveCSS("background-color", "rgb(234, 231, 227)");
     await expect(navigation).toHaveCSS("border-top-color", "rgb(232, 230, 227)");
     await expect(notifications).toHaveCSS("background-color", "rgb(255, 255, 255)");
@@ -775,16 +696,16 @@ for (const width of [320, 390]) {
     await back.click();
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(page.locator("html")).toHaveAttribute("data-mobile-theme", "dark");
-    await expect(page.locator(".mobile-shell")).toHaveCSS("background-color", "rgb(28, 28, 28)");
-    await expect(notifications).toHaveCSS("background-color", "rgb(48, 48, 48)");
-    await expect(more).toHaveCSS("background-color", "rgb(48, 48, 48)");
-    await expect(navigation).toHaveCSS("background-color", "rgb(48, 48, 48)");
+    await expect(page.locator(".mobile-shell")).toHaveCSS("background-color", "rgb(8, 8, 8)");
+    await expect(notifications).toHaveCSS("background-color", "rgb(28, 28, 28)");
+    await expect(more).toHaveCSS("background-color", "rgb(28, 28, 28)");
+    await expect(navigation).toHaveCSS("background-color", "rgb(28, 28, 28)");
     await expect(navigation).toHaveCSS("box-shadow", /rgba\(0, 0, 0, 0\.12\).*rgba\(0, 0, 0, 0\.24\)/);
     await expect(indicator).toHaveCSS("background-color", "rgb(245, 245, 245)");
     await expect(navigation).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
     await expect(navigation).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
     await notifications.click();
-    await expect(page.locator(".mobile-shell")).toHaveCSS("background-color", "rgb(48, 48, 48)");
+    await expect(page.locator(".mobile-shell")).toHaveCSS("background-color", "rgb(8, 8, 8)");
     await expect(more).toHaveCSS("background-color", "rgb(28, 28, 28)");
     const filters = page.getByRole("group", { name: "Filter notifications" });
     const filterButtons = await filters.getByRole("button").all();
@@ -809,7 +730,7 @@ for (const width of [320, 390]) {
     await expect(albumFilter).toHaveAttribute("aria-pressed", "true");
     await page.goBack();
     await more.click();
-    await expect(dialog).toHaveCSS("background-color", "rgb(48, 48, 48)");
+    await expect(dialog).toHaveCSS("background-color", "rgb(28, 28, 28)");
     await expect(logout).toHaveCSS("color", "rgb(255, 180, 171)");
     await expect(logoutIcon).toHaveCSS("color", "rgb(255, 180, 171)");
     await page.keyboard.press("Escape");
@@ -827,7 +748,7 @@ test("bottom controls and content clearance follow the device safe area", async 
   for (const inset of [0, 24, 34]) {
     await shell.evaluate((element, value) => element.style.setProperty("--safe-area-inset-bottom", `${value}px`), inset);
     for (const control of [nav, center]) {
-      await expect.poll(() => control.evaluate((element) => window.innerHeight - element.getBoundingClientRect().bottom)).toBe(16 + inset);
+      await expect.poll(() => control.evaluate((element) => window.innerHeight - element.getBoundingClientRect().bottom)).toBe(20.5 + inset);
     }
     const clearance = await shell.evaluate((element) => {
       return {
@@ -885,8 +806,8 @@ for (const colorScheme of ["light", "dark"] as const) {
       }
       for (const { tab: inactive } of tabs.filter(({ tab }) => tab !== active)) {
         await expect(inactive).toHaveCSS("color", unselected);
-        await expect(inactive).toHaveCSS("width", "48px");
-        await expect(inactive).toHaveCSS("height", "48px");
+        await expect(inactive).toHaveCSS("width", "54px");
+        await expect(inactive).toHaveCSS("height", "54px");
         await expect(inactive.locator("svg")).toHaveCSS("fill", "none");
         await expect(inactive.locator("svg")).toHaveCSS("stroke", unselected);
       }
@@ -1042,69 +963,27 @@ test("album Create and Save changes ease color changes on hover, press, and rele
   }
 });
 
-test("mobile headers slide the username at Home and swap titles between other pages", async ({ page }) => {
+test("mobile headers show the page title above the username without the account role", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.addInitScript(() => localStorage.setItem("shinigacim.animations-enabled", "true"));
   await page.goto("/");
   const header = page.getByRole("banner");
-  const username = header.locator(".mobile-shell-header__username");
-  const role = header.locator(".mobile-shell-header__role");
-  const avatar = header.locator(".mobile-shell-header__avatar");
-  const identity = header.locator(".mobile-shell-header__labels");
+  const username = header.getByText("viewer", { exact: true });
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(username).toHaveText("viewer");
-  await expect(username).toHaveCSS("translate", "0px -20px");
-  const homeY = (await username.boundingBox())!.y;
-  const homeRoleX = (await role.boundingBox())!.x;
-  await role.evaluate((element) => {
-    const sample = () => {
-      const offset = new DOMMatrixReadOnly(getComputedStyle(element).transform).m41;
-      if (offset < -1) element.setAttribute("data-slide-right", "");
-      if (offset > 1) element.setAttribute("data-slide-left", "");
-      requestAnimationFrame(sample);
-    };
-    requestAnimationFrame(sample);
-  });
-  await username.evaluate((element) => {
-    element.addEventListener("transitionrun", (event) => {
-      if ((event as TransitionEvent).propertyName === "translate") {
-        element.setAttribute("data-slides", String(Number(element.getAttribute("data-slides") ?? 0) + 1));
-      }
-    });
-  });
-
-  await nav.getByRole("link", { name: "Album" }).click();
-  await expect(header.getByRole("heading", { name: "Album", exact: true })).toBeVisible();
-  await expect(username).toHaveAttribute("data-slides", "1");
-  await expect(username).toHaveCSS("translate", "none");
-  expect((await username.boundingBox())!.y).toBeGreaterThan(homeY);
-  await expect(role).toHaveText("Admin");
-  await expect(header.locator(".mobile-shell-header__dot")).toHaveText("·");
-  await expect(role).toHaveAttribute("data-slide-right", "");
-  await expect(role).toHaveCSS("transform", "none");
-  expect((await role.boundingBox())!.x).toBeGreaterThan(homeRoleX);
-  await expect(username).toHaveCSS("font-size", "13px");
-  await expect(header.locator(".mobile-header__title")).toHaveCSS("font-size", "18px");
-  expect((await identity.boundingBox())!.height).toBeLessThanOrEqual((await avatar.boundingBox())!.height);
-  await expect(header.locator('[data-slot="swapping-text-in"]')).toHaveCount(0);
-
-  await nav.getByRole("link", { name: "Place" }).click();
-  await expect(header.getByRole("heading", { name: "Place", exact: true })).toBeVisible();
-  const incomingLetter = header.locator('[data-slot="swapping-text-in"]').first();
-  await expect(incomingLetter).toBeVisible();
-  await expect(incomingLetter).toHaveCSS("color", "rgb(34, 34, 34)");
-  await expect(incomingLetter).toHaveCSS("background-image", "none");
-  await expect(username).toHaveAttribute("data-slides", "1");
-
-  await nav.getByRole("link", { name: "Home" }).click();
-  await expect(username).toHaveAttribute("data-slides", "2");
-  await expect(username).toHaveCSS("translate", "0px -20px");
-  await expect(header.locator(".mobile-page-title")).toHaveCSS("opacity", "0");
-  await expect(role).toHaveText("Admin");
-  await expect(role).toHaveAttribute("data-slide-left", "");
-  await expect(role).toHaveCSS("transform", "none");
-  expect((await role.boundingBox())!.x).toBeCloseTo(homeRoleX, 0);
+  const checkHeader = async (label: string) => {
+    const title = header.getByRole("heading", { name: label, exact: true });
+    await expect(title).toBeVisible();
+    await expect(username).toBeVisible();
+    await expect(header.getByText(/admin|·/i)).toHaveCount(0);
+    const titleBounds = (await title.boundingBox())!;
+    expect((await username.boundingBox())!.y).toBeGreaterThanOrEqual(titleBounds.y + titleBounds.height);
+  };
+  await checkHeader("Home");
+  for (const label of ["Album", "Place", "Home"]) {
+    await nav.getByRole("link", { name: label, exact: true }).click();
+    await checkHeader(label);
+  }
 });
 
 test("Album navigation keeps Home visible until its module loads", async ({ page }) => {
@@ -1181,7 +1060,7 @@ test("leaving before the route resolves skips the abandoned page request", async
     await expect(navigation).toHaveAttribute("data-item", "album");
     await expect(page.locator(".mobile-page-loading")).toHaveCount(0);
     await navigation.getByRole("link", { name: "User" }).click();
-    await expect(page.getByRole("searchbox", { name: "Search users" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Search users" })).toBeVisible();
     moduleResponse.release();
     await expect(page.locator(".mobile-page-loading")).toHaveCount(0);
     expect(albumRequests).toBe(0);
@@ -1363,24 +1242,17 @@ test("notification round trip keeps the Album date and loaded frame steady", asy
   await page.route(/\/weekend-cover\/file\?/, route => route.fulfill({
     contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="480"><rect width="640" height="480" fill="#406b93"/></svg>',
   }));
-  await page.goto("/album");
-  const day = page.locator(`.album-date-view__day[data-date="${selectedDate}"]`);
-  const dates = page.locator(".album-date-view__days");
-  const initialScroll = await dates.evaluate((element) => element.scrollLeft);
-  await day.click();
-  await expect(day).toHaveAttribute("aria-pressed", "true");
-  expect(await dates.evaluate((element) => element.scrollLeft)).toBe(initialScroll);
-  const cover = page.locator('.album-date-view__main-frame img[src*="weekend-cover"]');
+  await page.goto(`/album?date=${selectedDate}`);
+  const frame = page.locator('.album-date-view__queue [data-album-index="0"]');
+  const cover = frame.locator('img[src*="weekend-cover"]');
   await expect(cover).toHaveCSS("opacity", "1");
   await expect(page.locator("[data-date-push-exit]")).toHaveCount(0);
-  const frame = page.locator(".album-date-view__main-frame");
   const bounds = await frame.boundingBox();
   await page.getByRole("button", { name: "Notifications", exact: true }).click();
   await expect(page).toHaveURL(/\/notifications$/);
   await expect(page.locator(".mobile-shell-header__title-position")).toHaveCSS("animation-name", "none");
-  await expect(page.locator(".mobile-shell")).not.toHaveAttribute("data-notification-iris");
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(day).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(`/album?date=${selectedDate}`);
   await expect(cover).toHaveCSS("transition-duration", "0s");
   await expect(cover).toHaveCSS("opacity", "1");
   expect(await frame.boundingBox()).toEqual(bounds);
@@ -1469,7 +1341,7 @@ test("changing tabs abandons the pending component load", async ({ page }) => {
     await expect(navigation).toHaveAttribute("data-item", "user");
     await expect(page.locator(".mobile-page-loading")).toHaveCount(0);
     moduleResponse.release();
-    await expect(page.getByRole("searchbox", { name: "Search users" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Search users" })).toBeVisible();
     expect(albumRequests).toBe(0);
   } finally {
     moduleResponse.release();
@@ -1570,9 +1442,8 @@ test(`Album navigation and the right Add button work in ${colorScheme} mode`, as
   const nav = page.locator(".mobile-menu-bar");
   await expect(page.getByRole("button", { name: "Add", exact: true })).toBeDisabled();
   const center = page.locator(".mobile-menu-bar__add");
-  for (const control of [nav, center]) {
-    await expect.poll(() => control.evaluate((element) => window.innerHeight - element.getBoundingClientRect().bottom)).toBe(16);
-  }
+  await expect.poll(() => nav.evaluate((element) => window.innerHeight - element.getBoundingClientRect().bottom)).toBe(16);
+  await expect.poll(() => center.evaluate((element) => window.innerHeight - element.getBoundingClientRect().bottom)).toBe(16);
   const shadow = colorScheme === "dark"
     ? /rgba\(0, 0, 0, 0\.12\).*rgba\(0, 0, 0, 0\.24\)/
     : /rgba\(0, 0, 0, 0\.1\).*rgba\(0, 0, 0, 0\.2\)/;
@@ -1594,7 +1465,7 @@ test(`Album navigation and the right Add button work in ${colorScheme} mode`, as
   await expect(nav.getByRole("link", { name: "Album" })).toHaveAttribute("aria-current", "page");
   await expect(create).toHaveCSS("border-radius", "50%");
   await expect(create).toHaveCSS("border-top-width", "0px");
-  await expect(create).toHaveCSS("box-shadow", shadow);
+  await expect.poll(() => create.evaluate((button) => getComputedStyle(button.parentElement!, "::after").boxShadow)).toMatch(shadow);
   await expect(create).toHaveText("");
   const foreground = colorScheme === "dark" ? "rgb(245, 245, 245)" : "rgb(34, 34, 34)";
   const label = colorScheme === "dark" ? "rgb(28, 28, 28)" : "rgb(234, 231, 227)";
@@ -1635,7 +1506,7 @@ test("the Home item returns Home after opening More pages and Album", async ({ p
   const menu = page.getByRole("dialog", { name: "More" });
   const back = page.getByRole("button", { name: "Back", exact: true });
 
-  for (const [label, path] of [["Settings", "/setting"], ["User profile", "/profile"], ["Upload", "/upload"]]) {
+  for (const [label, path] of [["Settings", "/setting"], ["User profile", "/profile"]]) {
     await more.click();
     await menu.getByRole("link", { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
@@ -1652,6 +1523,80 @@ test("the Home item returns Home after opening More pages and Album", async ({ p
   await expect(menu).not.toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/album$/);
+});
+
+test("the Place header pill and its circular avatar have no border", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const [colorScheme, fill] of [["light", "rgb(255, 255, 255)"], ["dark", "rgb(28, 28, 28)"]] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/location");
+    const header = page.getByRole("banner");
+    const pill = header.locator(".mobile-shell-header__title-position");
+    await expect(pill.getByRole("heading", { name: "Place" })).toBeVisible();
+    await expect(pill).toHaveCSS("background-color", fill);
+    await expect(pill).toHaveCSS("border-top-width", "0px");
+    await expect(pill).toHaveCSS("box-shadow", "none");
+    const avatar = pill.locator(".mobile-shell-header__avatar");
+    await expect(avatar).toHaveCSS("border-top-width", "0px");
+    await expect(avatar).toHaveCSS("border-radius", "50%");
+    const more = header.getByRole("button", { name: "More", exact: true });
+    await expect(more).toHaveCSS("background-color", fill);
+    expect((await pill.boundingBox())!.height).toBe((await more.boundingBox())!.height);
+  }
+});
+
+test("avatar edge does not show through the incoming Back button", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    localStorage.setItem("shinigacim.animations-enabled", "true");
+    localStorage.setItem("shinigacim-mobile-theme", "dark");
+    Object.defineProperty(document, "startViewTransition", { value: undefined });
+    document.addEventListener("transitionstart", (event) => {
+      if (!(event.target instanceof HTMLElement) || !event.target.matches(".mobile-shell-header__back")
+        || event.propertyName !== "opacity") return;
+      const animation = event.target.getAnimations().find((item) =>
+        item instanceof CSSTransition && item.transitionProperty === "opacity");
+      if (animation) {
+        animation.pause();
+        animation.currentTime = 50;
+      }
+    });
+  });
+  await page.goto("/");
+  const avatar = page.locator(".mobile-shell-header__avatar");
+  const leading = page.locator(".mobile-shell-header__leading");
+  const labels = page.locator(".mobile-shell-header__labels");
+  const avatarTitleX = (await labels.boundingBox())!.x;
+  expect(avatarTitleX - ((await leading.boundingBox())!.x + (await leading.boundingBox())!.width)).toBeCloseTo(8);
+  expect((await leading.boundingBox())!.width).toBe(45);
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("dialog", { name: "More" }).getByRole("link", { name: "Settings", exact: true }).click();
+  const back = page.locator(".mobile-shell-header__back");
+  await expect.poll(() => back.evaluate((element) => element.getAnimations().some((animation) =>
+    animation.playState === "paused"))).toBe(true);
+  expect((await labels.boundingBox())!.x).toBeCloseTo(avatarTitleX);
+  const opacity = Number(await back.evaluate((element) => getComputedStyle(element).opacity));
+  expect(opacity).toBeGreaterThan(0);
+  expect(opacity).toBeLessThan(1);
+  const bounds = (await avatar.boundingBox())!;
+  const screenshot = await page.screenshot();
+  const pixel = await page.evaluate(async ({ data, x, y }) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    return Array.from(context.getImageData(x, y, 1, 1).data);
+  }, { data: screenshot.toString("base64"), x: Math.floor(bounds.x + 1), y: Math.floor(bounds.y + bounds.height / 2) });
+  expect(Math.max(...pixel.slice(0, 3))).toBeLessThan(45);
+  await back.click();
+  await expect(avatar).toHaveCSS("clip-path", "none");
+  await expect(avatar).toHaveCSS("border-top-width", "0px");
 });
 
 for (const preference of ["enabled", "disabled", "reduced"] as const) {
@@ -1704,7 +1649,7 @@ for (const preference of ["enabled", "disabled", "reduced"] as const) {
     await expect(page.locator(".page-action-bar .gallery-selection-bar")).toHaveCount(0);
     const addMedia = page.getByRole("button", { name: "Add media", exact: true });
     await expect(addMedia).toBeVisible();
-    await expect(addMedia).toHaveCSS("height", "52px");
+    await expect(addMedia).toHaveCSS("height", "40px");
     await expect.poll(() => addMedia.evaluate((button) => window.innerHeight - button.getBoundingClientRect().bottom)).toBe(16);
     await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCount(0);
 
@@ -1741,14 +1686,14 @@ test("More pages follow history and disable Back on direct entry", async ({ page
   const more = page.getByRole("button", { name: "More", exact: true });
   const menu = page.getByRole("dialog", { name: "More" });
   await more.click();
+  await expect(menu.getByRole("link", { name: "Upload", exact: true })).toHaveCount(0);
+  await expect(page.locator(".mobile-header__title")).toHaveCSS("font-size", "15.75px");
   await menu.getByRole("link", { name: "User profile", exact: true }).click();
   await expect(page).toHaveURL(/\/profile$/);
-  await more.click();
-  await menu.getByRole("link", { name: "Upload", exact: true }).click();
-  await expect(page).toHaveURL(/\/upload$/);
-  await page.goBack();
-  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page.locator(".mobile-header__title")).toHaveCSS("font-size", "15.75px");
   await back.click();
   await expect(page).toHaveURL(/\/setting$/);
   await expect(back).toBeDisabled();
+  await page.goto("/upload");
+  await expect(page).toHaveURL("/");
 });

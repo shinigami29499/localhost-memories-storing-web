@@ -12,10 +12,10 @@
 .range-picker .rdp-range_end .rdp-day_button { border-radius:0 10px 10px 0 !important; }
 .range-picker .rdp-range_start.rdp-range_end .rdp-day_button { border-radius:10px !important; }
 .range-picker__selectors .select-field__label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
-.range-picker__selectors .select-field__trigger { min-height:2.75rem; border-radius:8px; }
+.range-picker__selectors .select-field__trigger { min-height:3.09375rem; border-radius:8px; }
 .mobile-user-search .select-field__popup { border-radius:8px; }
 .range-picker .rdp-month { border:0; border-radius:0; overflow:visible; }
-.range-picker .rdp-month_caption { justify-content:center; font-size:1rem; }
+.range-picker .rdp-month_caption { justify-content:center; font-size:1.125rem; }
 .range-picker .rdp-chevron { fill:var(--text-muted); }
 .range-picker .rdp-selected, .range-picker .rdp-selected .rdp-day_button { font-weight:400; }
 .range-picker .rdp-selected { font-size:inherit; }

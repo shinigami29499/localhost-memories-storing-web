@@ -26,12 +26,21 @@ For dark-mode inset controls, use the mobile date sheet's Month selector as the 
 
 ### Background and typography
 
+Use Be Vietnam Pro for app text at all viewport widths. Load normal and italic weights 100 through 900 through Google Fonts and retain a system sans-serif fallback.
+
 Use the mobile theme's default page background in light and dark modes. Mobile Home is the reference: off-white `#f4f3f2` in light mode and charcoal `#272727` in dark mode. Use clear text and icon contrast across page, flat control, and raised navigation surfaces. Keep the username and active navigation label stronger than role and inactive labels.
 
-Use a 16px (`1rem`) base for standalone body copy. For paired mobile titles and supporting text, use an 18px (`1.125rem`) title at weight 700 and 13px (`.8125rem`) supporting text. Use a `1.25` line height for both. Apply this scale to account labels, directory rows, card titles with bylines, and empty-state titles with hints. Reuse the `--mobile-item-*` tokens in `Frontend/apps/mobile/src/styles/mobile-base.css`. Compact bottom-navigation labels keep their own scale.
+Use an 18px (`1.125rem`) base for standalone body copy. For paired item titles and supporting text on desktop and mobile, use a 15.75px (`.984375rem`) title at weight 700 and 12.375px (`.7734375rem`) supporting text. Use a `1.1` line height, except where a fixed header grid controls the line boxes. The mobile album date heading is the reference. Reuse the `--item-*` tokens in `Frontend/src/styles/typography.css` for account labels, directory identities, album cards and bylines, and empty-state titles with hints. Page headings, controls, and navigation labels keep their own scale.
+
+Use the same item scale for mobile album headers (overview, date, and detail), date rail number and weekday, album Description panel, and Settings section headings and field copy. Caption prose and Settings help retain looser line spacing for wrapping. Do not resize theme buttons, switches, or date tile hit areas.
+
+Use the 15.75px bold item title size for album caption expansion labels. Let the collapsed mobile caption fill the available space above Show more instead of capping it at five lines. Keep Show more just above the image preview.
 
 ### Box corners and padding
 
+- Standard action buttons use the shared `--action-size` (45px at the default root size). Icon-only actions are square; labeled actions keep their layout-defined width and can grow vertically for wrapped text. Keep at least 48px hit areas for smaller isolated mobile actions.
+- Use `--action-label-size` for action button text (15.75px, matching item titles). Use `--action-glyph-size` (20px) for icons paired with an action label. Composite controls keep their own text hierarchy.
+- Shared control glyphs use `--ui-icon-size` (22.5px at the default root size). `IconButton` and other token-sized glyph slots do not apply the standalone SVG scale again. Keep the root font size and general layout spacing unchanged. Do not resize logos, avatar boxes, map markers, progress rings, or artwork.
 - Use a 0px outer radius and a 0px inner radius by default: `--radius` and `--radius-inner`. Derive the inner radius as half the outer radius so the outer radius always equals twice the inner radius.
 - Use `--box-inset: 4px` as the default padding between outer and inner box borders, equal on every side. With a 1px outer border, the visible inset is 5px, as in the Upload media reference. Keep sibling items consistent; change padding only when content or layout requires it.
 - Apply the 4px outer radius to every frontend button, text input, textarea, and select, including the shared `Input` and `PasswordInput` components and native fields. Use the 2px inner radius for controls inset in a group, including search fields, date-range fields, and password visibility buttons. Use 4px padding between a bordered group's border and its controls.

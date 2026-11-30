@@ -5,12 +5,14 @@ import { MobilePhotoPicker } from "../media/MobilePhotoPicker";
 import { MobilePlaceDialog } from "../places/MobilePlaceDialog";
 import "../places/mobile-place-dialog.css";
 import { mediaPreviewUrl } from "@/utils/media";
+import { useDelayedPlaceholder } from "@/hooks/useDelayedPlaceholder";
 
 import { useAlbumFormDialog,type AlbumFormDialogProps } from "@/features/albums/components/useAlbumFormDialog";
 
 export function MobileAlbumFormDialog(props: AlbumFormDialogProps) {
   const { album, onDelete } = props;
-  const { t, language, editing, name, setName, isPublic, setIsPublic, previewMediaId, setPreviewMediaId, displayedPreviewId, isPhotoPickerOpen, setIsPhotoPickerOpen, busy, confirmingDelete, setConfirmingDelete, closeDialog, registerDraft, retainDrafts, selectedImage, submit, confirmDelete } = useAlbumFormDialog(props);
+  const { t, language, editing, name, setName, previewMediaId, setPreviewMediaId, displayedPreviewId, isPhotoPickerOpen, setIsPhotoPickerOpen, busy, confirmingDelete, setConfirmingDelete, closeDialog, registerDraft, retainDrafts, selectedImage, submit, confirmDelete } = useAlbumFormDialog(props);
+  const showSelectedImageLoading = useDelayedPlaceholder(Boolean(previewMediaId && selectedImage.isPending), previewMediaId ?? undefined);
   return (
     <MobilePlaceDialog title={t(editing ? "Edit album" : "New album")} onClose={closeDialog} closeDisabled={busy || isPhotoPickerOpen} className="album-dialog"
       subtitle={album ? t("by {owner}", { owner: album.owner.username }) : undefined}
@@ -33,17 +35,10 @@ export function MobileAlbumFormDialog(props: AlbumFormDialogProps) {
               </Button>
               <small className="album-form__hint">
                 {previewMediaId ? selectedImage.isError ? t("Could not load media.")
-                  : selectedImage.data?.originalFilename ?? t("Loading images...") : t("Default (first image)")}
+                  : selectedImage.data?.originalFilename ?? (showSelectedImageLoading ? t("Loading images...") : "") : t("Default (first image)")}
               </small>
             </div>
           ) : null}
-          <label className="album-form__toggle">
-            <input type="checkbox" checked={isPublic} onChange={(event) => setIsPublic(event.target.checked)} />
-            <span>
-              <strong>{t("Public album")}</strong>
-              <small>{t("Anyone signed in can view a public album. Private albums are only visible to you.")}</small>
-            </span>
-          </label>
         </fieldset>
         <footer className="place__form-actions">
           <div className="place__form-actions-primary dialog-actions">
@@ -68,10 +63,11 @@ export function MobileAlbumFormDialog(props: AlbumFormDialogProps) {
         </footer>
       </form>
       {isPhotoPickerOpen ? <MobilePhotoPicker
-        selectedId={previewMediaId ?? album?.previewMediaId ?? null}
+        selectedId={previewMediaId}
         onConfirm={(image) => {
-          setPreviewMediaId(image?.id ?? null);
-          retainDrafts(image ? [image.id] : []);
+          const id = image?.id ?? null;
+          setPreviewMediaId(id);
+          retainDrafts(id ? [id] : []);
         }}
         onUploadedPreview={registerDraft}
         onClose={() => setIsPhotoPickerOpen(false)}

@@ -18,7 +18,7 @@
 .settings-page__header h1 {
   margin: 0;
   color: var(--text-strong);
-  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  font-size: clamp(1.96875rem, 3.375vw, 2.53125rem);
   letter-spacing: -0.04em;
   line-height: 1.15;
 }
@@ -31,7 +31,9 @@
 .settings-page__section h2 {
   margin: 0 0 16px;
   color: var(--text-strong);
-  font-size: 1.1rem;
+  font-size: var(--item-title-size);
+  font-weight: var(--item-title-weight);
+  line-height: var(--item-line-height);
 }
 
 .settings-page__fields {
@@ -50,10 +52,16 @@
   background: var(--surface-raised);
 }
 
-.settings-page__field > label,
-.settings-page__field-copy label {
+.settings-page__field > label {
   color: var(--text-strong);
   font-weight: 600;
+}
+
+.settings-page__field-copy label {
+  color: var(--text-strong);
+  font-size: var(--item-title-size);
+  font-weight: var(--item-title-weight);
+  line-height: var(--item-line-height);
 }
 
 .settings-page__field-copy {
@@ -64,7 +72,8 @@
 .settings-page__field-copy p {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: var(--item-support-size);
+  line-height: 1.4;
 }
 
 .settings-page__field-copy .settings-page__animation-note {
@@ -77,8 +86,8 @@
   justify-content: space-between;
   gap: 0.375rem;
   width: 100%;
-  min-height: 44px;
-  padding: 8px 12px;
+  min-height: 49.5px;
+  padding: 9px 13.5px;
   border: 1px solid var(--border-control);
   background: var(--surface);
   color: var(--text-strong);
@@ -207,7 +216,9 @@
   .settings-page__mobile-notifications h2 {
     margin: 0 0 12px;
     color: var(--text-strong);
-    font-size: 1.1rem;
+    font-size: var(--item-title-size);
+    font-weight: var(--item-title-weight);
+    line-height: var(--item-line-height);
   }
 
   .settings-page__notification {
@@ -228,14 +239,21 @@
 
   .settings-page__notification-copy label {
     color: var(--text-strong);
-    font-weight: 600;
+    font-size: var(--item-title-size);
+    font-weight: var(--item-title-weight);
+    line-height: var(--item-line-height);
   }
 
   .settings-page__notification-copy p,
   .settings-page__notification-note {
     margin: 0;
     color: var(--text-muted);
-    font-size: 0.875rem;
+    font-size: 0.984375rem;
+  }
+
+  .settings-page__notification-copy p {
+    font-size: var(--item-support-size);
+    line-height: 1.4;
   }
 
   .settings-page__notification-note {

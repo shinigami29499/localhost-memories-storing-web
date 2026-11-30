@@ -1,11 +1,10 @@
 import { registerUiModule } from "@/features/ui-resources/uiModules";
 import { PushTransition } from "@/hooks/PushTransition";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, type CSSProperties } from "react";
 import {
 Button,
 EmptyState,
 ErrorState,
-SelectField,
 Spinner,
 showToast,
 } from "@/components/ui";
@@ -37,7 +36,7 @@ const PlaceMap = lazy(registerUiModule("Place map", () => import("./MobilePlaceM
 
 export function MobilePlacePage() {
   const {
-    t, view, requestView, saved, setPlaceSearch, minimumRating, setActiveRating,
+    t, view, requestView, saved, setPlaceSearch,
     handleMapBounds, mapPlacesQuery, query, save, remove,
     checkInMutation, removeVisitMutation, editor, setEditor, editorOpen, setEditorOpen, selectedId,
     setSelectedId, detailsOpen, setDetailsOpen, visitHistory, historyQuery, historyVisits, historySentinel,
@@ -48,23 +47,7 @@ export function MobilePlacePage() {
     submit, confirmDelete,
   } = usePlacePageController({ placesOnly: true });
   const mapLoading = useMapPanelLoading(!saved);
-  const { value: search, filterRef, filterAction } = useMobileSearch();
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [minimumRatingDraft, setMinimumRatingDraft] = useState("0");
-  const openFilters = useCallback(() => {
-    setMinimumRatingDraft(String(minimumRating));
-    setFilterOpen(true);
-  }, [minimumRating]);
-  useEffect(() => {
-    filterAction.current = openFilters;
-    return () => {
-      if (filterAction.current === openFilters) filterAction.current = null;
-    };
-  }, [filterAction, openFilters]);
-  const ratingOptions = Array.from({ length: 6 }, (_, rating) => ({
-    value: String(rating),
-    label: rating === 0 ? t("Any rating") : t(`${rating} star${rating === 1 ? "" : "s"} or higher`),
-  }));
+  const { value: search } = useMobileSearch();
   const { hasNextPage, isFetching, isPlaceholderData, isError, fetchNextPage } = mapPlacesQuery;
   const savedPlacesSentinel = useRef<HTMLDivElement>(null);
   const {
@@ -193,34 +176,10 @@ export function MobilePlacePage() {
                 </div>}
               </>
             ) : (
-              <EmptyState title={minimumRating > 0
-                ? "No saved places match your filters."
-                : search.trim() ? "No saved places match your search." : "No saved places yet"} />
+              <EmptyState title={search.trim() ? "No saved places match your search." : "No saved places yet"} />
             )
             )}
             </div>
-
-            {filterOpen && (
-              <PlaceDialog title={t("Filter saved places")} className="place__dialog--filters" onClose={() => {
-                setFilterOpen(false);
-                filterRef.current?.focus();
-              }}>
-                <div className="mobile-place-filters">
-                  <SelectField label={t("Minimum rating")} value={minimumRatingDraft} options={ratingOptions}
-                    onChange={setMinimumRatingDraft} />
-                  <div className="dialog-actions mobile-place-filters__actions">
-                    <Button type="button" variant="danger" className="dialog-action dialog-action--danger"
-                      onClick={() => { setActiveRating(0); setMinimumRatingDraft("0"); setFilterOpen(false); }}>
-                      {t("Clear rating filter")}
-                    </Button>
-                    <Button type="button" className="dialog-action dialog-action--normal"
-                      onClick={() => { setActiveRating(Number(minimumRatingDraft)); setFilterOpen(false); }}>
-                      {t("Apply filters")}
-                    </Button>
-                  </div>
-                </div>
-              </PlaceDialog>
-            )}
 
             {editorOpen && editor?.coordinate && (
               <PlaceDialog

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { mockTomTomStreetStyle, tomTomTileRoute } from "./fixtures/tomTomStreetStyle";
 
 test.use({ deviceScaleFactor: 2 });
 
@@ -23,14 +24,20 @@ test("shares the TomTom canvas and last GPS fix across map views", async ({ page
     return route.fulfill({ json });
   });
   await page.route("**/hubs/**", (route) => route.abort());
-  let styleRequests = 0;
-  await page.route("https://api.tomtom.com/maps/orbis/assets/styles/**", (route) => {
-    styleRequests++;
-    return route.fulfill({ json: {
-      version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#f0eae0" } }],
-    } });
+  const themes = await mockTomTomStreetStyle(page);
+  let vectorTileRequests = 0;
+  await page.route(tomTomTileRoute, (route) => {
+    const url = new URL(route.request().url());
+    expect(url.searchParams.get("view")).toBe("VN");
+    expect(url.searchParams.get("key")).toBe("e2e-tomtom-key");
+    vectorTileRequests++;
+    return route.fulfill({
+      status: 200,
+      contentType: "application/vnd.mapbox-vector-tile",
+      body: Buffer.alloc(0),
+    });
   });
-  await page.goto("/location");
+  await page.goto("/location/map");
   const canvas = page.locator(".maplibregl-canvas");
   await expect(canvas).toBeVisible();
   const attributionToggle = page.locator(".maplibregl-ctrl-attrib-button");
@@ -46,11 +53,16 @@ test("shares the TomTom canvas and last GPS fix across map views", async ({ page
   const editor = page.getByRole("dialog", { name: "New place" });
   await expect(editor).toBeVisible();
   await editor.getByRole("button", { name: "Cancel", exact: true }).click();
-  const views = page.locator(".place__view-switch");
   for (let index = 0; index < 3; index++) {
-    await views.getByRole("button", { name: "Saved" }).click();
+    await page.evaluate(() => {
+      history.pushState(history.state, "", "/location/saved");
+      dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+    });
     await expect(canvas).toHaveCount(0);
-    await views.getByRole("button", { name: "Map", exact: true }).click();
+    await page.evaluate(() => {
+      history.pushState(history.state, "", "/location/map");
+      dispatchEvent(new PopStateEvent("popstate", { state: history.state }));
+    });
     await expect(canvas).toHaveAttribute("data-first-canvas", "true");
   }
 
@@ -62,6 +74,7 @@ test("shares the TomTom canvas and last GPS fix across map views", async ({ page
   await expect(page.getByRole("button", { name: "Find my location" })).not.toHaveAttribute("title");
   await expect(canvas).toHaveAttribute("data-first-canvas", "true");
   await expect(page.locator(".maplibregl-user-location-dot")).toHaveCount(1);
-  expect(styleRequests).toBe(1);
+  expect(vectorTileRequests).toBeGreaterThan(0);
+  expect(themes).toHaveLength(1);
   await expect(page.getByRole("button", { name: "Navigate", exact: true })).toHaveCount(0);
 });

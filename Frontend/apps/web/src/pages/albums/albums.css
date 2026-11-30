@@ -17,7 +17,7 @@
   border-radius: calc(var(--radius) / 2);
   cursor: pointer;
   display: flex;
-  font-size: 0.875rem;
+  font-size: 0.984375rem;
   gap: 0.5rem;
   outline: none;
   padding: 0.75rem;
@@ -153,7 +153,7 @@
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--text-strong);
-  font-size: 0.6875rem;
+  font-size: 0.7734375rem;
   left: 5px;
   padding: 3px 10px;
   position: absolute;
@@ -214,7 +214,7 @@
 
 .album-hero__text h1 {
   color: var(--text-strong);
-  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  font-size: clamp(1.96875rem, 3.375vw, 2.53125rem);
   letter-spacing: -0.04em;
   line-height: 1.15;
   margin: 0;
@@ -229,7 +229,7 @@
 .album-hero__caption {
   color: var(--text-muted);
   display: -webkit-box;
-  font-size: 0.875rem;
+  font-size: 0.984375rem;
   line-height: 1.3;
   margin: 0;
   overflow: hidden;
@@ -241,9 +241,9 @@
 
 .album-hero__caption-area { margin-top: 8px; }
 
-.album-hero__caption-expand { display: block; font-size: 0.875rem; line-height: 1.3; overflow: hidden; }
+.album-hero__caption-expand { display: block; font-size: 0.984375rem; line-height: 1.3; overflow: hidden; }
 .album-hero__caption-expand .album-hero__caption { display: block; overflow: visible; }
-.album-hero__caption-measure { display: block; font-size: 0.875rem; line-height: 1.3; overflow-wrap: anywhere; position: absolute; visibility: hidden; white-space: pre-wrap; width: 100%; }
+.album-hero__caption-measure { display: block; font-size: 0.984375rem; line-height: 1.3; overflow-wrap: anywhere; position: absolute; visibility: hidden; white-space: pre-wrap; width: 100%; }
 
 .album-hero__caption-button {
   background: none;
@@ -268,8 +268,8 @@
 .album-hero__show-more {
   color: var(--text-strong);
   display: block;
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: var(--item-title-size);
+  font-weight: var(--item-title-weight);
   margin-top: 4px;
 }
 
@@ -277,7 +277,7 @@
 .album-caption-view__viewport { position: fixed; inset: 0; z-index: 1001; }
 .album-caption-view { background: var(--surface); height: 100%; overflow: auto; padding: 24px; }
 .album-caption-view__header { align-items: center; display: flex; justify-content: space-between; gap: 16px; }
-.album-caption-view__header h2 { font-size: 1.25rem; margin: 0; }
+.album-caption-view__header h2 { font-size: 1.40625rem; margin: 0; }
 .album-caption-view__text { color: var(--text-muted); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -305,7 +305,7 @@
 .album-caption-dialog__title {
   margin: 0;
   color: var(--text-strong);
-  font-size: 1.125rem;
+  font-size: 1.265625rem;
   font-weight: 600;
 }
 
@@ -361,10 +361,10 @@
 
 .btn.album-hero__icon-button {
   border: 1px solid var(--border);
-  height: 44px;
-  min-width: 44px;
+  height: var(--action-size);
+  min-width: var(--action-size);
   padding: 0;
-  width: 44px;
+  width: var(--action-size);
 }
 
 .album-hero__icon-button svg {
@@ -380,10 +380,10 @@
 
 @media (max-width: 767px) {
   .btn.album-hero__icon-button {
-    height: 35.2px;
-    min-height: 35.2px;
-    min-width: 35.2px;
-    width: 35.2px;
+    height: 39.6px;
+    min-height: 39.6px;
+    min-width: 39.6px;
+    width: 39.6px;
   }
 
   .album-hero__icon-button svg {
@@ -409,13 +409,13 @@
 
 .album-caption__heading h2 {
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: 0.9140625rem;
   font-weight: 600;
   margin: 0;
 }
 
 .album-caption__edit {
-  font-size: 0.8125rem;
+  font-size: 0.9140625rem;
   min-height: 36px;
 }
 
@@ -508,10 +508,10 @@
   }
 
   .album-page .album-page__create-button {
-    height: 44px;
+    height: 49.5px;
     justify-content: center;
     padding: 0;
-    width: 44px;
+    width: 49.5px;
   }
 
   .album-page__create-label {

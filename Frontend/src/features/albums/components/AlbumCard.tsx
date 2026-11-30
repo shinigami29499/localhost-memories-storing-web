@@ -45,7 +45,6 @@ export function AlbumCard({ album, isOwner, showOwner = false, onEdit, selection
           ) : (
             <span className="album-card__placeholder" aria-hidden="true"><Bookmark size={32} /></span>
           )}
-          <span className="album-card__badge">{t(album.isPublic ? "Public" : "Private")}</span>
           <span className="gallery-tile__badge album-card__count" aria-label={t("{count} media", { count: album.mediaCount })}>
             {album.mediaCount}
           </span>

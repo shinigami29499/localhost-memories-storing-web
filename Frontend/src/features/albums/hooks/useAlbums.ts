@@ -11,6 +11,8 @@ export const albumKeys = {
     ["albums", "list", scope, mediaId ?? null] as const,
   page: (scope: AlbumScope | "feed", limit: number, mediaId?: string, search = "") =>
     ["albums", "page", scope, limit, mediaId ?? null, search.trim()] as const,
+  dateCount: (date: string, utcOffsetMinutes: number) =>
+    ["albums", "date-count", date, utcOffsetMinutes] as const,
   membership: (viewerId: string | undefined, mediaIds: string[]) =>
     ["albums", "membership", viewerId, [...mediaIds].sort()] as const,
   detail: (albumId: string) => ["albums", "detail", albumId] as const,
@@ -35,6 +37,15 @@ export function useInfiniteAlbums(scope: AlbumScope | "feed", enabled = true, li
     queryFn: ({ pageParam, signal }) => albumService.page(scope, pageParam, limit, mediaId, search, signal),
     getNextPageParam: (lastPage) => lastPage.hasMore ? lastPage.nextCursor ?? undefined : undefined,
     enabled,
+  });
+}
+
+export function useAlbumDateCount(date: string | undefined, utcOffsetMinutes: number, enabled = true) {
+  return useQuery({
+    queryKey: albumKeys.dateCount(date ?? "", utcOffsetMinutes),
+    queryFn: ({ signal }) => albumService.dateCount(date!, utcOffsetMinutes, signal),
+    enabled: Boolean(date) && enabled,
+    staleTime: 30_000,
   });
 }
 

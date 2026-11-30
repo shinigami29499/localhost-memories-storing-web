@@ -11,6 +11,8 @@ public interface ICollectionService
 {
     Task<CollectionMembershipResponse> GetOwnedMembershipAsync(
         Guid ownerId, CollectionMembershipRequest request, CancellationToken cancellationToken = default);
+    Task<int> GetVisibleCollectionCountForDateAsync(
+        Guid viewerId, DateOnly albumDate, int utcOffsetMinutes, CancellationToken cancellationToken = default);
     Task<CollectionPageResponse> GetCollectionsPageAsync(
         Guid viewerId, CollectionPageRequest request, bool isAdmin, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<CollectionDto>> GetCollectionsAsync(
@@ -36,6 +38,11 @@ public interface ICollectionService
     Task<CollectionDto> UpdateCollectionCaptionAsync(
         Guid collectionId, Guid editorId, UpdateCollectionCaptionRequest request,
         CancellationToken cancellationToken = default);
+    Task<CollectionLocationRequestResponse> RequestCollectionLocationAsync(
+        Guid collectionId, Guid requesterId, string requesterUsername, bool isAdmin,
+        CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<CollectionLocationRequestResponse>> GetLocationRequestsAsync(
+        Guid ownerId, CancellationToken cancellationToken = default);
     Task<CollectionDto> GetCollectionForAdminAsync(Guid collectionId, CancellationToken cancellationToken = default);
     Task DeleteCollectionAsync(Guid collectionId, Guid ownerId, CancellationToken cancellationToken = default);
     Task DeleteCollectionAsync(

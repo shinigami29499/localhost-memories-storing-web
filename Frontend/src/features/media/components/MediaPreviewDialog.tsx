@@ -8,6 +8,7 @@ import { LoaderCircle } from "@/components/animate-ui/icons/loader-circle";
 import { MapPin } from "@/components/animate-ui/icons/map-pin";
 import { X } from "@/components/animate-ui/icons/x";
 import { CopyButton,CopyButtonIcon } from "@animate-ui/react/primitives/buttons/copy";
+import { Button } from "@animate-ui/react/primitives/buttons/button";
 import {
 CarouselCounter,
 CarouselDots,
@@ -37,26 +38,38 @@ return (
         <VideoPlayer key={originalUrl} src={originalUrl} name={media.originalFilename} onError={() => setFailedUrls((current) => new Set(current).add(originalUrl))} />
       ) : (
         <>
-          <img
-            className="media-preview-dialog__preview-image"
-            src={previewUrl}
-            alt={media.originalFilename}
-            loading={active ? "eager" : "lazy"}
-            decoding="async"
-            draggable={false}
-            onLoad={(event) => event.currentTarget.style.setProperty("--media-aspect", String(event.currentTarget.naturalWidth / event.currentTarget.naturalHeight))}
-            onError={handlePreviewError}
-          />
-          {active && media.mediaKind === "image" && loadedOriginalUrl === originalUrl ? (
+          <Button
+            asChild
+            tapScale={active ? 0.97 : 1}
+            transition={{ type: "spring", stiffness: 550, damping: 30, restSpeed: 10 }}
+          >
             <img
-              className="media-preview-dialog__original-image"
-              src={originalUrl}
+              className="media-preview-dialog__preview-image"
+              src={previewUrl}
               alt={media.originalFilename}
+              loading={active ? "eager" : "lazy"}
               decoding="async"
               draggable={false}
               onLoad={(event) => event.currentTarget.style.setProperty("--media-aspect", String(event.currentTarget.naturalWidth / event.currentTarget.naturalHeight))}
-              onError={handleOriginalError}
+              onError={handlePreviewError}
             />
+          </Button>
+          {active && media.mediaKind === "image" && loadedOriginalUrl === originalUrl ? (
+            <Button
+              asChild
+              tapScale={0.97}
+              transition={{ type: "spring", stiffness: 550, damping: 30, restSpeed: 10 }}
+            >
+              <img
+                className="media-preview-dialog__original-image"
+                src={originalUrl}
+                alt={media.originalFilename}
+                decoding="async"
+                draggable={false}
+                onLoad={(event) => event.currentTarget.style.setProperty("--media-aspect", String(event.currentTarget.naturalWidth / event.currentTarget.naturalHeight))}
+                onError={handleOriginalError}
+              />
+            </Button>
           ) : null}
           {(active || preloadOriginal) && media.mediaKind === "image" && loadedOriginalUrl !== originalUrl ? (
             <OriginalImageLoader

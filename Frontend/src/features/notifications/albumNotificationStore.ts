@@ -8,6 +8,7 @@ export interface AlbumNotification {
   ownerId: string;
   username: string;
   created: boolean;
+  type?: "location-request" | "media-added";
   createdAt: string;
   userId: string;
   readAt: string | null;

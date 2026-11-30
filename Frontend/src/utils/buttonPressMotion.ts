@@ -9,7 +9,7 @@ export function installButtonPressMotion() {
   const enabled = () => document.documentElement.dataset.motion === "on" && !reducedMotion.matches;
   const targetButton = (target: EventTarget | null) => {
     if (!(target instanceof Element)) return null;
-    const button = target.closest<HTMLElement>("button, [role='button']");
+    const button = target.closest<HTMLElement>("button, [role='button'], a[data-press-motion='button']");
     if (!button || button.matches(":disabled, [aria-disabled='true'], [data-press-motion='off']")) return null;
     return button.querySelector<HTMLElement>("[data-press-motion-target]") ?? button;
   };

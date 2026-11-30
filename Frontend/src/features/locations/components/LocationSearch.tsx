@@ -13,6 +13,7 @@ interface Props {
 }
 
 import { useLocationSearchController } from "./useLocationSearchController";
+import { LocationSearchResultLabel } from "./LocationSearchResultLabel";
 
 export function LocationSearch(props: Props) {
   const { disabled = false, onFocus, onSelect } = props;
@@ -40,7 +41,7 @@ export function LocationSearch(props: Props) {
             value={query}
             onChange={(value) => { setQuery(value); setOpen(true); }}
             onFocus={() => { setOpen(true); onFocus?.(); }}
-            placeholder={t("Search a city or address")}
+            placeholder={t("Search...")}
             aria-label={t("Search a city or address")}
             aria-describedby={showMessage ? `${id}-hint` : undefined}
             autoComplete="off"
@@ -68,7 +69,7 @@ export function LocationSearch(props: Props) {
                 setOpen(false);
                 setQuery(result.placeName);
                 onSelect(result);
-              }}>{result.placeName}</button>
+              }}><LocationSearchResultLabel {...result} /></button>
             </li>)}
           </ul>}
         </>}

@@ -72,12 +72,19 @@ describe("Album form dialog migration", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("submits without a visibility option", async () => {
+    onSubmit.mockResolvedValue(undefined);
+    await render();
+    expect(document.querySelector('input[type="checkbox"]')).toBeNull();
+    await submit();
+    expect(onSubmit).toHaveBeenCalledWith({ name: "My album", previewMediaId: null });
+  });
+
   it("blocks Cancel, Escape and outside clicks during save", async () => {
     let finish!: () => void;
     onSubmit.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
     await render();
     await submit();
-    expect(onSubmit).toHaveBeenCalledWith({ name: "My album", isPublic: false, previewMediaId: null });
     act(() => {
       document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }));
       const viewport = document.querySelector(".confirmation-dialog-viewport")!;

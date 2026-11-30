@@ -30,7 +30,7 @@
 }
 .place__marker-settings legend {
   color: var(--text-strong);
-  font-size: 0.8125rem;
+  font-size: 0.9140625rem;
   font-weight: 600;
   padding: 0 4px;
 }
@@ -52,11 +52,11 @@
   cursor: pointer;
   display: flex;
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: 0.9140625rem;
   font-weight: 600;
   justify-content: space-between;
-  min-height: 44px;
-  padding: 8px;
+  min-height: 49.5px;
+  padding: 9px;
   width: 100%;
 }
 .place__field input,
@@ -92,7 +92,7 @@
 .place__color-option:disabled { cursor: default; opacity: 0.6; }
 .place__color-option:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
-.place__form-error { color: var(--text); font-size: 0.875rem; margin: 0; }
+.place__form-error { color: var(--text); font-size: 0.984375rem; margin: 0; }
 .place__form-actions {
   align-items: stretch;
   display: flex;

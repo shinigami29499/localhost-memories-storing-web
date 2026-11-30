@@ -86,7 +86,7 @@ export function PlacePage() {
   const searchForm = (
           <form className={`place__search-bar${isMobile ? "" : " place__search-bar--header"}${activeRating > 0 ? " place__search-bar--rating-filtered" : ""}`} role="search" onSubmit={(event) => event.preventDefault()}>
             <input type="search" aria-label={t(view === "history" ? "Search visit history" : "Search saved places")}
-              placeholder={t("Search places or users")} value={view === "history" ? historySearch : placeSearch} maxLength={120}
+              placeholder={t("Search...")} value={view === "history" ? historySearch : placeSearch} maxLength={120}
               onChange={(event) => view === "history" ? setHistorySearch(event.target.value) : setPlaceSearch(event.target.value)} />
             <div className="place__rating-controls" style={{ flexBasis: `${40 + Math.max(0, activeRating - 1) * 8}px` }}>
               {activeRating > 0 && (

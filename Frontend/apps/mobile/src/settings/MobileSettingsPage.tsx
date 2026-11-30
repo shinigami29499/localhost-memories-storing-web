@@ -116,7 +116,7 @@ export function SettingsPage() {
             </Switch.Root>
           </div>
           <p className="mobile-settings__notification-note">
-            {t("Upload alerts appear when the app is in the background. Push notifications after closing the app are not available yet.")}
+            {t("Album alerts can appear while the app is in the background. Push notifications after closing the app are not available yet.")}
           </p>
         </section>
       </div>

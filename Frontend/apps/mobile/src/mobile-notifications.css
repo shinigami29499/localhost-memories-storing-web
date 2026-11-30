@@ -39,44 +39,6 @@
   outline-offset: -2px;
 }
 
-.mobile-notifications__filters {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: .5rem;
-  margin-block-end: 1rem;
-}
-
-.mobile-notifications .mobile-notifications__filters .mobile-media-pill {
-  position: relative;
-  min-width: 0;
-  min-height: 2.375rem;
-  padding: .1875rem 0.375rem;
-  justify-content: center;
-  --mobile-media-pill-fill: var(--mobile-bg);
-  border: 1px solid transparent;
-}
-
-.mobile-notifications__filters .mobile-media-pill::before {
-  content: "";
-  position: absolute;
-  inset: -.25rem -1px;
-}
-
-.mobile-notifications__filters .mobile-media-pill[aria-pressed="true"] {
-  border-color: var(--mobile-text-muted);
-  font-weight: 650;
-}
-
-@media (hover: hover) {
-  .mobile-notifications__filters .mobile-media-pill[aria-pressed="false"]:hover:not(:active) {
-    border-color: color-mix(in srgb, var(--mobile-text-muted) 50%, transparent);
-  }
-}
-
-.mobile-notifications .mobile-notifications__filters .mobile-media-pill:active {
-  border-color: var(--mobile-text-muted);
-}
-
 .mobile-notifications__group + .mobile-notifications__group { margin-block-start: 1rem; }
 
 .mobile-notifications__group-header {
@@ -89,7 +51,7 @@
 
 .mobile-notifications__group-header h2 {
   margin: 0;
-  font-size: .9375rem;
+  font-size: 1.0546875rem;
   font-weight: 650;
 }
 
@@ -98,7 +60,7 @@
   padding: .375rem 0 .375rem 0.5rem;
   background: transparent;
   color: var(--notification-accent);
-  font-size: .8125rem;
+  font-size: 0.9140625rem;
 }
 
 .mobile-notification__list {
@@ -155,14 +117,14 @@
 
 .mobile-notifications__item-title {
   grid-area: 1 / 2;
-  font-size: .9375rem;
+  font-size: 1.0546875rem;
   font-weight: 650;
   line-height: 1.35;
 }
 
 .mobile-notifications__message {
   grid-area: 2 / 2 / 3 / -1;
-  font-size: .8125rem;
+  font-size: 0.9140625rem;
   line-height: 1.5;
   color: var(--mobile-text-muted);
 }
@@ -171,7 +133,7 @@
   grid-area: 1 / 3;
   padding-block-start: .125rem;
   color: var(--mobile-text-muted);
-  font-size: .75rem;
+  font-size: 0.84375rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -183,7 +145,7 @@
   margin: .75rem auto 1.5rem;
   max-width: 32ch;
   color: var(--mobile-text-muted);
-  font-size: .9375rem;
+  font-size: 1.0546875rem;
   line-height: 1.55;
   text-align: center;
 }
@@ -197,46 +159,4 @@
   white-space: nowrap;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  :root[data-motion="on"] .mobile-shell:is([data-notification-iris="opening"], [data-notifications]) {
-    --notification-color-duration: 760ms;
-    transition: background-color var(--notification-color-duration) ease;
-  }
-  :root[data-motion="on"] .mobile-shell:is([data-notification-iris="opening"], [data-notifications]) button.mobile-flat-icon-button:not(.mobile-shell-header__back) {
-    transition: background-color var(--notification-color-duration) ease;
-  }
-  :root[data-motion="on"] .mobile-notifications__filters .mobile-media-pill {
-    transition: background-color var(--notification-color-duration) ease, border-color var(--notification-color-duration) ease;
-  }
-  :root[data-motion="on"] .mobile-notifications__filters .mobile-media-pill:active {
-    transition-duration: var(--notification-color-duration), 0s;
-  }
-  @starting-style {
-    :root[data-motion="on"] .mobile-notifications__filters .mobile-media-pill { background-color: var(--mobile-surface-raised); }
-  }
-  :root:has([data-notification-handoff])::view-transition-group(root),
-  :root:has([data-notification-handoff])::view-transition-old(root),
-  :root:has([data-notification-handoff])::view-transition-new(root) {
-    animation: none;
-    mix-blend-mode: normal;
-  }
-  :root:has([data-notification-handoff]):not(:has([data-notification-iris]))::view-transition-old(root) {
-    display: none;
-  }
-  :root:has([data-notification-iris="opening"])::view-transition-new(root) {
-    will-change: clip-path;
-    animation: notification-iris 880ms cubic-bezier(.35, .15, .35, 1) both;
-  }
-  :root:has([data-notification-iris="closing"])::view-transition-old(root) {
-    z-index: 1;
-    will-change: clip-path;
-    animation: notification-iris 480ms cubic-bezier(.35, .15, .35, 1) reverse both;
-  }
-}
-
-:root .mobile-shell[data-notifications] .mobile-shell-header { --mobile-surface-flat-control: var(--mobile-bg); }
-
-@keyframes notification-iris {
-  from { clip-path: circle(0 at var(--notification-iris-x) var(--notification-iris-y)); }
-  to { clip-path: circle(var(--notification-iris-radius) at var(--notification-iris-x) var(--notification-iris-y)); }
-}
+:root[data-mobile-theme="dark"] .mobile-notifications { --mobile-surface-flat-control: var(--mobile-surface-raised); }

@@ -19,6 +19,7 @@ interface MapSession {
   ready: boolean;
   initialCameraPending: boolean;
   theme: string;
+  hiddenLabelLayers: string[];
   lastLocation: HomeLocation | null;
   locationListeners: Set<(location: HomeLocation) => void>;
 }
@@ -56,11 +57,43 @@ function mapTheme() {
   return (mobileTheme ?? theme) === "dark" ? "dark" : "light";
 }
 
-function styleUrl(theme: string) {
+function styleUrl(theme: ReturnType<typeof mapTheme>) {
   return `${TOMTOM_ORIGIN}/maps/orbis/assets/styles/0.*/style?apiVersion=1&map=basic_street-${theme}`;
 }
 
-function createSession(host: HTMLDivElement, home: HomeLocation | null): MapSession {
+function updateBuildingMode(map: MapLibre, flat: boolean) {
+  const layer = "3D - Building";
+  if (!map.getLayer(layer)) return;
+  if (!flat) {
+    const filter = map.getFilter(layer);
+    // Orbis ships the extrusion with both visibility and a filter gate turned off.
+    if (Array.isArray(filter) && filter[0] === "all" && filter[1] === false) {
+      filter[1] = true;
+      map.setFilter(layer, filter);
+    }
+  }
+  map.setLayoutProperty(layer, "visibility", flat ? "none" : "visible");
+}
+
+function updateLabelMode(active: MapSession, streetLabelsOnly: boolean) {
+  const { map, hiddenLabelLayers } = active;
+  if (!streetLabelsOnly) {
+    for (const id of hiddenLabelLayers) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "visible");
+    }
+    hiddenLabelLayers.length = 0;
+    return;
+  }
+  for (const layer of map.getStyle()?.layers ?? []) {
+    if (layer.type === "symbol" && layer.source === "vectorTiles" &&
+        layer.id !== "TransitLabels - Road" && layer.layout?.visibility !== "none") {
+      map.setLayoutProperty(layer.id, "visibility", "none");
+      hiddenLabelLayers.push(layer.id);
+    }
+  }
+}
+
+function createSession(host: HTMLDivElement, home: HomeLocation | null, flat: boolean): MapSession {
   const container = document.createElement("div");
   container.style.cssText = "width:100%;height:100%";
   host.append(container);
@@ -73,6 +106,8 @@ function createSession(host: HTMLDivElement, home: HomeLocation | null): MapSess
       zoom: home ? 14 : 6,
       minZoom: 5,
       maxBounds: [[102.14, 8.18], [109.46, 23.39]],
+      pitch: flat ? 0 : 38,
+      maxPitch: flat ? 0 : 60,
       canvasContextAttributes: { antialias: true },
       pixelRatio: window.devicePixelRatio,
       trackResize: false,
@@ -86,8 +121,6 @@ function createSession(host: HTMLDivElement, home: HomeLocation | null): MapSess
           if (tomTomKey) url.searchParams.set("key", tomTomKey);
           if (url.pathname.startsWith("/maps/orbis/map-display/tile/")) {
             url.searchParams.set("view", TOMTOM_GEOPOLITICAL_VIEW);
-          } else if (url.pathname.startsWith("/maps/orbis/display/vector/tile/")) {
-            url.searchParams.set("geopoliticalView", TOMTOM_GEOPOLITICAL_VIEW);
           }
         }
         return { url: url.href };
@@ -95,8 +128,9 @@ function createSession(host: HTMLDivElement, home: HomeLocation | null): MapSess
     });
     container.querySelector(".maplibregl-ctrl-attrib-button")?.removeAttribute("title");
     const next: MapSession = {
-      map, theme, ready: false, initialCameraPending: !home, lastLocation: null, locationListeners: new Set(),
+      map, theme, ready: false, initialCameraPending: !home, hiddenLabelLayers: [], lastLocation: null, locationListeners: new Set(),
     };
+    map.on("style.load", () => { next.hiddenLabelLayers.length = 0; });
     map.once("load", () => { next.ready = true; });
     return next;
   } catch (error) {
@@ -111,6 +145,9 @@ interface Props {
   homeLocationReady: boolean;
   initialLocations?: readonly HomeLocation[];
   cursor?: string;
+  interactive?: boolean;
+  flat?: boolean;
+  streetLabelsOnly?: boolean;
   onLoad: (event: MapEvent) => void;
   onMoveEnd: (event: MapEvent) => void;
   onError: () => void;
@@ -118,14 +155,19 @@ interface Props {
   children: ReactNode;
 }
 
-export default function TomTomMap({ ref, homeLocation, homeLocationReady, initialLocations, cursor, children, ...events }: Props) {
+export default function TomTomMap({
+  ref, homeLocation, homeLocationReady, initialLocations, cursor, interactive = true, flat = false,
+  streetLabelsOnly = false, children, ...events
+}: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<MapLibre | null>(null);
   const loaded = useEffectEvent((event: MapEvent) => events.onLoad(event));
   const moved = useEffectEvent((event: MapEvent) => events.onMoveEnd(event));
-  const clicked = useEffectEvent((event: MapMouseEvent) => events.onClick(event));
+  const clicked = useEffectEvent((event: MapMouseEvent) => {
+    if (interactive) events.onClick(event);
+  });
   const failed = useEffectEvent(() => events.onError());
-  const acquire = useEffectEvent((element: HTMLDivElement) => session ??= createSession(element, homeLocation));
+  const acquire = useEffectEvent((element: HTMLDivElement) => session ??= createSession(element, homeLocation, flat));
 
   useLayoutEffect(() => {
     const element = host.current!;
@@ -146,7 +188,7 @@ export default function TomTomMap({ ref, homeLocation, homeLocationReady, initia
       const theme = mapTheme();
       if (theme === active.theme) return;
       active.theme = theme;
-      renderer.setStyle(styleUrl(theme));
+      renderer.setStyle(styleUrl(theme), { diff: false });
     };
     const themeObserver = new MutationObserver(updateStyle);
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-mobile-theme"] });
@@ -206,8 +248,53 @@ export default function TomTomMap({ ref, homeLocation, homeLocationReady, initia
   }, [ref]);
 
   useLayoutEffect(() => {
-    if (map) map.getCanvas().style.cursor = cursor ?? "";
-  }, [map, cursor]);
+    if (map) map.getCanvas().style.cursor = interactive ? cursor ?? "" : "default";
+  }, [map, cursor, interactive]);
+
+  useLayoutEffect(() => {
+    const active = session;
+    if (!map || active?.map !== map) return;
+    const update = () => {
+      if (map.getContainer().parentNode === host.current) updateLabelMode(active, streetLabelsOnly);
+    };
+    update();
+    map.on("style.load", update);
+    return () => { map.off("style.load", update); };
+  }, [map, streetLabelsOnly]);
+
+  useLayoutEffect(() => {
+    if (!map || map.getContainer().parentNode !== host.current) return;
+    // The renderer persists across previews and interactive screens.
+    map.getCanvas().tabIndex = interactive ? 0 : -1;
+    for (const handler of [map.dragPan, map.scrollZoom, map.boxZoom,
+      map.doubleClickZoom, map.keyboard, map.touchZoomRotate]) {
+      if (interactive) handler.enable();
+      else handler.disable();
+    }
+    for (const handler of [map.dragRotate, map.touchPitch]) {
+      if (interactive && !flat) handler.enable();
+      else handler.disable();
+    }
+    if (flat) {
+      map.keyboard.disableRotation();
+      map.touchZoomRotate.disableRotation();
+      if (map.getMaxPitch() !== 0) {
+        map.jumpTo({ pitch: 0, bearing: 0 }, { layoutResize: true });
+        map.setMaxPitch(0);
+      }
+    } else {
+      map.keyboard.enableRotation();
+      map.touchZoomRotate.enableRotation();
+      if (map.getMaxPitch() === 0) {
+        map.setMaxPitch(60);
+        map.jumpTo({ pitch: 38 }, { layoutResize: true });
+      }
+    }
+    const updateBuildings = () => updateBuildingMode(map, flat);
+    updateBuildings();
+    map.on("style.load", updateBuildings);
+    return () => { map.off("style.load", updateBuildings); };
+  }, [map, interactive, flat]);
 
   useLayoutEffect(() => {
     const active = session;

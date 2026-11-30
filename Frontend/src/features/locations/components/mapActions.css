@@ -31,10 +31,10 @@
   }
 
   .page-action-bar .map-action__toolbar > .gallery-selection-bar__action {
-    height: 50px;
-    min-height: 50px;
-    min-width: 50px;
+    height: 56.25px;
+    min-height: 56.25px;
+    min-width: 56.25px;
     padding: 0;
-    width: 50px;
+    width: 56.25px;
   }
 }

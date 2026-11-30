@@ -51,6 +51,12 @@ public class CollectionsController(
             currentUser.RequireUserId(), request, currentUser.IsAdmin, cancellationToken));
     }
 
+    [HttpGet("date-count")]
+    public async Task<ActionResult<CollectionDateCountResponse>> GetCollectionDateCountAsync(
+        [FromQuery] DateOnly date, [FromQuery] int utcOffsetMinutes = 0, CancellationToken cancellationToken = default)
+        => Ok(new CollectionDateCountResponse(await collectionService.GetVisibleCollectionCountForDateAsync(
+            currentUser.RequireUserId(), date, utcOffsetMinutes, cancellationToken)));
+
     [HttpGet("{collectionId:guid}")]
     public async Task<ActionResult<CollectionDto>> GetCollectionAsync(
         Guid collectionId, CancellationToken cancellationToken)
@@ -63,6 +69,31 @@ public class CollectionsController(
     {
         await collectionService.SetCollectionFavoriteAsync(
             collectionId, currentUser.RequireUserId(), true, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpGet("location-requests")]
+    public async Task<ActionResult<IReadOnlyList<CollectionLocationRequestResponse>>> GetLocationRequestsAsync(
+        CancellationToken cancellationToken)
+        => Ok(await collectionService.GetLocationRequestsAsync(currentUser.RequireUserId(), cancellationToken));
+
+    [HttpPost("{collectionId:guid}/location-request")]
+    public async Task<IActionResult> RequestCollectionLocationAsync(
+        Guid collectionId, CancellationToken cancellationToken)
+    {
+        var request = await collectionService.RequestCollectionLocationAsync(
+            collectionId, currentUser.RequireUserId(), currentUser.RequireUsername(), currentUser.IsAdmin,
+            cancellationToken);
+        try
+        {
+            await notificationsHub.Clients.User(request.OwnerId.ToString())
+                .SendAsync("AlbumLocationRequested", request, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            // The request is stored; the owner loads it when their client next connects.
+            logger.LogWarning(ex, "Could not send realtime location request {RequestId}", request.EventId);
+        }
         return NoContent();
     }
 
@@ -87,8 +118,7 @@ public class CollectionsController(
     {
         var created = await collectionService.CreateCollectionAsync(
             currentUser.RequireUserId(), request, cancellationToken);
-        if (created.IsPublic)
-            await NotifyPublicAlbumAsync(created, true);
+        await NotifyAlbumCreatedAsync(created);
         return Created($"/api/library/album/{created.Id}", created);
     }
 
@@ -97,25 +127,18 @@ public class CollectionsController(
         Guid collectionId, UpdateCollectionRequest request, CancellationToken cancellationToken)
     {
         var userId = currentUser.RequireUserId();
-        var previous = await collectionService.GetCollectionAsync(collectionId, userId, cancellationToken);
         var updated = await collectionService.UpdateCollectionAsync(collectionId, userId, request, cancellationToken);
-        if (!previous.IsPublic && updated.IsPublic)
-            await NotifyPublicAlbumAsync(updated, false);
-        else
-            await NotifyAlbumChangedAsync(updated, previous.IsPublic && !updated.IsPublic ? "private" : "updated", previous.IsPublic || updated.IsPublic);
+        await NotifyAlbumChangedAsync(updated, "updated");
         return Ok(updated);
     }
 
-    private async Task NotifyAlbumChangedAsync(CollectionDto album, string action, bool broadcast)
+    private async Task NotifyAlbumChangedAsync(CollectionDto album, string action)
     {
         try
         {
             var payload = new { albumId = album.Id, albumName = album.Name, ownerId = album.Owner.Id,
                 actorId = currentUser.RequireUserId(), username = currentUser.RequireUsername(), action };
-            var clients = broadcast ? notificationsHub.Clients.All : notificationsHub.Clients.User(album.Owner.Id.ToString());
-            await clients.SendAsync("AlbumChanged", payload);
-            if (!broadcast && action is ("deleted" or "media"))
-                await notificationsHub.Clients.All.SendAsync("AlbumMediaRemoved");
+            await notificationsHub.Clients.All.SendAsync("AlbumChanged", payload);
         }
         catch (Exception exception)
         {
@@ -123,20 +146,20 @@ public class CollectionsController(
         }
     }
 
-    private async Task NotifyPublicAlbumAsync(CollectionDto album, bool created)
+    private async Task NotifyAlbumCreatedAsync(CollectionDto album)
     {
         try
         {
             await notificationsHub.Clients.All.SendAsync("PublicAlbumPublished", new
             {
                 eventId = Guid.NewGuid(), albumId = album.Id, albumName = album.Name,
-                ownerId = album.Owner.Id, username = album.Owner.Username, created,
+                ownerId = album.Owner.Id, username = album.Owner.Username, created = true,
                 createdAt = DateTime.UtcNow,
             });
         }
         catch (Exception exception)
         {
-            logger.LogWarning(exception, "Could not notify users about public album {AlbumId}", album.Id);
+            logger.LogWarning(exception, "Could not notify users about new album {AlbumId}", album.Id);
         }
     }
 
@@ -145,7 +168,7 @@ public class CollectionsController(
         Guid collectionId, UpdateCollectionCaptionRequest request, CancellationToken cancellationToken)
     {
         var album = await collectionService.UpdateCollectionCaptionAsync(collectionId, currentUser.RequireUserId(), request, cancellationToken);
-        await NotifyAlbumChangedAsync(album, "updated", album.IsPublic);
+        await NotifyAlbumChangedAsync(album, "updated");
         return Ok(album);
     }
 
@@ -157,7 +180,7 @@ public class CollectionsController(
             : await collectionService.GetCollectionAsync(collectionId, currentUser.RequireUserId(), cancellationToken);
         await collectionService.DeleteCollectionAsync(
             collectionId, currentUser.RequireUserId(), currentUser.IsAdmin, cancellationToken);
-        await NotifyAlbumChangedAsync(album, "deleted", album.IsPublic);
+        await NotifyAlbumChangedAsync(album, "deleted");
         return NoContent();
     }
 
@@ -166,7 +189,7 @@ public class CollectionsController(
         Guid collectionId, AddCollectionMediaRequest request, CancellationToken cancellationToken)
     {
         var album = await collectionService.AddMediaAsync(collectionId, currentUser.RequireUserId(), request.MediaId, cancellationToken);
-        await NotifyAlbumChangedAsync(album, "updated", album.IsPublic);
+        await NotifyAlbumChangedAsync(album, "updated");
         return Ok(album);
     }
 
@@ -185,7 +208,7 @@ public class CollectionsController(
     {
         var album = await collectionService.UpdateMediaBatchAsync(
             collectionId, currentUser.RequireUserId(), request.MediaIds, add, cancellationToken);
-        await NotifyAlbumChangedAsync(album, add ? "updated" : "media", album.IsPublic);
+        await NotifyAlbumChangedAsync(album, add ? "updated" : "media");
         return Ok(album);
     }
 
@@ -202,7 +225,7 @@ public class CollectionsController(
             file.FileName,
             file.Length,
             cancellationToken);
-        await NotifyAlbumChangedAsync(album, "updated", album.IsPublic);
+        await NotifyAlbumChangedAsync(album, "updated");
         return Ok(album);
     }
 
@@ -211,7 +234,7 @@ public class CollectionsController(
         Guid collectionId, Guid mediaId, CancellationToken cancellationToken)
     {
         var album = await collectionService.RemoveMediaAsync(collectionId, currentUser.RequireUserId(), mediaId, cancellationToken);
-        await NotifyAlbumChangedAsync(album, "media", album.IsPublic);
+        await NotifyAlbumChangedAsync(album, "media");
         return Ok(album);
     }
 }

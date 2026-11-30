@@ -33,7 +33,7 @@
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  font-size: 0.8125rem;
+  font-size: 0.9140625rem;
   color: var(--text);
 }
 
@@ -46,7 +46,7 @@
   grid-column: 1;
   grid-template-columns: 3.25em minmax(0, 1fr);
   gap: 0 0.5rem;
-  font-size: 0.8125rem;
+  font-size: 0.9140625rem;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
@@ -55,8 +55,8 @@
 .file-upload-progress__metrics span:nth-child(3) { grid-column: 1 / -1; grid-row: 2; max-width: 50%; }
 .file-upload-progress__metrics span:nth-child(4) { grid-column: 1 / -1; grid-row: 2; margin-inline-start: 50%; }
 .file-upload-progress__actions { display: flex; justify-content: flex-end; }
-.file-upload-progress__action.btn { min-width: 5rem; min-height: 3rem; }
-.file-upload-progress__error { margin: 0; font-size: 0.8125rem; overflow-wrap: anywhere; }
+.file-upload-progress__action.btn { min-width: 5.625rem; min-height: 3.375rem; }
+.file-upload-progress__error { margin: 0; font-size: 0.9140625rem; overflow-wrap: anywhere; }
 .place-picker__footer > .file-upload-progress { flex: 0 0 100%; }
 
 .file-upload-progress--compact {
@@ -82,10 +82,10 @@
   flex: 1 1 0;
   gap: 0.25rem;
   min-width: 0;
-  min-height: 3rem;
+  min-height: 3.375rem;
   border: 0;
   border-radius: var(--control-radius);
-  padding: 0 0.25rem;
+  padding: 0 0.28125rem;
   background: transparent;
   color: var(--text);
   text-align: start;
@@ -100,13 +100,13 @@
 .file-upload-progress__percentage {
   min-width: 3.25ch;
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: 0.9140625rem;
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
 
 .file-upload-progress__history-meta { display: none; }
-.file-upload-progress--compact .file-upload-progress__action.btn { min-width: 3rem; padding: 0; }
+.file-upload-progress--compact .file-upload-progress__action.btn { min-width: 3.375rem; padding: 0; }
 .file-upload-progress--compact .file-upload-progress__bar { margin: 0 0.25rem 0.375rem; }
 .file-upload-progress--compact .file-upload-progress__track { height: 0.25rem; }
 .file-upload-progress__rate,
@@ -115,14 +115,14 @@
   flex-wrap: wrap;
   column-gap: 0.75rem;
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: 0.9140625rem;
   font-variant-numeric: tabular-nums;
 }
 
 .file-upload-progress__rate { padding: 0 0.25rem 0.5rem; }
 .file-upload-progress__details,
 .file-upload-progress--compact .file-upload-progress__error { padding: 0.125rem 0.25rem 0.625rem; overflow-wrap: anywhere; }
-.file-upload-progress__details { font-size: 0.875rem; }
+.file-upload-progress__details { font-size: 0.984375rem; }
 .file-upload-progress__detail-meta { margin-block-start: 0.25rem; }
 
 .local-upload-history { min-height: 0; height: 100%; overflow: auto; padding: 0.5rem var(--panel-gutter, 1rem); }
@@ -134,7 +134,7 @@
     grid-template-columns: minmax(6rem, 1fr) auto;
     gap: 0.75rem;
     color: var(--text-muted);
-    font-size: 0.8125rem;
+    font-size: 0.9140625rem;
     font-variant-numeric: tabular-nums;
   }
 

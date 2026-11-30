@@ -1,10 +1,14 @@
 ---
 name: mobile-notifications-page
-description: "Full-screen mobile inbox for account-scoped album and upload activity."
+description: "Full-screen mobile inbox for account-scoped album activity."
 ---
 
-`apps/mobile/src/MobileNotificationsPage.tsx` renders the authenticated `/notifications` route. It reads saved album and upload activity through `useNotificationBell`, which scopes items by account and sorts newest first. All, Albums, and Uploads filter the list. The inbox groups items by local Today or Earlier and formats timestamps in the selected language.
+`apps/mobile/src/MobileNotificationsPage.tsx` renders the authenticated `/notifications` route. The inbox and bell read account-scoped album activity, including additions by other users, and ignore legacy transfer activity. The inbox sorts newest first, groups items by local Today or Earlier, and formats timestamps in the selected language.
 
-Rows fade in with the Users list timing, continuing the stagger across date headings. Rows after the first visible item have a decorative skeleton until their fade completes; the index continues across groups. The category buttons use three equal columns, 3 px vertical padding, and a 38 px minimum visual height with 44 px hit targets. Idle unselected buttons have no visible border. Hover uses half the selected border opacity. Pressed and selected buttons use the full border. They share the album detail media-pill style and keep `aria-pressed` in sync with the filter. Unread rows have an indicator and an accessible unread label. Mark all as read updates both stores for the account, even when a filter is active. Opening a row marks that item read and opens its album or the album list. The shell provides the page title, Back, and standard More menu. Notification preferences are available in general Settings.
+Rows fade in with the Users list timing, continuing the stagger across date headings. Rows after the first visible item have a decorative skeleton until their fade completes. Unread rows have an accessible unread label. Mark all as read updates album notifications for the account. Opening a row marks it read and opens its album. The shell provides the title, Back, and More. Notification preferences live in Settings.
 
-The mobile accessibility browser spec covers grouping, filtering, read state, account isolation, narrow layout, return navigation, and frame-by-frame iris growth with stable header bounds.
+On entry through a page fade, the header and rows are visible in the incoming capture without a separate stagger. Direct visits retain row entrance motion.
+
+The inbox uses the same page and header control fills as the secondary-screen palette. Unread and status accents retain their semantic colors.
+
+Rows distinguish album creation and sharing, new media, and owner-targeted location requests. Media additions link directly to the affected album and never notify the uploader.

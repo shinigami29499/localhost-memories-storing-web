@@ -3,10 +3,12 @@
 @import "../components/layout/sidebar.css";
 
 @import "./variables.css";
+@import "./typography.css";
 @import "./reset.css";
 @import "../components/layout/brand.css";
 @import "../components/layout/community-intro.css";
 @import "./primitives.css";
+@import "./action-size.css";
 @import "../components/layout/authenticated-shell.css";
 @import "../features/albums/components/album-post.css";
 @import "./dialog.css";

@@ -240,7 +240,7 @@
 
 :is(.place, .locations) .place__location-search-message {
   display: grid;
-  font-size: 0.8125rem;
+  font-size: 0.9140625rem;
   gap: 8px;
   padding: 12px;
 }
@@ -252,8 +252,8 @@
   border: 1px solid var(--border-control);
   color: var(--text);
   cursor: pointer;
-  min-height: 44px;
-  padding: 8px;
+  min-height: 49.5px;
+  padding: 9px;
 }
 
 :is(.place, .locations) :is(.place__location-search-message, .place__location-search-results) button:hover {
@@ -472,7 +472,7 @@
 
   :is(.place, .locations) .map-controls :is(.place__scenes-title, .locations__scenes-title),
   :is(.place, .locations) .map-controls .place__location-search-input {
-    font-size: 0.75rem;
+    font-size: 0.84375rem;
   }
 
   :is(.place, .locations) .map-controls .place__location-search-input {
@@ -493,7 +493,7 @@
   }
 
   :is(.place, .locations) .map-controls :is(.place__scene-copy, .locations__scene-copy) strong {
-    font-size: 0.75rem;
+    font-size: 0.84375rem;
     white-space: nowrap;
   }
 
@@ -550,7 +550,7 @@
   bottom: -6px;
   color: var(--counter-color, #000);
   display: inline-flex;
-  font-size: 0.75rem;
+  font-size: 0.84375rem;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
   justify-content: center;
@@ -569,7 +569,7 @@
   color: var(--text-strong);
   cursor: pointer;
   left: 50%;
-  padding: 4px 8px;
+  padding: 4.5px 9px;
   position: absolute;
   transform: translateX(-50%);
   white-space: nowrap;
@@ -610,7 +610,7 @@
 .locations__popup::after { border: 8px solid transparent; border-top-color: #F4F3EE; content: ""; left: calc(50% - 8px); position: absolute; top: 100%; }
 .locations__popup > img { aspect-ratio: 1; border-radius: 6px 6px 0 0; display: block; object-fit: cover; width: 100%; }
 .locations__popup > div { display: grid; gap: 2px; padding: 10px 12px 12px; }
-.locations__popup small { color: inherit; font-size: 0.75rem; overflow-wrap: anywhere; }
+.locations__popup small { color: inherit; font-size: 0.84375rem; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) {
   .locations__cluster--group .locations__marker,
   .locations__popup,
@@ -667,11 +667,11 @@
 .map-marker:not(.map-marker--draft) .map-marker__pin { padding-top: 7px; }
 .map-marker:not(.map-marker--draft) .map-marker__pin::before,
 .map-marker:not(.map-marker--draft) .map-marker__pin::after { transform: scale(1.15); transform-origin: 50% 48%; }
-.map-marker__center { align-items: center; background: #fff; border-radius: 50%; color: var(--marker-color); display: inline-flex; flex: none; font-size: 1.25rem; height: 30px; justify-content: center; position: relative; width: 30px; z-index: 1; }
-.map-marker__center svg path { fill: currentColor; stroke: #fff; }
-.map-marker__center svg circle { stroke: #fff; }
+.map-marker__center { align-items: center; background: var(--ui-white); border-radius: 50%; color: var(--marker-color); display: inline-flex; flex: none; font-size: 1.40625rem; height: 30px; justify-content: center; position: relative; width: 30px; z-index: 1; }
+.map-marker__center svg path { fill: currentColor; stroke: var(--ui-white); }
+.map-marker__center svg circle { stroke: var(--ui-white); }
 .map-marker--draft { --marker-color: #da4747; }
 .map-marker--draft .map-marker__center { height: 24px; width: 24px; }
 .home-location-marker.map-marker { --marker-color: #333; }
-.home-location-marker .map-marker__center { background: var(--marker-color); color: #fff; }
+.home-location-marker .map-marker__center { background: var(--marker-color); color: var(--ui-white); }
 .home-location-marker .map-marker__center svg path { fill: none; stroke: currentColor; }

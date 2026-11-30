@@ -36,13 +36,13 @@
 }
 
 .new-post__heading h3 {
-  font-size: 0.95rem;
+  font-size: 1.06875rem;
   margin: 0;
 }
 
 .new-post__heading p {
   margin: 2px 0 0;
-  font-size: 0.75rem;
+  font-size: 0.84375rem;
   color: var(--text-muted);
 }
 
@@ -101,7 +101,7 @@
   margin: 0;
   padding: 10px 12px;
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: 0.95625rem;
 }
 
 .new-post__tag-hint {
@@ -140,7 +140,7 @@
   background: var(--surface-card-raised);
   border: 1px solid var(--border-card);
   border-radius: 8px;
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   max-width: 240px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -160,7 +160,7 @@
 
 .new-post__hint {
   margin: 0;
-  font-size: 0.78rem;
+  font-size: 0.8775rem;
   color: var(--text-muted);
 }
 
@@ -228,7 +228,7 @@
   width: 100%;
   margin: 0;
   color: var(--text-strong);
-  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  font-size: clamp(1.96875rem, 3.375vw, 2.53125rem);
   line-height: 1.15;
   letter-spacing: -0.04em;
 }
@@ -241,7 +241,7 @@
 .home-page__header .home-page__eyebrow {
   color: var(--text-strong);
   flex-basis: 100%;
-  font-size: 0.6875rem;
+  font-size: 0.7734375rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -280,14 +280,14 @@
     z-index: 1;
     inset: 0 0 auto;
     padding: 16px;
-    color: #fff;
+    color: var(--ui-white);
     background: linear-gradient(to bottom, rgb(0 0 0 / 80%), transparent);
     pointer-events: none;
   }
-  .home-feed .album-feed-post__title { display: block; color: #fff; font-size: 0.9375rem; line-height: 1.2; overflow-wrap: anywhere; }
+  .home-feed .album-feed-post__title { display: block; color: var(--ui-white); font-size: 1.0546875rem; line-height: 1.2; overflow-wrap: anywhere; }
   .home-feed .album-feed-post__owner-prefix { display: inline; }
   .home-feed .album-feed-post__owner,
-  .home-feed .album-feed-post__meta { color: #fff; font-size: 0.75rem; line-height: 1.25; }
+  .home-feed .album-feed-post__meta { color: var(--ui-white); font-size: 0.84375rem; line-height: 1.25; }
   .home-feed .album-feed-post__owner { font-weight: 400; }
   .home-feed .album-feed-post__delete { display: none; }
   .home-feed .album-feed-post__body {
@@ -295,7 +295,7 @@
     z-index: 1;
     inset: auto 0 0;
     padding: 32px 72px 16px 16px;
-    color: #fff;
+    color: var(--ui-white);
     background: linear-gradient(to top, rgb(0 0 0 / 80%), transparent);
     pointer-events: none;
   }
@@ -303,7 +303,7 @@
   .home-feed .album-feed-post__retry { background: var(--surface); }
   .home-feed .album-feed-post__count { z-index: 2; }
   .home-feed .album-feed-post__caption { margin: 0; }
-  .home-feed .album-feed-post__caption p { font-size: 0.875rem; line-height: 1.3; }
+  .home-feed .album-feed-post__caption p { font-size: 0.984375rem; line-height: 1.3; }
 
   .home-page__header {
     position: absolute;

@@ -30,6 +30,13 @@ public class AuthService(
     {
         var username = request.Username.Trim();
 
+        if (username.ToLowerInvariant() is "superadmin" or "admin" or "user" or "active" or "disabled"
+            or "paused" or "blocked" or "pending" or "pending_approval" or "rejected")
+            throw new ValidationException("Username cannot be a role or account status.", new Dictionary<string, string[]>
+            {
+                ["username"] = ["Username cannot be a role or account status."],
+            });
+
         // Username uniqueness only covers accounts that are not soft deleted.
         var nameTaken = await _repository.UsernameExistsAsync(username, cancellationToken);
         if (nameTaken)

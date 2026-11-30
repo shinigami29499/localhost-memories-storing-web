@@ -10,7 +10,7 @@
 }
 
 .app-topbar::after { content: none; }
-.app-topbar__title { font-size: 1rem; font-weight: 700; margin: 0; }
+.app-topbar__title { font-size: 1.125rem; font-weight: 700; margin: 0; }
 
 .control-bar,
 :root .control-bar {
@@ -22,11 +22,11 @@
   box-shadow: var(--shadow-sm);
 }
 
-.control-bar > button { min-width: 30px; min-height: 30px; }
+.control-bar > button { min-width: 33.75px; min-height: 33.75px; }
 .control-bar > button:hover:not(:focus-visible):not(:disabled) { background: var(--surface-hover); }
 
 .app-topbar .control-bar {
-  --control-bar-top-highlight: oklch(1 0 0 / 0.08);
+  --control-bar-top-highlight: rgb(var(--ui-white-rgb) / 0.08);
   border-color: var(--border);
   box-shadow: inset 0 1px 0 var(--control-bar-top-highlight), 0 2px 4px oklch(0 0 0 / 0.20);
 }
@@ -38,10 +38,10 @@
 .notification-bar__badge {
   min-width: 20px;
   height: 20px;
-  font-size: 0.7rem;
+  font-size: 0.7875rem;
   border-width: 1px;
   background: var(--dialog-danger-solid);
-  color: #fff;
+  color: var(--ui-white);
   border-color: var(--dialog-danger-border);
 }
 
@@ -113,7 +113,7 @@
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 0.7rem;
+    font-size: 0.7875rem;
     line-height: 1.15;
     text-decoration: none;
   }

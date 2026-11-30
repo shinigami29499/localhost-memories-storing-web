@@ -26,23 +26,23 @@
   border-radius: 50%;
   background-color: var(--mobile-surface-muted);
   color: var(--mobile-text);
-  font-size: 1.5rem;
+  font-size: 1.6875rem;
 }
 
 .mobile-profile__identity h2,
 .mobile-profile__editor h2 {
   margin: 0;
-  font-size: var(--mobile-item-title-size);
-  font-weight: var(--mobile-item-title-weight);
-  line-height: var(--mobile-item-line-height);
+  font-size: var(--item-title-size);
+  font-weight: var(--item-title-weight);
+  line-height: var(--item-line-height);
   overflow-wrap: anywhere;
 }
 
 .mobile-profile__identity p {
   margin: .25rem 0 0;
   color: var(--mobile-text-muted);
-  font-size: var(--mobile-item-support-size);
-  line-height: var(--mobile-item-line-height);
+  font-size: var(--item-support-size);
+  line-height: var(--item-line-height);
 }
 
 .mobile-profile__stats {
@@ -84,7 +84,7 @@
 .mobile-profile__stats dd {
   min-block-size: 1.25em;
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.40625rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.25;
@@ -98,7 +98,7 @@
 .mobile-profile__counts-error {
   margin: .75rem 0 0;
   color: var(--mobile-text-muted);
-  font-size: .875rem;
+  font-size: 0.984375rem;
 }
 
 .mobile-profile__editor {
@@ -108,7 +108,7 @@
 .mobile-profile__avatar-hint {
   margin: .375rem 0 1rem;
   color: var(--mobile-text-muted);
-  font-size: .875rem;
+  font-size: 0.984375rem;
 }
 
 @media (min-width: 40rem) {

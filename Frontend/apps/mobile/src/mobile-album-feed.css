@@ -41,7 +41,7 @@
 
 .mobile-album-feed-post__meta {
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: 0.9140625rem;
 }
 
 .mobile-album-feed-post__preview {
@@ -66,7 +66,7 @@
   border-radius: 4px;
   background: var(--surface);
   color: var(--text-strong);
-  font-size: 0.8125rem;
+  font-size: 0.9140625rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.4;
 }
@@ -85,7 +85,7 @@
   justify-items: center;
   gap: 12px;
   padding: 24px;
-  color: #fff;
+  color: var(--ui-white);
   text-align: center;
 }
 
@@ -121,8 +121,8 @@
 .mobile-album-feed-post__action {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 49.5px;
+  height: 49.5px;
   flex-shrink: 0;
   padding: 0;
   border: 0;
@@ -162,7 +162,7 @@
 
 .mobile-album-feed-post__body h2 {
   margin: 4px 0;
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 600;
 }
 

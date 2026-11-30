@@ -5,7 +5,7 @@ description: Looping photo and video preview in mobile album detail.
 
 `gallery/MobileAlbumImageCarousel.tsx` receives an album ID and optional combined media count. It uses the authenticated album media query, starts at the first item in server order, and requests the next page near the end of loaded items. A known zero count bypasses the request. The scroll track snaps horizontally on touch and mouse drag and supports arrow keys when focused. The preview advances every four seconds and wraps to the first item. Holding the frame pauses cycling and inline playback until release or cancellation. A hold can continue into a swipe or drag. Long presses and drags suppress taps that would open the viewer. The preview frame opts out of button press scaling.
 
-Each preview image uses `LoadingImage` until its own request finishes. Failed previews keep the carousel's existing empty state.
+The initial media status appears after the shared 200 ms delay. Each preview image uses `LoadingImage` until its own request finishes. Failed previews keep the carousel's existing empty state.
 
 Only the active preview video plays inline. A single video element switches sources as the carousel advances. The album detail session starts muted. Inline mute and volume persist across clips, photos, wraparound, and trips to the fullscreen viewer. The top-right volume icon fades in on playable videos and fades out when the carousel leaves them. Activating it toggles mute. When unmuted, the group expands left and reveals a compact 0–100 slider to the right of the icon. The first unmute uses 75%. Escape mutes and returns focus to the icon. Expansion and fades respect motion preferences. The carousel keeps cycling with audio enabled. Video errors fall back to the preview image.
 

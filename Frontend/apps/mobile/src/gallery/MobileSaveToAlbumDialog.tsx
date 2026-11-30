@@ -3,6 +3,7 @@ import { CustomDialog as AlertDialog } from "@/components/ui/CustomDialog";
 import { Bookmark } from "@/components/animate-ui/icons/bookmark";
 import { Button } from "@/components/ui/Button";
 import { Spinner, ErrorState } from "@/components/ui/Status";
+import { useDelayedPlaceholder } from "@/hooks/useDelayedPlaceholder";
 import { mediaPreviewUrl } from "@/utils/media";
 import { ALBUM_NAME_MAX_LENGTH } from "@/features/albums/types";
 import { MobileAlbumSearchInput } from "./MobileAlbumSearchInput";
@@ -11,6 +12,7 @@ import { useSaveToAlbumDialog, type SaveToAlbumDialogProps } from "@/features/al
 export function MobileSaveToAlbumDialog(props: SaveToAlbumDialogProps) {
   const { mediaIds, portalContainer } = props;
   const { t, search, setSearch, albumsQuery, membership, savedMediaIds, pendingId, name, setName, creating, removal, setRemoval, busy, blocked, dialogProps, dismiss, toggle, create, items, isPending, loadError } = useSaveToAlbumDialog(props);
+  const showAlbumsLoading = useDelayedPlaceholder(isPending, "save-to-album");
   return (
     <AlertDialog.Root {...dialogProps}>
       <AlertDialog.Portal container={portalContainer}>
@@ -20,7 +22,7 @@ export function MobileSaveToAlbumDialog(props: SaveToAlbumDialogProps) {
             <AlertDialog.Title className="confirmation-dialog__title">{t("Save to album")}</AlertDialog.Title>
             <div className="album-dialog__body">
                 <MobileAlbumSearchInput value={search} onChange={setSearch} />
-                {isPending ? <Spinner label={t("Loading albums...")} /> : loadError ? (
+                {isPending ? (showAlbumsLoading ? <Spinner label={t("Loading albums...")} /> : null) : loadError ? (
                   <ErrorState
                     message={t("Could not load albums.")}
                     onRetry={() => {
@@ -53,7 +55,7 @@ export function MobileSaveToAlbumDialog(props: SaveToAlbumDialogProps) {
                           <span className="album-picker__text">
                             <span className="album-picker__name">{album.name}</span>
                             <span className="album-picker__meta">
-                              {t("{count} media", { count: album.mediaCount })} · {t(album.isPublic ? "Public" : "Private")}
+                              {t("{count} media", { count: album.mediaCount })}
                             </span>
                           </span>
                           <span className="album-picker__state">

@@ -96,7 +96,7 @@ public sealed class UploadService(
 
         await using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
         await previewLifecycle.LockAsync(cancellationToken);
-        await RequireUploadDestinationAsync(request.AlbumId, ownerId, cancellationToken);
+        await RequireUploadDestinationAsync(request.AlbumId, cancellationToken);
         var batch = new UploadBatch
         {
             OwnerId = ownerId,
@@ -273,7 +273,7 @@ public sealed class UploadService(
             throw new ConflictException("Start this upload before sending its file.");
         if (registered.Batch.CollectionId is not { } albumId)
             throw new ConflictException("This upload has no destination album.");
-        await RequireUploadDestinationAsync(albumId, ownerId, cancellationToken);
+        await RequireUploadDestinationAsync(albumId, cancellationToken);
 
         var submittedFilename = Path.GetFileName(file.FileName.Replace('\\', '/'));
         if (file.Length != registered.FileSizeBytes
@@ -319,7 +319,7 @@ public sealed class UploadService(
             if (item.Status != UploadItemStatus.Uploading || item.Revision != registered.Revision)
                 throw new ConflictException("This upload was cancelled or changed before it could finish.");
 
-            var album = await RequireUploadDestinationAsync(albumId, ownerId, cancellationToken);
+            var album = await RequireUploadDestinationAsync(albumId, cancellationToken);
             _repository.AddMediaFile(media);
             collections.AddCollectionMedia(new CollectionMedia { CollectionId = albumId, MediaFileId = media.Id });
             item.StoredFilename = stored.StoredFilename;
@@ -336,7 +336,7 @@ public sealed class UploadService(
             RefreshBatchStatus(item.Batch, item.CompletedAt.Value);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return new UploadFileResult(MapItem(item), album.Id, album.Name, album.OwnerId, album.IsPublic);
+            return new UploadFileResult(MapItem(item), album.Id, album.Name, album.OwnerId);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -357,7 +357,7 @@ public sealed class UploadService(
         if (mediaId == Guid.Empty || string.IsNullOrWhiteSpace(filename) || filename.Length > 260)
             throw InvalidRequest("Invalid file.", "file", "Choose a file with a valid identifier and name.");
 
-        var album = await RequireUploadDestinationAsync(albumId, ownerId, cancellationToken);
+        var album = await RequireUploadDestinationAsync(albumId, cancellationToken);
         if (await IsStoredAlbumFileAsync(albumId, ownerId, mediaId, filename, file.Length, cancellationToken))
             return AlbumResult(album, mediaId, false);
 
@@ -374,7 +374,7 @@ public sealed class UploadService(
             media.Id = mediaId;
             await using var transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
             await previewLifecycle.LockAsync(cancellationToken);
-            album = await RequireUploadDestinationAsync(albumId, ownerId, cancellationToken);
+            album = await RequireUploadDestinationAsync(albumId, cancellationToken);
             if (await IsStoredAlbumFileAsync(albumId, ownerId, mediaId, filename, file.Length, cancellationToken))
                 return AlbumResult(album, mediaId, false);
 
@@ -412,7 +412,7 @@ public sealed class UploadService(
     }
 
     private static AlbumFileResult AlbumResult(Collection album, Guid mediaId, bool created)
-        => new(mediaId, album.Id, album.Name, album.OwnerId, album.IsPublic, created);
+        => new(mediaId, album.Id, album.Name, album.OwnerId, created, album.IsPublic);
 
     private async Task<MediaFile> PrepareAlbumMediaAsync(
         StoredFile stored, Guid ownerId, string filename, CancellationToken cancellationToken)
@@ -426,9 +426,9 @@ public sealed class UploadService(
     }
 
     private async Task<Collection> RequireUploadDestinationAsync(
-        Guid albumId, Guid contributorId, CancellationToken cancellationToken)
-        => await collections.FindUploadDestinationAsync(albumId, contributorId, cancellationToken)
-            ?? throw new NotFoundException("Choose a public album or one you own.");
+        Guid albumId, CancellationToken cancellationToken)
+        => await collections.FindUploadDestinationAsync(albumId, cancellationToken)
+            ?? throw new NotFoundException($"Album '{albumId}' was not found.");
 
     public async Task DeleteRecordsAsync(Guid ownerId, Guid batchId, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken = default)
     {

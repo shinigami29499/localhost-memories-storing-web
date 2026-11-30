@@ -1,9 +1,414 @@
 import { expect, test, type Locator, type WebSocketRoute } from "@playwright/test";
 
 const readFill = (control: Locator) => control.evaluate((element) => getComputedStyle(element).backgroundColor);
+const readPillSize = (label: Locator) => label.evaluate((element) => {
+  const { fontSize, height, padding } = getComputedStyle(element);
+  return { fontSize, height, padding };
+});
 const expectFillBorder = async (control: Locator) => {
   await expect(control).toHaveCSS("border-top-color", await readFill(control));
 };
+
+test("header search keeps its end icon aligned through expansion and collapse", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    localStorage.setItem("shinigacim.animations-enabled", "true");
+    localStorage.setItem("shinigacim-auth", JSON.stringify({
+      state: { user: { id: "me", username: "me", role: "admin", status: "active" }, accessToken: "test", refreshToken: "test" },
+      version: 0,
+    }));
+  });
+  await page.route(/^https?:\/\/[^/]+\/api\//, (route) => route.fulfill({ json: [] }));
+  await page.route("**/hubs/**", (route) => route.abort());
+  await page.goto("/user");
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
+  const trigger = page.getByRole("button", { name: "Search users" });
+  const input = page.getByRole("searchbox", { name: "Search users" });
+  const field = page.locator(".mobile-header-search__field");
+  const sampleTransition = (action: Locator, event: "click" | "Escape" | "blur") => action.evaluate((control, event) => {
+    const header = control.closest(".mobile-shell-header")!;
+    const wrapper = header.querySelector(".mobile-header-search__field")!;
+    const pill = wrapper.querySelector(".mobile-search__field")!;
+    const close = pill.querySelector(".mobile-search__clear")!;
+    const glyph = close.querySelector("svg")!;
+    const identity = header.querySelector(".mobile-shell-header__identity")!;
+    wrapper.getBoundingClientRect();
+    if (event === "click") (control as HTMLButtonElement).click();
+    else if (event === "blur") (control as HTMLInputElement).blur();
+    else control.dispatchEvent(new KeyboardEvent("keydown", { key: event, bubbles: true }));
+    return new Promise<{ insets: number[]; narrowClose: string; identityOpacity: string; borderColor: string; expandedBorderColor: string }>((resolve, reject) => {
+      requestAnimationFrame(() => {
+        const transition = wrapper.getAnimations().find((animation) =>
+          animation instanceof CSSTransition && ["width", "inline-size"].includes(animation.transitionProperty));
+        if (!transition) { reject(new Error("Missing search width transition")); return; }
+        transition.pause();
+        const duration = Number(transition.effect!.getTiming().duration);
+        const opening = event === "click";
+        const borderTransition = opening ? pill.getAnimations().find((animation) =>
+          animation instanceof CSSTransition && animation.transitionProperty === "border-top-color") : undefined;
+        if (opening && !borderTransition) { reject(new Error("Missing delayed search border transition")); return; }
+        borderTransition?.pause();
+        if (borderTransition) borderTransition.currentTime = duration * .99;
+        transition.currentTime = duration * (opening ? .99 : .1);
+        const bounds = pill.getBoundingClientRect();
+        const icon = glyph.getBoundingClientRect();
+        const insets = [bounds.right - icon.right, icon.top - bounds.top, bounds.bottom - icon.bottom];
+        const borderColor = getComputedStyle(pill).borderTopColor;
+        transition.currentTime = duration * (opening ? .03 : .97);
+        const narrowClose = getComputedStyle(close).visibility;
+        const identityOpacity = getComputedStyle(identity).opacity;
+        transition.finish();
+        if (borderTransition) borderTransition.finish();
+        const expandedBorderColor = getComputedStyle(pill).borderTopColor;
+        resolve({ insets, narrowClose, identityOpacity, borderColor, expandedBorderColor });
+      });
+    });
+  }, event);
+  for (const [action, event] of [[trigger, "click"], [input, "Escape"]] as const) {
+    const { insets, narrowClose, identityOpacity, borderColor, expandedBorderColor } = await sampleTransition(action, event);
+    expect(insets[0]).toBeCloseTo(insets[1], 0);
+    expect(insets[0]).toBeCloseTo(insets[2], 0);
+    expect(narrowClose).toBe("hidden");
+    expect(identityOpacity).toBe("0");
+    expect(borderColor).toBe("rgba(0, 0, 0, 0)");
+    if (event === "click") expect(expandedBorderColor).toBe(await field.locator(".mobile-search__field").evaluate((element) => getComputedStyle(element).color));
+    await expect(event === "click" ? input : trigger).toBeFocused();
+    if (event === "click") await expect(page.getByRole("button", { name: "Close", exact: true })).toBeVisible();
+  }
+  await expect(field).toBeHidden();
+  await expect(page.locator(".mobile-shell-header__identity")).toHaveCSS("opacity", "1");
+  await trigger.click();
+  await expect(input).toBeFocused();
+  const focusedPill = field.locator(".mobile-search__field");
+  await expect(focusedPill).toHaveCSS("border-top-color", await focusedPill.evaluate((element) => getComputedStyle(element).color));
+  const blurred = await sampleTransition(input, "blur");
+  expect(blurred.borderColor).toBe("rgba(0, 0, 0, 0)");
+  await expect(field).toBeHidden();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await trigger.click();
+  await expect(focusedPill).toHaveCSS("border-top-color", await focusedPill.evaluate((element) => getComputedStyle(element).color));
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(field).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
+test("user rows match the light navigation fill and stay off-white in dark mode", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.addInitScript(() => localStorage.setItem("shinigacim-auth", JSON.stringify({
+    state: { user: { id: "me", username: "me", role: "admin", status: "active" }, accessToken: "test", refreshToken: "test" },
+    version: 0,
+  })));
+  const users = [
+    { id: "paused", username: "Paused Member", role: "user", status: "disabled" },
+    { id: "pending", username: "Pending Member", role: "user", status: "pending_approval" },
+  ].map((user) => ({ ...user, createdAt: "2026-01-01" }));
+  await page.route(/^https?:\/\/[^/]+\/api\//, (route) =>
+    route.fulfill({ json: new URL(route.request().url()).pathname === "/api/user" ? users : [] }));
+  await page.route("**/hubs/**", (route) => route.abort());
+  await page.goto("/user");
+  await expect(page.locator("html")).toHaveAttribute("data-mobile-theme", "dark");
+  expect(await page.locator("html").evaluate((root) => getComputedStyle(root).getPropertyValue("--ui-white").trim())).toBe("#f5f5f5");
+
+  for (const [status, color] of [["disabled", "rgb(179, 38, 30)"], ["pending_approval", "rgb(124, 78, 0)"]]) {
+    const row = page.locator(`.mobile-users__item[data-status="${status}"] .mobile-users__row-content`);
+    await expect(row).toHaveCSS("background-color", "rgb(245, 245, 245)");
+    expect(await row.evaluate((element) => getComputedStyle(element, "::after").backgroundColor)).toBe("rgb(245, 245, 245)");
+    await expect(row.locator(".mobile-users__name")).toHaveCSS("color", "rgb(34, 34, 34)");
+    await expect(row.locator(".mobile-users__identity > span")).toHaveCSS("color", "rgb(75, 75, 75)");
+    await expect(row.locator(".mobile-users__status")).toHaveCSS("color", color);
+    await expect(row.locator(".mobile-users__avatar-mask")).toHaveCSS("color", "rgb(0, 0, 0)");
+  }
+
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(page.locator("html")).toHaveAttribute("data-mobile-theme", "light");
+  expect(await page.locator("html").evaluate((root) => getComputedStyle(root).getPropertyValue("--ui-white").trim())).toBe("#fff");
+  const nav = page.locator(".mobile-menu-bar");
+  await expect(nav).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  for (const row of await page.locator(".mobile-users__row-content").all()) {
+    await expect(row).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    expect(await row.evaluate((element) => getComputedStyle(element, "::after").backgroundColor)).toBe("rgb(255, 255, 255)");
+  }
+});
+
+test("user role and status pills combine with search and clear independently", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => localStorage.setItem("shinigacim-auth", JSON.stringify({
+    state: { user: { id: "me", username: "me", role: "admin", status: "active" }, accessToken: "test", refreshToken: "test" },
+    version: 0,
+  })));
+  const users = [
+    { username: "Boss", role: "superadmin", status: "active" },
+    { username: "Alex Admin", role: "admin", status: "disabled" },
+    { username: "Alex User", role: "user", status: "disabled" },
+    { username: "Blake", role: "user", status: "pending_approval" },
+  ].map((user, index) => ({ ...user, id: `${index}`, createdAt: "2026-01-01" }));
+  await page.route(/^https?:\/\/[^/]+\/api\//, (route) =>
+    route.fulfill({ json: new URL(route.request().url()).pathname === "/api/user" ? users : [] }));
+  await page.route("**/hubs/**", (route) => route.abort());
+  await page.goto("/user");
+
+  const roles = page.getByRole("group", { name: "Role", exact: true });
+  const statuses = page.getByRole("group", { name: "Status", exact: true });
+  const names = page.locator(".mobile-users__name");
+  await expect(roles.getByRole("button")).toHaveText(["All", "Super admin", "Admin", "User"]);
+  await expect(statuses.getByRole("button")).toHaveText(["All", "Paused", "Pending"]);
+  await expect(roles.getByRole("button", { pressed: true })).toHaveText("All");
+  await expect(statuses.getByRole("button", { pressed: true })).toHaveText("All");
+  for (const row of [roles, statuses]) {
+    await expect(row).toHaveCSS("column-gap", "8px");
+    const selected = row.getByRole("button", { pressed: true });
+    const label = selected.locator("span");
+    await expect(selected).toHaveCSS("height", "48px");
+    await expect(label).toHaveCSS("height", "28px");
+    await expect(label).toHaveCSS("font-weight", "600");
+    await expect(row.getByRole("button", { pressed: false }).first().locator("span")).toHaveCSS("font-weight", "400");
+  }
+  const firstRole = roles.getByRole("button").first().locator("span");
+  const firstStatus = statuses.getByRole("button").first().locator("span");
+  const userPillSizes = await Promise.all([readPillSize(firstRole), readPillSize(firstStatus)]);
+  const roleBounds = (await firstRole.boundingBox())!;
+  const statusBounds = (await firstStatus.boundingBox())!;
+  expect(statusBounds.y - (roleBounds.y + roleBounds.height)).toBeCloseTo(12, 0);
+  const header = page.locator(".mobile-shell-header");
+  const userHeader = (await header.boundingBox())!;
+  await expect(names).toHaveCount(4);
+  const firstAvatar = (await page.locator(".mobile-users__avatar-wrap").first().boundingBox())!;
+  const firstAvatarImage = page.locator(".mobile-users__avatar").first();
+  await expect(firstAvatarImage).toHaveCSS("width", "44px");
+  await expect(firstAvatarImage).toHaveCSS("height", "44px");
+  expect(firstAvatar.width).toBe(48);
+  expect(firstAvatar.height).toBe(48);
+  const firstRow = page.locator(".mobile-users__row-content").first();
+  await expect(firstRow).toHaveCSS("border-top-left-radius", "999px");
+  await expect(firstRow).toHaveCSS("background-image", "none");
+  const accent = await firstRow.evaluate((element) => ({
+    rowShadow: getComputedStyle(element).boxShadow,
+    accentColor: getComputedStyle(element.querySelector(".mobile-users__avatar")!).backgroundColor,
+    border: getComputedStyle(element, "::before").backgroundImage,
+    start: getComputedStyle(element, "::before").insetInlineStart,
+    blur: getComputedStyle(element, "::before").filter,
+    clip: getComputedStyle(element, "::before").clipPath,
+    layer: getComputedStyle(element, "::before").zIndex,
+  }));
+  expect(accent.rowShadow).toBe("none");
+  expect(accent.border).toContain(accent.accentColor);
+  expect(accent.border).toContain("rgb(255, 255, 255)");
+  expect(accent.start).toBe("-3px");
+  expect(accent.blur).toBe("blur(1px)");
+  expect(accent.clip).toBe("inset(0px -3px)");
+  expect(accent.layer).toBe("-1");
+  expect(await readFill(firstRow)).not.toBe("rgba(0, 0, 0, 0)");
+  const firstRowBounds = (await firstRow.boundingBox())!;
+  const contentBounds = (await page.locator(".mobile-users__content").boundingBox())!;
+  expect(firstRowBounds.y).toBeGreaterThanOrEqual(contentBounds.y);
+  expect(firstRowBounds.height).toBe(56);
+  const avatarBounds = (await firstAvatarImage.boundingBox())!;
+  const avatarInsets = [
+    avatarBounds.x - firstRowBounds.x,
+    avatarBounds.y - firstRowBounds.y,
+    firstRowBounds.y + firstRowBounds.height - avatarBounds.y - avatarBounds.height,
+  ];
+  expect(avatarInsets[1]).toBeCloseTo(avatarInsets[2], 0);
+  expect(avatarInsets[0]).toBeCloseTo(10, 0);
+  const usersBottomGap = firstAvatar.y - statusBounds.y - statusBounds.height;
+  expect(usersBottomGap).toBeCloseTo(22, 0);
+  await roles.getByRole("button", { name: "User", exact: true }).click();
+  await statuses.getByRole("button", { name: "Paused" }).click();
+  await expect(names).toHaveText(["Alex User"]);
+  await statuses.getByRole("button", { name: "Pending" }).click();
+  await expect(names).toHaveText(["Blake"]);
+  await statuses.getByRole("button", { name: "All" }).click();
+  await expect(names).toHaveText(["Alex User", "Blake"]);
+
+  await page.getByRole("button", { name: "Search users" }).click();
+  await page.getByRole("searchbox", { name: "Search users" }).fill("Alex");
+  await expect(names).toHaveText(["Alex User"]);
+  await roles.getByRole("button", { name: "All" }).click();
+  await expect(names).toHaveText(["Alex Admin", "Alex User"]);
+
+  await page.route("**/api/library/album/page?*", (route) => route.fulfill({ json: { items: [], hasMore: false } }));
+  await page.goto("/album");
+  const yearPill = page.getByRole("group", { name: "Year", exact: true }).getByRole("button").first().locator("span");
+  await expect(yearPill).toBeVisible();
+  const yearPillSize = await readPillSize(yearPill);
+  expect(userPillSizes).toEqual([yearPillSize, yearPillSize]);
+  const yearBounds = (await yearPill.boundingBox())!;
+  const previewBounds = (await page.getByRole("region", { name: "Album preview" }).boundingBox())!;
+  expect(firstRowBounds.y - statusBounds.y - statusBounds.height).toBeCloseTo(previewBounds.y - yearBounds.y - yearBounds.height, 0);
+  const albumHeader = (await header.boundingBox())!;
+  expect(roleBounds.x - userHeader.x).toBeCloseTo(yearBounds.x - albumHeader.x, 0);
+  expect(roleBounds.y - userHeader.y - userHeader.height).toBeCloseTo(yearBounds.y - albumHeader.y - albumHeader.height, 0);
+});
+
+test("user search debounces deletions and clearing", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => localStorage.setItem("shinigacim-auth", JSON.stringify({
+    state: { user: { id: "me", username: "me", role: "admin", status: "active" }, accessToken: "test", refreshToken: "test" },
+    version: 0,
+  })));
+  const users = ["Alice", "Alina", "Bob"].map((username, index) => ({
+    id: `${index}`, username, role: "user", status: "active", createdAt: "2026-01-01", lastSeenAt: null,
+  }));
+  await page.route(/^https?:\/\/[^/]+\/api\//, (route) =>
+    route.fulfill({ json: new URL(route.request().url()).pathname === "/api/user" ? users : [] }));
+  await page.route("**/hubs/**", (route) => route.abort());
+  await page.goto("/user");
+  const rows = page.locator(".mobile-users__item");
+  await page.getByRole("button", { name: "Search users" }).click();
+  const input = page.getByRole("searchbox", { name: "Search users" });
+  await expect(rows).toHaveCount(3);
+  await page.clock.install();
+  await input.fill("Alice");
+  await page.clock.runFor(350);
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText("Alice");
+
+  await input.fill("Ali");
+  await page.clock.runFor(250);
+  await expect(rows).toHaveCount(1);
+  await page.clock.runFor(100);
+  await expect(rows).toHaveCount(2);
+
+  await input.fill("Al");
+  await page.clock.runFor(250);
+  await expect(rows).toHaveCount(2);
+  await page.clock.runFor(100);
+  await expect(rows).toHaveCount(3);
+
+  await input.fill("Alice");
+  await page.clock.runFor(350);
+  await expect(rows).toHaveCount(1);
+  await input.fill("");
+  await page.clock.runFor(250);
+  await expect(rows).toHaveCount(1);
+  await page.clock.runFor(100);
+  await expect(rows).toHaveCount(3);
+});
+
+test("filtered users fade out before staggered results appear", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.addInitScript(() => {
+    localStorage.setItem("shinigacim.animations-enabled", "true");
+    localStorage.setItem("shinigacim-auth", JSON.stringify({
+      state: { user: { id: "me", username: "me", role: "admin", status: "active" }, accessToken: "test", refreshToken: "test" },
+      version: 0,
+    }));
+  });
+  const users = ["Member One", "Member Two", "Other One", "Other Two"].map((username, index) => ({
+    id: `${index}`, username, role: "user", status: "active", createdAt: "2026-01-01", lastSeenAt: null,
+  }));
+  await page.route(/^https?:\/\/[^/]+\/api\//, (route) =>
+    route.fulfill({ json: new URL(route.request().url()).pathname === "/api/user" ? users : [] }));
+  await page.route("**/hubs/**", (route) => route.abort());
+  await page.goto("/user");
+  const rows = page.locator(".mobile-users__item");
+  await expect(rows).toHaveCount(4);
+  await expect(rows.locator(".mobile-users__row-content").last()).toHaveCSS("opacity", "1");
+
+  const frames = page.evaluate(() => new Promise<Array<{ names: string[]; exiting: boolean; groupOpacity: number; opacity: number[] }>>((resolve) => {
+    const samples: Array<{ names: string[]; exiting: boolean; groupOpacity: number; opacity: number[] }> = [];
+    const start = performance.now();
+    function sample() {
+      const list = document.querySelector<HTMLElement>(".mobile-users__list");
+      const group = list?.parentElement;
+      const rows = Array.from(list?.querySelectorAll<HTMLElement>(".mobile-users__row-content") ?? []);
+      if (group) samples.push({
+        names: rows.map((row) => row.querySelector(".mobile-users__name")?.textContent ?? ""),
+        exiting: group.inert,
+        groupOpacity: Number(getComputedStyle(group).opacity),
+        opacity: rows.map((row) => Number(getComputedStyle(row).opacity)),
+      });
+      if (performance.now() - start < 1100) requestAnimationFrame(sample);
+      else resolve(samples);
+    }
+    requestAnimationFrame(sample);
+  }));
+  await page.getByRole("button", { name: "Search users" }).click();
+  const input = page.getByRole("searchbox", { name: "Search users" });
+  await input.fill("member");
+  const samples = await frames;
+  expect(samples.some((frame) => frame.exiting && frame.groupOpacity > 0 && frame.groupOpacity < 1 && frame.names.length === 4)).toBe(true);
+  expect(samples.some((frame) => frame.names.length === 2 && frame.names.every((name) => name.startsWith("Member"))
+    && frame.opacity[0] > 0 && frame.opacity[1] === 0)).toBe(true);
+  expect(samples.filter((frame) => frame.exiting).every((frame) => frame.names.length === 4)).toBe(true);
+  await expect(rows).toHaveCount(2);
+
+  await input.fill("");
+  await input.fill("other");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Other");
+  await expect(page.locator(".mobile-users__content [inert]")).toHaveCount(0);
+
+  await input.fill("no matching name");
+  await expect(page.getByText("No matching users")).toBeVisible();
+  await input.fill("member");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Member");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await input.fill("");
+  await expect(rows).toHaveCount(4);
+  await expect(page.locator(".mobile-users__content [inert]")).toHaveCount(0);
+  await expect(rows.locator(".mobile-users__row-content").last()).toHaveCSS("opacity", "1");
+  await page.evaluate(() => localStorage.setItem("shinigacim.animations-enabled", "false"));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.reload();
+  await expect(rows).toHaveCount(4);
+  await page.getByRole("button", { name: "Search users" }).click();
+  await input.fill("member");
+  await expect(rows).toHaveCount(2);
+  await expect(page.locator(".mobile-users__content [inert]")).toHaveCount(0);
+  await expect(rows.locator(".mobile-users__row-content").last()).toHaveCSS("opacity", "1");
+});
+
+test("user search treats complete role and status terms as exclusive filters", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date("2026-01-15T12:00:00"));
+  await page.addInitScript(() => localStorage.setItem("shinigacim-auth", JSON.stringify({
+    state: { user: { id: "me", username: "me", role: "admin", status: "active" }, accessToken: "test", refreshToken: "test" },
+    version: 0,
+  })));
+  const users = [
+    { id: "1", username: "Boss", role: "superadmin", status: "active" },
+    { id: "2", username: "Administrator", role: "admin", status: "active" },
+    { id: "3", username: "SuperadminFan", role: "user", status: "active" },
+    { id: "4", username: "PausedName", role: "user", status: "pending_approval" },
+    { id: "5", username: "Pat", role: "user", status: "disabled" },
+    { id: "6", username: "PendingName", role: "user", status: "active" },
+    { id: "7", username: "Hidden", role: "user", status: "rejected" },
+  ].map((user) => ({ ...user, createdAt: user.id === "1" ? "2026-01-02" : "2026-01-01", lastSeenAt: null }));
+  await page.route(/^https?:\/\/[^/]+\/api\//, (route) =>
+    route.fulfill({ json: new URL(route.request().url()).pathname === "/api/user" ? users : [] }));
+  await page.route("**/hubs/**", (route) => route.abort());
+  await page.goto("/user");
+  const rows = page.locator(".mobile-users__item");
+  await page.getByRole("button", { name: "Search users" }).click();
+  const input = page.getByRole("searchbox", { name: "Search users" });
+  await expect(rows).toHaveCount(6);
+  for (const [term, expected] of [
+    ["super admin", "Boss"],
+    ["ADMIN", "Administrator"],
+    ["paused", "Pat"],
+    ["pending", "PausedName"],
+    ["superadm", "SuperadminFan"],
+  ] as const) {
+    await input.fill(term);
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText(expected);
+  }
+  await input.fill("user");
+  await expect(rows).toHaveCount(4);
+  await input.fill("rejected");
+  await expect(rows).toHaveCount(0);
+  await input.fill("");
+  await expect(rows).toHaveCount(6);
+});
 
 test("user rows keep placeholders through their staggered entrance", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -52,7 +457,8 @@ test("user rows keep placeholders through their staggered entrance", async ({ pa
   await page.getByRole("button", { name: "Member 0", exact: true }).last().click();
   await expect(page.getByRole("dialog", { name: "Member 0" })).toBeVisible();
   await page.getByRole("dialog", { name: "Member 0" }).getByRole("button", { name: "Close" }).click();
-  await page.getByRole("group", { name: "Role" }).getByRole("button", { name: "Admin", exact: true }).click();
+  await page.getByRole("button", { name: "Search users" }).click();
+  await page.getByRole("searchbox", { name: "Search users" }).fill("Member 6");
   await expect(page.locator(".mobile-users__item")).toHaveCount(1);
   await expect(page.locator(".mobile-users__item")).toContainText("Member 6");
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -60,38 +466,6 @@ test("user rows keep placeholders through their staggered entrance", async ({ pa
   await expect(page.locator(".mobile-users__item")).toHaveCount(7);
   await expect(page.locator(".mobile-users__item .entrance-placeholder")).toHaveCount(0);
   await expect(page.locator(".mobile-users__row-content").last()).toHaveCSS("opacity", "1");
-});
-
-test("Joined date sheet keeps a fixed handle inset", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 670 });
-  await page.emulateMedia({ colorScheme: "dark" });
-  await page.addInitScript(() => localStorage.setItem("shinigacim-auth", JSON.stringify({
-    state: { user: { id: "admin", username: "admin", role: "admin", status: "active" },
-      accessToken: "test", refreshToken: "test" }, version: 0,
-  })));
-  await page.route(/^https?:\/\/[^/]+\/api\//, (route) => route.fulfill({ json: [] }));
-  await page.route("**/hubs/**", (route) => route.abort());
-
-  await page.goto("/user");
-  await page.getByRole("button", { name: "Joined date" }).click();
-  const dialog = page.getByRole("dialog", { name: "Joined date" });
-  const panel = dialog.locator(".album-date-sheet__panel");
-  const grip = panel.locator(".sheet-handle");
-  for (const label of ["Month", "Year"]) {
-    const field = dialog.locator(".select-field").filter({ has: page.getByRole("combobox", { name: label }) });
-    await expect(field.locator(".select-field__label")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    await expect(field.locator(".select-field__label")).toHaveCSS("backdrop-filter", "blur(4px)");
-    const trigger = field.getByRole("combobox");
-    await expect(trigger).toHaveCSS("box-shadow", /inset.*inset/);
-    await trigger.click();
-    await expect(trigger).not.toHaveCSS("box-shadow", /inset/);
-    await page.keyboard.press("Escape");
-  }
-  await expect(grip).toHaveCSS("width", "32px");
-  await expect(grip).toHaveCSS("height", "3px");
-  await expect.poll(async () => (await grip.boundingBox())!.y - (await panel.boundingBox())!.y).toBeCloseTo(13);
-  await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(dialog).toBeHidden();
 });
 
 test("inline user search and separate role, status, and date filters", async ({ page }) => {
@@ -121,6 +495,7 @@ test("inline user search and separate role, status, and date filters", async ({ 
   expect(lastRow!.y + lastRow!.height).toBeLessThan(navigationBox!.y);
   await page.setViewportSize({ width: 390, height: 844 });
   await scroller.evaluate((element) => { element.scrollTop = 0; });
+  await page.getByRole("button", { name: "Search users" }).click();
   const input = page.getByRole("searchbox", { name: "Search users" });
   const back = page.getByRole("button", { name: "Back", exact: true });
   const title = page.getByRole("heading", { name: "User", exact: true });
@@ -180,7 +555,7 @@ test("inline user search and separate role, status, and date filters", async ({ 
   await expect(search).toHaveCSS("background-color", elevatedFill);
   await expect(search).toHaveCSS("border-top-color", "rgb(245, 245, 245)");
   await expect(search).toHaveCSS("box-shadow", /inset/);
-  await expect(search).toHaveCSS("box-shadow", /rgba\(0, 0, 0, 0\.24\).*rgba\(255, 255, 255, 0\.12\)/);
+  await expect(search).toHaveCSS("box-shadow", /rgba\(0, 0, 0, 0\.24\).*rgba\(245, 245, 245, 0\.12\)/);
   await input.fill("Al");
   await expect(rows).toHaveCount(3);
   await input.fill("Ali");
@@ -330,7 +705,7 @@ test("dismisses filters from blank space while leaving the side gutters and cale
   await expect(dialog).toBeVisible();
 });
 
-test("updates a user's online dot from SignalR without reloading the directory", async ({ page }) => {
+test("aligns mobile presence badges and updates the online dot without reloading", async ({ page }) => {
   const now = new Date("2026-06-15T12:00:00Z");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(now);
@@ -340,7 +715,11 @@ test("updates a user's online dot from SignalR without reloading the directory",
   })));
   await page.route(/^https?:\/\/[^/]+\/api\//, route => route.fulfill({
     json: new URL(route.request().url()).pathname === "/api/user"
-      ? [{ id: "alice", username: "Alice", role: "user", status: "active", createdAt: "2026-01-01", lastSeenAt: null }]
+      ? [
+        { id: "alice", username: "Alice", role: "user", status: "active", createdAt: "2026-01-01", lastSeenAt: null },
+        { id: "bob", username: "Bob", role: "user", status: "active", createdAt: "2026-01-01", lastSeenAt: "2026-06-15T11:38:00Z" },
+        { id: "carol", username: "Carol", role: "user", status: "active", createdAt: "2026-01-01", lastSeenAt: "2026-06-15T08:00:00Z" },
+      ]
       : {},
   }));
   await page.route("**/hubs/notifications/negotiate?*", route => route.fulfill({
@@ -376,6 +755,17 @@ test("updates a user's online dot from SignalR without reloading the directory",
   }));
   sendPresence(true, 1);
   await expect(dot).toBeVisible();
+  for (const badge of [dot, page.getByText("22m", { exact: true }), page.getByText("4h", { exact: true })]) {
+    await expect(badge).toBeVisible();
+    const [rightInset, bottomInset] = await badge.evaluate((element) => {
+      const badgeBox = element.getBoundingClientRect();
+      const avatarBox = element.closest("button")!.getBoundingClientRect();
+      return [avatarBox.right - badgeBox.right, avatarBox.bottom - badgeBox.bottom];
+    });
+    expect(rightInset).toBeCloseTo(2);
+    expect(bottomInset).toBeCloseTo(2);
+  }
+  await expect(page.getByText("22m", { exact: true })).toHaveCSS("font-size", "11px");
   sendPresence(false, 2);
   await expect(dot).toHaveCount(0);
   sendPresence(true, 3);

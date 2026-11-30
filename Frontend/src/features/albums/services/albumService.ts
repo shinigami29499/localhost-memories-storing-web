@@ -1,7 +1,7 @@
 import { api } from "../../../services/api";
 import type { PagedMedia } from "../../media";
 import type { MediaKindFilter } from "../../media/types";
-import type { Album, AlbumScope, CreateAlbumInput, UpdateAlbumInput } from "../types";
+import type { Album, AlbumLocationRequestEvent, AlbumScope, CreateAlbumInput, UpdateAlbumInput } from "../types";
 
 export const albumService = {
   page(scope: AlbumScope | "feed", cursor: string | null = null, limit = 30, mediaId?: string, search = "", signal?: AbortSignal): Promise<{
@@ -13,6 +13,11 @@ export const albumService = {
     if (search.trim()) params.set("search", search.trim());
     const path = `/api/library/album/page?${params.toString()}`;
     return signal ? api(path, { signal }) : api(path);
+  },
+
+  dateCount(date: string, utcOffsetMinutes: number, signal?: AbortSignal): Promise<{ count: number }> {
+    const params = new URLSearchParams({ date, utcOffsetMinutes: String(utcOffsetMinutes) });
+    return api(`/api/library/album/date-count?${params.toString()}`, { signal });
   },
 
   async membership(mediaIds: string[], signal?: AbortSignal): Promise<{ items: { mediaId: string; albumIds: string[] }[] }> {
@@ -45,6 +50,14 @@ export const albumService = {
 
   unfavorite(albumId: string): Promise<void> {
     return api(`/api/library/album/${albumId}/favorite`, { method: "DELETE" });
+  },
+
+  requestLocation(albumId: string): Promise<void> {
+    return api(`/api/library/album/${albumId}/location-request`, { method: "POST" });
+  },
+
+  locationRequests(): Promise<AlbumLocationRequestEvent[]> {
+    return api("/api/library/album/location-requests");
   },
 
   media(albumId: string, offset = 0, limit = 20, mediaKind?: MediaKindFilter, signal?: AbortSignal): Promise<PagedMedia> {

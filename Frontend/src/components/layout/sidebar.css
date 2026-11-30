@@ -58,8 +58,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 49.5px;
+  height: 49.5px;
   flex-shrink: 0;
   border: 0;
   background: transparent;
@@ -102,7 +102,7 @@
   background: transparent;
   color: var(--text-strong);
   font: inherit;
-  font-size: 0.95rem;
+  font-size: 1.06875rem;
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
@@ -147,12 +147,12 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
+  padding: 13.5px 15.75px;
   border: 0;
   background: transparent;
   color: var(--text-strong);
   font: inherit;
-  font-size: 0.95rem;
+  font-size: 1.06875rem;
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
@@ -197,7 +197,7 @@
 
 .sidebar__sub-link {
   padding: 10px 12px 10px 14px;
-  font-size: 0.9rem;
+  font-size: 1.0125rem;
 }
 
 .gallery-card__album > svg > path {
@@ -249,8 +249,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 44px;
-  padding: 6px 4px;
+  min-height: 49.5px;
+  padding: 6.75px 4.5px;
   width: 100%;
   border: 0;
   background: transparent;
@@ -276,7 +276,7 @@
   border-radius: 50%;
   background: transparent;
   color: var(--text-on-accent);
-  font-size: 1.4rem;
+  font-size: 1.575rem;
   font-style: italic;
   font-weight: 750;
   line-height: 1;
@@ -290,7 +290,7 @@
 .sidebar__account-avatar.user-avatar--fallback {
   background-color: var(--user-avatar-color, #6A3F36);
   color: #F4F3EE;
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-style: normal;
 }
 
@@ -300,9 +300,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--text-strong);
-  font-size: 0.9rem;
-  font-weight: 600;
-  line-height: 1.25;
+  font-size: var(--item-title-size);
+  font-weight: var(--item-title-weight);
+  line-height: var(--item-line-height);
 }
 
 .sidebar__account-details {
@@ -316,8 +316,8 @@
   display: block;
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 0.75rem;
-  line-height: 1.25;
+  font-size: var(--item-support-size);
+  line-height: var(--item-line-height);
   text-overflow: ellipsis;
 }
 
@@ -422,7 +422,7 @@
 
   .sidebar__account-trigger {
     overflow: hidden;
-    padding-inline: 5px;
+    padding-inline: 5.625px;
   }
 
   .sidebar__account-trigger .sidebar__account-details {
@@ -707,7 +707,7 @@
 .sidebar__activity h2 {
   margin: 0 0 12px;
   color: var(--text-strong);
-  font-size: 0.875rem;
+  font-size: 0.984375rem;
   font-weight: 600;
 }
 
@@ -735,7 +735,7 @@
 }
 
 .sidebar__activity .upload-activity__range {
-  font-size: 0.75rem;
+  font-size: 0.84375rem;
 }
 
 .app-shell,
@@ -805,7 +805,7 @@
 }
 
 .sidebar .sidebar__brand { justify-content: flex-start; padding: 16px; }
-.sidebar .sidebar__brand .brand { height: 1.44rem; font-size: 1.68rem; line-height: 1; }
+.sidebar .sidebar__brand .brand { height: 1.44rem; font-size: 1.89rem; line-height: 1; }
 .sidebar--collapsed .sidebar__brand .brand,
 .sidebar--collapsed .sidebar__activity { visibility: hidden; }
 .sidebar--collapsed .sidebar__nav .sidebar__link {
@@ -813,7 +813,7 @@
 }
 .sidebar__footer { padding-inline: 8px; }
 :root .sidebar .sidebar__account-trigger {
-  min-height: 48px;
+  min-height: 54px;
   padding: 0;
   border-radius: 4px;
   background-color: var(--surface-raised);
@@ -833,7 +833,7 @@
 .sidebar__nav { gap: 4px; padding: 8px; }
 .sidebar__link,
 .sidebar__account-trigger {
-  min-height: 44px;
+  min-height: 49.5px;
   color: var(--text);
   box-shadow: none;
   transition: none;
@@ -862,8 +862,8 @@
 .sidebar--collapsed ~ .sidebar__toggle {
   top: 8px;
   left: calc(var(--sidebar-width) - 52px);
-  width: 44px;
-  height: 44px;
+  width: 49.5px;
+  height: 49.5px;
   color: var(--text);
   transition: left var(--animate-ui-sidebar-duration, 200ms) var(--animate-ui-sidebar-easing, ease-out);
   transform: none;

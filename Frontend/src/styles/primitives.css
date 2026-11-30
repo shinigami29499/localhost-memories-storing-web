@@ -16,10 +16,9 @@
   align-items: center;
   gap: 8px;
   justify-content: center;
-  min-height: 44px;
-  padding: 10px 20px;
   border: 1px solid transparent;
   font: inherit;
+  font-size: var(--action-label-size);
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -72,17 +71,17 @@
 .btn--danger-solid {
   background: var(--dialog-danger-solid);
   border-color: var(--dialog-danger-solid);
-  color: #fff;
+  color: var(--ui-white);
 }
 
 .btn--danger-solid:hover:not(:disabled) {
   background: var(--dialog-danger-solid);
   border-color: var(--dialog-danger-solid);
-  color: #fff;
+  color: var(--ui-white);
 }
 
 .btn--danger-solid:focus-visible {
-  --focus-icon-inner: #fff;
+  --focus-icon-inner: var(--ui-white);
 }
 
 .btn--danger [data-trash-icon] {
@@ -210,13 +209,16 @@ textarea::placeholder {
 .empty-state__title {
   margin: 0 0 8px;
   color: var(--text-strong);
-  font-size: 1.0625rem;
-  font-weight: 650;
+  font-size: var(--item-title-size);
+  font-weight: var(--item-title-weight);
+  line-height: var(--item-line-height);
   overflow-wrap: anywhere;
 }
 
 .empty-state__hint {
   color: var(--text-muted);
+  font-size: var(--item-support-size);
+  line-height: var(--item-line-height);
   max-width: 48ch;
   margin: 4px auto 0;
   overflow-wrap: anywhere;
@@ -224,29 +226,5 @@ textarea::placeholder {
 
 .empty-state__action {
   margin-top: 16px;
-}
-
-.error-state {
-  display: grid;
-  justify-items: center;
-  gap: 16px;
-  padding: 28px 20px;
-  border: 1px solid var(--danger);
-  border-radius: var(--radius);
-  background: var(--surface);
-  text-align: center;
-}
-
-.error-state__message {
-  max-width: 48ch;
-  margin: 0;
-  color: var(--text-strong);
-  overflow-wrap: anywhere;
-}
-
-.error-state__actions {
-  display: flex;
-  justify-content: center;
-  padding: 16px;
 }
 

@@ -39,16 +39,16 @@
 
 .album-date-view__month {
   padding-block-end: .25rem;
-  color: var(--text-muted);
-  font-size: .875rem;
-  font-weight: 600;
+  color: var(--text);
+  font-size: 0.984375rem;
+  font-weight: 700;
 }
 
 .album-date-view__month-trigger {
   display: inline-flex;
   align-items: center;
   gap: .375rem;
-  min-block-size: 1.75rem;
+  min-block-size: 1.96875rem;
   padding: 0;
   border: 0;
   background: transparent;
@@ -100,8 +100,8 @@
   background: transparent;
   color: var(--text-muted);
   font: inherit;
-  font-size: .75rem;
-  line-height: 1.2;
+  font-size: var(--item-support-size);
+  line-height: var(--item-line-height);
   scale: none;
   cursor: pointer;
 }
@@ -139,8 +139,13 @@
 }
 
 .album-date-view__day-number {
-  font-size: .9375rem;
+  font-size: var(--item-title-size);
+  font-weight: var(--item-title-weight);
   font-variant-numeric: tabular-nums;
+}
+
+.album-date-view__day:not([aria-pressed="true"]) .album-date-view__day-number {
+  color: var(--text);
 }
 
 .album-date-view__day[aria-pressed="true"] .album-date-view__day-tile {
@@ -175,10 +180,7 @@
   --album-queue-thumb: clamp(3.75rem, 25vw, 6rem);
   --album-slot-gap: .75rem;
   --album-stage-padding: .75rem;
-  --album-title-size: clamp(1.75rem, 5.5vw, 2.5rem);
   --album-queue-title-height: 1.25rem;
-  --album-queue-name-size: .75rem;
-  --album-queue-owner-size: .65625rem;
   --album-queue-gap: .5rem;
   --album-queue-height: calc(max(3rem, var(--album-queue-thumb) / (var(--album-preview-ratio))) +
     var(--album-queue-title-height) + var(--album-queue-gap));
@@ -195,7 +197,7 @@
 .album-date-view__body[data-has-queue] {
   --album-preview-width: calc(min(100cqw, var(--album-date-width)) - 2 * var(--album-date-gutter));
   --album-cover-height: calc(var(--album-preview-width) / (var(--album-preview-ratio)));
-  --album-header-height: max(3rem, calc(var(--album-title-size) * 1.15 + .25rem + .875rem * 1.35));
+  --album-header-height: max(3rem, calc((var(--item-title-size) + var(--item-support-size)) * var(--item-line-height) + .25rem));
   grid-template-rows: minmax(0, 1fr) var(--album-queue-height);
   max-block-size: calc(var(--album-cover-height) + var(--album-header-height) +
     2 * (var(--album-stage-padding) + var(--album-slot-gap)) + var(--album-frame-padding-block) +
@@ -206,12 +208,7 @@
   align-self: start;
 }
 
-.album-date-view__body > .error-state {
-  gap: .75rem;
-  padding: 1rem;
-}
-
-.album-date-view__body > .error-state > .btn {
+.album-date-view__body > .error-state .error-state__actions > .btn {
   min-block-size: 3rem;
 }
 
@@ -253,7 +250,7 @@
   grid-area: 1 / 1 / 2 / -1;
   margin: 0;
   color: var(--text);
-  font-size: .875rem;
+  font-size: 0.984375rem;
   font-weight: 600;
   line-height: var(--album-queue-title-height);
 }
@@ -373,8 +370,9 @@
 
 .album-date-card__name {
   margin: 0 0 .25rem;
-  font-weight: 700;
-  line-height: 1.15;
+  font-size: var(--item-title-size);
+  font-weight: var(--item-title-weight);
+  line-height: var(--item-line-height);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -382,7 +380,6 @@
 }
 
 .album-date-card--featured .album-date-card__name {
-  font-size: var(--album-title-size);
   letter-spacing: -.025em;
 }
 
@@ -390,8 +387,8 @@
 .album-date-card__byline {
   display: block;
   color: var(--text-muted);
-  font-size: .875rem;
-  line-height: 1.35;
+  font-size: var(--item-support-size);
+  line-height: var(--item-line-height);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -460,7 +457,7 @@
   block-size: 100%;
   padding: .5rem 0.5rem;
   color: var(--text-muted);
-  font-size: .8125rem;
+  font-size: 0.9140625rem;
   text-align: center;
 }
 
@@ -479,7 +476,7 @@
   .album-date-card__cover-placeholder {
     gap: .25rem;
     padding: .25rem 0.25rem;
-    font-size: .6875rem;
+    font-size: 0.7734375rem;
     line-height: 1.1;
   }
 
@@ -545,14 +542,6 @@
   min-inline-size: 0;
 }
 
-.album-date-card--compact .album-date-card__name {
-  font-size: var(--album-queue-name-size);
-}
-
-.album-date-card--compact .album-date-card__owner {
-  font-size: var(--album-queue-owner-size);
-}
-
 .album-date-view__body {
   --album-placeholder-fill: color-mix(in srgb, var(--album-layer-fill), var(--text) 12%);
   --album-placeholder-cover: color-mix(in srgb, var(--album-layer-fill), var(--text) 22%);
@@ -616,14 +605,14 @@
 }
 
 .album-date-card__placeholder-action {
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
+  inline-size: 2.8125rem;
+  block-size: 2.8125rem;
   border-radius: 50%;
 }
 
 .album-date-card--compact .album-date-card__text-placeholder {
   grid-area: 1 / 2;
-  font-size: var(--album-queue-name-size);
+  font-size: var(--item-title-size);
 }
 
 .album-date-view__placeholder-label {
@@ -645,7 +634,6 @@
   .album-date-view__body {
     --album-queue-thumb: 3.75rem;
     --album-slot-gap: .5rem;
-    --album-title-size: 1.25rem;
   }
 
   .album-date-card--featured .album-date-card__name {
@@ -696,7 +684,7 @@
   min-width: 0;
   color: var(--album-cover-foreground, var(--text-muted));
   text-shadow: var(--album-cover-text-shadow, none);
-  font-size: .75rem;
+  font-size: 0.84375rem;
 }
 .album-date-card__media-counts > span { display: inline-flex; align-items: center; gap: .25rem; white-space: nowrap; }
 .album-date-card__media-counts svg { width: .875rem; height: .875rem; }
@@ -724,7 +712,7 @@
   width: 2.25rem;
   height: 2.25rem;
   border-color: var(--album-cover-shadow-color);
-  font-size: .625rem;
+  font-size: 0.703125rem;
 }
 .album-date-card__contributor:focus-visible { outline: none; }
 .album-date-card__contributor:focus-visible .album-date-card__contributor-avatar {
@@ -740,7 +728,7 @@
   border-radius: .375rem;
   background: #f5f5f5;
   color: #222;
-  font-size: .75rem;
+  font-size: 0.84375rem;
   line-height: 1.25;
   overflow-wrap: anywhere;
   pointer-events: none;

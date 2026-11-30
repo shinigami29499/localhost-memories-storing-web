@@ -5,7 +5,7 @@ import { uploadMessage } from "./uploadMessage";
 import { useAuthStore } from "../../store/authStore";
 import { useLocale } from "../../context/LocaleContext";
 
-export function useNotificationBell(navigateToGallery = () => window.location.assign("/album")) {
+export function useNotificationBell(navigateToGallery = () => window.location.assign("/album"), includeUploadActivity = true) {
   const { language, t } = useLocale();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -16,7 +16,7 @@ export function useNotificationBell(navigateToGallery = () => window.location.as
   const albumItems = useAlbumNotificationStore((state) => state.items);
   const markAlbumsRead = useAlbumNotificationStore((state) => state.markRead);
   const notifications = [
-    ...uploadItems.filter((item) => item.userId === userId).map((item) => ({ ...item, kind: "upload" as const })),
+    ...uploadItems.filter((item) => includeUploadActivity && item.userId === userId).map((item) => ({ ...item, kind: "upload" as const })),
     ...albumItems.filter((item) => item.userId === userId).map((item) => ({ ...item, kind: "album" as const })),
   ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const unreadCount = notifications.filter((item) => !item.readAt).length;
@@ -51,12 +51,17 @@ export function useNotificationBell(navigateToGallery = () => window.location.as
       ? notification.images === undefined ? t("Upload batch completed") : (notification.failedFiles ?? 0) || (notification.cancelledFiles ?? 0)
         ? t("Upload batch finished: {failed} failed, {cancelled} cancelled.", { failed: notification.failedFiles ?? 0, cancelled: notification.cancelledFiles ?? 0 })
         : uploadMessage(t, notification.images, notification.videos ?? 0, notification.username ? "\uE0000\uE001" : undefined)
-      : t(notification.created ? "{username} created public album {album}." : "{username} made album {album} public.", { username: "\uE0000\uE001", album: "\uE0001\uE001" });
+      : t(notification.type === "location-request"
+        ? "{username} requested a location for album {album}."
+        : notification.type === "media-added" ? "{username} added media to {album}."
+        : notification.created ? "{username} created album {album}." : "{username} shared album {album}.",
+      { username: "\uE0000\uE001", album: "\uE0001\uE001" });
     return { names, message };
   };
   const markAllRead = () => {
     if (userId) {
-      markUploadsRead(userId); markAlbumsRead(userId);
+      if (includeUploadActivity) markUploadsRead(userId);
+      markAlbumsRead(userId);
     }
   };
   const openNotification = (event: MouseEvent<HTMLAnchorElement>, notification: Notification) => {

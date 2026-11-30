@@ -1,44 +1,106 @@
 .mobile-search-layout { display:flex; flex:1; flex-direction:column; height:100%; min-height:0; }
 .mobile-search-layout > :is(.mobile-users, .place) { flex:1 1 0; height:auto; }
+.mobile-header-search-scope { display: contents; }
+.mobile-shell-header:has(.mobile-header-search) {
+  --mobile-header-search-duration: 220ms;
+  container-type: inline-size;
+}
+.mobile-header-search { position: relative; z-index: 3; display: flex; }
+.mobile-header-search__field.mobile-search-layout {
+  container: header-search / inline-size;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: var(--action-size);
+  overflow: clip;
+  visibility: hidden;
+  pointer-events: none;
+}
+.mobile-header-search__field.mobile-search-layout .mobile-users__search {
+  margin: 0;
+  font-size: .875rem;
+}
+.mobile-header-search[data-expanded] .mobile-header-search__field {
+  inline-size: calc(100cqi - var(--mobile-shell-header-action-inset) - 2 * (var(--action-size) + var(--mobile-shell-header-action-gap)));
+  visibility: visible;
+  pointer-events: auto;
+}
+.mobile-shell-header:has(.mobile-header-search[data-expanded]) .mobile-shell-header__identity {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion="on"] .mobile-shell-header:has(.mobile-header-search) .mobile-shell-header__identity {
+    transition: opacity 100ms ease var(--mobile-header-search-duration);
+  }
+  :root[data-motion="on"] .mobile-shell-header:has(.mobile-header-search[data-expanded]) .mobile-shell-header__identity {
+    transition: none;
+  }
+  :root[data-motion="on"] .mobile-header-search__field {
+    transition: inline-size var(--mobile-header-search-duration) ease-out,
+      visibility 0s linear var(--mobile-header-search-duration);
+  }
+  :root[data-motion="on"] .mobile-header-search[data-expanded] .mobile-header-search__field {
+    transition: inline-size var(--mobile-header-search-duration) ease-out;
+  }
+}
 .mobile-search-layout .mobile-users__search {
   --filter-hover-border: color-mix(in srgb, var(--mobile-surface-raised) 50%, var(--mobile-text));
   --filter-shadow-inset: inset 0 var(--mobile-shadow-long) var(--mobile-shadow-long-color),
-    inset 0 var(--mobile-shadow-short) rgb(255 255 255 / .12),
+    inset 0 var(--mobile-shadow-short) rgb(var(--ui-white-rgb) / .12),
     0 var(--mobile-shadow-short) transparent, 0 var(--mobile-shadow-long) transparent;
   --filter-shadow-raised: inset 0 var(--mobile-shadow-long) transparent,
     inset 0 var(--mobile-shadow-short) transparent, var(--mobile-shadow);
-  display:flex; align-items:center; gap:10px; min-width:0; flex:none;
-  position:relative; z-index:2; margin:.5rem 10px 0; padding:2px 2px 2px 6px;
-  border:1px solid var(--mobile-surface-raised); border-radius:999px;
-  background:var(--mobile-surface-raised); color:var(--mobile-text); box-shadow:var(--filter-shadow-raised);
+  display:flex; align-items:center; gap:.5rem; min-width:0; flex:none;
+  position:relative; z-index:2; margin:.5rem 10px 0;
+  color:var(--mobile-text);
 }
-.mobile-search__input-wrap { position:relative; flex:1; min-width:0; }
-.mobile-search__input-wrap--clear { padding-right:3rem; }
-.mobile-search__input-wrap input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:inherit; font:inherit; }
-.mobile-search__clear { position:absolute; right:0; top:50%; transform:translateY(-50%); display:grid; place-items:center; width:3rem; height:3rem; padding:0; border:0; background:transparent; color:inherit; cursor:pointer; }
+.mobile-search__field {
+  display:flex; align-items:center; gap:10px; flex:1; min-width:0; height:var(--action-size); padding:0 12px;
+  border:1px solid var(--mobile-surface-raised); border-radius:999px;
+  background:var(--mobile-surface-raised); box-shadow:var(--filter-shadow-raised);
+}
+.mobile-search__input-wrap { position:relative; display:grid; align-items:center; flex:1; min-width:0; height:100%; }
+.mobile-search__input-wrap--clear { padding-right:calc((var(--action-size) + var(--action-target-size)) / 2); }
+:root .mobile-search__field .mobile-search__input-wrap > input[type="search"] { grid-area:1 / 1; width:100%; min-width:0; height:100%; min-height:0; padding:0; border:0; outline:0; background:transparent; color:inherit; font:inherit; }
+.mobile-search__clear { position:absolute; inset-inline-end:0; top:50%; transform:translateY(-50%); display:grid; place-items:center; width:var(--action-size); height:var(--action-size); padding:0; border:0; background:transparent; color:inherit; cursor:pointer; }
+.mobile-search__clear::after { content:""; position:absolute; inset:50% auto auto 50%; width:var(--action-target-size); height:var(--action-target-size); translate:-50% -50%; }
 .mobile-search__clear:focus-visible { outline:2px solid var(--focus-ring); outline-offset:-2px; }
+.mobile-header-search__field .mobile-search__field {
+  position: relative;
+  padding-inline: min(12px, calc((100cqi - var(--ui-icon-size)) / 2 - 1px)) 0;
+}
+.mobile-header-search__field .mobile-search__input-wrap--clear {
+  position: static;
+  padding-right: 0;
+  margin-inline-end: calc(var(--action-size) - 1px);
+}
+.mobile-header-search__field .mobile-search__clear { inset-inline-end: -1px; }
+@container header-search (inline-size < 6rem) {
+  .mobile-header-search__field .mobile-search__clear { visibility: hidden; }
+}
 .mobile-search__input-wrap input::placeholder { color:transparent; }
 .mobile-search__input-wrap input::-webkit-search-cancel-button { appearance:none; }
-.mobile-search__placeholder { position:absolute; inset:0; display:flex; align-items:center; overflow:hidden; pointer-events:none; color:var(--mobile-text-muted); white-space:nowrap; }
-.mobile-search-layout .mobile-users__search:has(input:focus) {
+.mobile-search__placeholder { grid-area:1 / 1; display:flex; align-items:center; width:100%; height:100%; overflow:hidden; pointer-events:none; color:var(--mobile-text-muted); white-space:nowrap; }
+.mobile-search__placeholder [data-slot="swapping-text"] { font-variation-settings:normal; }
+.mobile-search-layout .mobile-search__field:has(input:focus) {
   border-color:var(--mobile-text); background:var(--mobile-surface-inset, var(--mobile-surface)); box-shadow:var(--filter-shadow-inset);
 }
-.mobile-search-layout .mobile-users__search > svg { flex:none; }
-.mobile-search-layout .mobile-users__action-slot { position:relative; display:grid; place-items:center; flex:none; width:3rem; height:3rem; }
-:root .mobile-search-layout .mobile-users__search-action.icon-button {
-  width:44px; height:44px; border-radius:50%; background:var(--mobile-text); color:var(--mobile-surface-raised);
-  transition:background-color var(--mobile-action-color-duration, 320ms) ease;
+:root .mobile-header-search:not([data-expanded]) .mobile-search-layout .mobile-search__field {
+  border-color: transparent;
 }
-.mobile-search-layout .mobile-users__search-action .icon-button__icon { position:relative; width:18px; height:18px; }
-.mobile-search__action-icon { position:absolute; inset:0; display:grid; place-items:center; }
+.mobile-search__field > svg, .mobile-search__clear > svg { flex:none; width:var(--ui-icon-size); height:var(--ui-icon-size); }
 @media (hover:hover) and (pointer:fine) {
-  .mobile-search-layout .mobile-users__search:not(:has(input:focus)):hover { border-color:var(--filter-hover-border); }
-  :root .mobile-search-layout .mobile-users__search-action.icon-button:hover { background:color-mix(in srgb, var(--mobile-text), var(--mobile-surface-raised) 18%); }
+  .mobile-search-layout .mobile-search__field:not(:has(input:focus)):hover { border-color:var(--filter-hover-border); }
 }
 @media (prefers-reduced-motion:no-preference) {
-  :root:not([data-motion="off"]) .mobile-search-layout .mobile-users__search {
+  :root:not([data-motion="off"]) .mobile-search-layout .mobile-search__field {
     transition:border-color 180ms ease, background-color 180ms ease, box-shadow 320ms ease;
   }
+  :root[data-motion="on"] .mobile-header-search[data-expanded] .mobile-search-layout .mobile-search__field {
+    transition:border-color 0s linear var(--mobile-header-search-duration), background-color 180ms ease, box-shadow 320ms ease;
+  }
+  :root:not([data-motion="off"]) .mobile-header-search:not([data-expanded]) .mobile-search-layout .mobile-search__field {
+    transition:background-color 180ms ease, box-shadow 320ms ease;
+  }
 }
-@media (prefers-reduced-motion:reduce) { :root .mobile-search-layout .mobile-users__search-action.icon-button { transition:none; } }
-:root[data-motion="off"] .mobile-search-layout .mobile-users__search-action.icon-button { transition:none; }

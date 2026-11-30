@@ -183,10 +183,7 @@ public sealed class UploadsController(
         try
         {
             var username = User.FindFirstValue(Constants.Auth.UsernameClaim) ?? "User";
-            var albumClients = result.IsPublic
-                ? notificationsHub.Clients.All
-                : notificationsHub.Clients.User(result.AlbumOwnerId.ToString());
-            await albumClients.SendAsync("AlbumChanged", new
+            await notificationsHub.Clients.All.SendAsync("AlbumChanged", new
             {
                 albumId = result.AlbumId, albumName = result.AlbumName, ownerId = result.AlbumOwnerId,
                 actorId = ownerId, username, action = "media",
@@ -219,14 +216,13 @@ public sealed class UploadsController(
         {
             try
             {
-                var clients = result.IsPublic
-                    ? notificationsHub.Clients.All
-                    : notificationsHub.Clients.User(result.AlbumOwnerId.ToString());
-                await clients.SendAsync("AlbumChanged", new
+                await notificationsHub.Clients.All.SendAsync("AlbumChanged", new
                 {
                     albumId = result.AlbumId, albumName = result.AlbumName, ownerId = result.AlbumOwnerId,
                     actorId = ownerId, username = User.FindFirstValue(Constants.Auth.UsernameClaim) ?? "User",
                     action = "media",
+                    addedMediaId = result.IsPublic ? result.MediaId : (Guid?)null,
+                    createdAt = result.IsPublic ? DateTime.UtcNow : (DateTime?)null,
                 }, CancellationToken.None);
             }
             catch (Exception exception)

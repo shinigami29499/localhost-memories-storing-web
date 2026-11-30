@@ -17,7 +17,7 @@
   background: var(--mobile-surface-raised, var(--surface-raised));
 }
 
-.ui-startup__panel h1 { margin: 0; font-size: 1.5rem; }
+.ui-startup__panel h1 { margin: 0; font-size: 1.6875rem; }
 .ui-startup__packages {
   max-block-size: min(50dvh, 24rem);
   overflow-y: auto;
@@ -35,11 +35,11 @@
 }
 .ui-startup__packages li > svg,
 .ui-startup__status { color: var(--text-muted); }
-.ui-startup__status { font-size: .875rem; text-align: end; }
+.ui-startup__status { font-size: 0.984375rem; text-align: end; }
 .ui-startup__packages li[data-status="done"] > svg { color: var(--mobile-success, var(--success)); }
 .ui-startup__packages li[data-status="failed"] > svg { color: var(--mobile-danger, var(--danger)); }
 .ui-startup__footer:empty { display: none; }
-.ui-startup__footer button { width: 100%; min-height: 3rem; }
+.ui-startup__footer button { width: 100%; min-height: 3.375rem; }
 
 @media (prefers-reduced-motion: no-preference) {
   .ui-startup__packages li[data-status="downloading"] > svg { animation: ui-startup-spin 1s linear infinite; }

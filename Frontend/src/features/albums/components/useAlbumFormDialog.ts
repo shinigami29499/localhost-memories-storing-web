@@ -15,12 +15,11 @@ export interface AlbumFormDialogProps {
   onDelete?: () => Promise<void | (() => void)>;
 }
 
-/** Create or edit an album: name, visibility, and (when editing) the preview image. */
+/** Create or edit an album: name and (when editing) the preview image. */
 export function useAlbumFormDialog({ album, onSubmit, onClose, onDelete }: AlbumFormDialogProps) {
   const { t, language } = useLocale();
   const editing = Boolean(album);
   const [name, setName] = useState(album?.name ?? "");
-  const [isPublic, setIsPublic] = useState(album?.isPublic ?? false);
   const [previewMediaId, setPreviewMediaId] = useState<string | null>(album?.customPreviewMediaId ?? null);
   const displayedPreviewId = previewMediaId ?? album?.previewMediaId;
   const [isPhotoPickerOpen, setIsPhotoPickerOpen] = useState(false);
@@ -44,7 +43,7 @@ export function useAlbumFormDialog({ album, onSubmit, onClose, onDelete }: Album
     pending.current = true;
     setBusy(true);
     try {
-      const afterClose = await onSubmit({ name: trimmed, isPublic, previewMediaId });
+      const afterClose = await onSubmit({ name: trimmed, previewMediaId });
       onClose();
       afterClose?.();
     } catch (err) {
@@ -70,5 +69,5 @@ export function useAlbumFormDialog({ album, onSubmit, onClose, onDelete }: Album
     }
   };
 
-  return { t, language, editing, name, setName, isPublic, setIsPublic, previewMediaId, setPreviewMediaId, displayedPreviewId, isPhotoPickerOpen, setIsPhotoPickerOpen, busy, confirmingDelete, setConfirmingDelete, closeDialog, registerDraft, retainDrafts, selectedImage, submit, confirmDelete };
+  return { t, language, editing, name, setName, previewMediaId, setPreviewMediaId, displayedPreviewId, isPhotoPickerOpen, setIsPhotoPickerOpen, busy, confirmingDelete, setConfirmingDelete, closeDialog, registerDraft, retainDrafts, selectedImage, submit, confirmDelete };
 }

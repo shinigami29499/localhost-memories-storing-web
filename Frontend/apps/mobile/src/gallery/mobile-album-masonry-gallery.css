@@ -17,11 +17,6 @@
   grid-area: auto !important;
 }
 
-.mobile-album-masonry__tile {
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--mobile-surface-raised), var(--text) 22%);
-}
-
 .mobile-album-masonry__content {
   width: 100%;
   height: 100%;

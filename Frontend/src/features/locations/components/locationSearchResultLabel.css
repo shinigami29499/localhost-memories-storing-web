@@ -1,0 +1,45 @@
+.location-result-label {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.location-result-label__icon {
+  display: grid;
+  flex: 0 0 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--place-icon-bg, var(--surface-hover));
+  color: var(--place-icon-fg, inherit);
+}
+
+.location-result-label__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.location-result-label__icon[data-color="food"] {
+  --place-icon-bg: #ffceac;
+  --place-icon-fg: #572a08;
+}
+
+.location-result-label__icon[data-color="service"] {
+  --place-icon-bg: #cce4ff;
+  --place-icon-fg: #173c62;
+}
+
+.location-result-label__icon[data-color="health"] {
+  --place-icon-bg: #ffd2d4;
+  --place-icon-fg: #641e2a;
+}
+
+.location-result-label__icon[data-color="outdoors"] {
+  --place-icon-bg: #c9ebd0;
+  --place-icon-fg: #224d30;
+}
+
+.location-result-label__icon[data-color="culture"] {
+  --place-icon-bg: #e8dbff;
+  --place-icon-fg: #492963;
+}

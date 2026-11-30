@@ -51,7 +51,7 @@
 .upload-activity-dialog__hint {
   margin: 0 0 16px;
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: 0.984375rem;
   line-height: 1.5;
 }
 
@@ -80,12 +80,12 @@
 
 .upload-activity__range {
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: 0.984375rem;
 }
 
 .upload-activity__total {
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: 0.84375rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -144,7 +144,7 @@
 .upload-activity__error {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.875rem;
+  font-size: 0.984375rem;
   line-height: 1.4;
   white-space: normal;
 }
@@ -162,7 +162,7 @@
   background: transparent;
   color: var(--text-strong);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   cursor: pointer;
 }
 
@@ -181,7 +181,7 @@
   align-items: center;
   gap: 4px;
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: 0.84375rem;
   white-space: nowrap;
 }
 

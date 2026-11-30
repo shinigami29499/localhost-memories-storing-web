@@ -1,7 +1,7 @@
 .community-intro h2 {
   margin: 20px 0;
   color: var(--text-strong);
-  font-size: clamp(2.5rem, 5.4vw, 4.2rem);
+  font-size: clamp(2.8125rem, 6.075vw, 4.725rem);
   line-height: 1.1;
   letter-spacing: -0.055em;
   font-weight: 700;
@@ -62,7 +62,7 @@
   padding: 10px;
   gap: 8px;
   transform: rotate(-10deg);
-  font-size: 0.7rem;
+  font-size: 0.7875rem;
   color: var(--text-muted);
 }
 
@@ -83,7 +83,7 @@
 }
 
 .community-art__card--front > span:last-child {
-  font-size: 0.72rem;
+  font-size: 0.81rem;
   color: var(--text-muted);
 }
 
@@ -95,7 +95,7 @@
   margin-bottom: 6px;
   border-radius: 10px;
   background: var(--accent);
-  font-size: 1.5rem;
+  font-size: 1.6875rem;
 }
 
 .community-art__tag {
@@ -107,7 +107,7 @@
   border-radius: 50px;
   background: var(--surface-raised);
   color: var(--text-strong);
-  font-size: 0.75rem;
+  font-size: 0.84375rem;
   transform: rotate(-5deg);
 }
 

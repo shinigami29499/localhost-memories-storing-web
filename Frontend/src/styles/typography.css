@@ -1,0 +1,11 @@
+:root {
+  --item-title-size: 0.984375rem;
+  --item-title-weight: 700;
+  --item-support-size: 0.7734375rem;
+  --item-line-height: 1.1;
+}
+
+@theme {
+  --text-sm: .984375rem;
+  --text-sm--line-height: calc(1.25 / 0.875);
+}

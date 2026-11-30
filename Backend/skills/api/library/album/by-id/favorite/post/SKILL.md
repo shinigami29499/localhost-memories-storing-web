@@ -7,6 +7,6 @@ description: "Add the caller's favorite to a visible album."
 
 - Access: Requires authentication.
 - Inputs: Guid collectionId.
-- Flow: Adds or restores the caller's soft-deleted album favorite. Repeated requests are safe. Private albums remain hidden from non-owners.
+- Flow: Adds or restores the caller's favorite for any existing album. Repeated requests are safe.
 - Response: 204 No Content.
 - Source: `Backend/Apis/Controllers/CollectionsController.cs` (FavoriteCollectionAsync); `Backend/Infrastructures/Data/ApplicationServices/CollectionService.cs`; `Backend/Infrastructures/Data/Implementations/CollectionRepository.cs`.

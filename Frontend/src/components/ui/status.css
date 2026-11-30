@@ -1,0 +1,53 @@
+.error-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  padding: .5rem;
+  border: 1px solid var(--error-border);
+  border-radius: var(--radius);
+  background: var(--error-subtle);
+  box-shadow: var(--mobile-shadow, var(--shadow-sm));
+  text-align: left;
+}
+
+.error-state__content {
+  display: flex;
+  flex: 1 1 14rem;
+  align-items: center;
+  gap: .25rem;
+  min-width: 0;
+}
+
+.error-state__icon {
+  display: grid;
+  flex: 0 0 1.5rem;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--error-text);
+}
+
+.error-state__message {
+  min-width: 0;
+  margin: 0;
+  color: var(--text-strong);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.error-state__actions {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+
+.error-state__actions .btn {
+  min-block-size: 44px;
+  padding-inline: 1rem;
+  white-space: nowrap;
+}

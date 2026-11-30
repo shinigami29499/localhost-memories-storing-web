@@ -42,7 +42,7 @@ export function AlbumChooserDialog({ albums, onClose, onSelect }: Props) {
                       <span className="album-picker__text">
                         <span className="album-picker__name">{album.name}</span>
                         <span className="album-picker__meta">
-                          {t("{count} media", { count: album.mediaCount })} · {t(album.isPublic ? "Public" : "Private")}
+                          {t("{count} media", { count: album.mediaCount })}
                         </span>
                       </span>
                     </button>

@@ -1,10 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from "react";
-import { NavLink, Outlet, useLocation, useNavigation, useNavigationType, useViewTransitionState } from "react-router-dom";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { matchPath, NavLink, Outlet, useLocation, useNavigation, useNavigationType, useViewTransitionState } from "react-router-dom";
 import { Camera } from "@/components/animate-ui/icons/camera";
 import { Compass } from "@/components/animate-ui/icons/compass";
 import { Activity, ArrowLeft, X } from "lucide-react";
 import { motion } from "motion/react";
-import { SwappingText } from "@animate-ui/react/primitives/texts/swapping";
 import { IconWrapper, useAnimateIconContext, type IconProps } from "@/components/animate-ui/icons/icon";
 import { Menu } from "@/components/animate-ui/icons/menu";
 import { UserRound } from "@/components/animate-ui/icons/user-round";
@@ -13,8 +12,8 @@ import { useLogout } from "@/features/auth/hooks/useLogout";
 import { MobilePresenceRuntime } from "./MobilePresenceRuntime";
 import { UploadRuntime } from "@/features/uploads/components/UploadRuntime";
 import { PageActionBarProvider } from "./layout/MobilePageActionBar";
-import { hasMobileBackHistory, isMobileAlbumDetail, isMobileNotifications, isMobileProfile, MobilePageLink, mobileSection, useMobileBack, useOpenMobilePage } from "./layout/mobilePageNavigation";
-import { MobileMenuActionButton, MobileMenuActionContext, type MenuAction } from "./layout/MobileMenuAction";
+import { hasMobileBackHistory, hidesMobileBottomControls, isMobileAlbumDetail, isMobileNotifications, isMobileProfile, MobilePageLink, mobileSection, useMobileBack, useMobilePageFade, useOpenMobilePage, type MobileAlbumCreateEntry } from "./layout/mobilePageNavigation";
+import { MobileMenuActionButton, MobileMenuActionContext, type DetailMenuAction, type MenuAction } from "./layout/MobileMenuAction";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { Button, IconButton } from "@/components/ui";
 import { ApprovalNotice } from "@/features/users/components/ApprovalNotice";
@@ -22,19 +21,174 @@ import { UserAvatar } from "@/components/common/UserAvatar";
 import { useAuthStore } from "@/store/authStore";
 import { useAnimationStore } from "@/store/animationStore";
 import { MobileNotificationBell } from "./MobileNotificationBell";
+import { useAlbum } from "@/features/albums/hooks/useAlbums";
+import { AlbumLocationPin } from "@/features/albums/components/AlbumLocationPin";
+import { formatMobileAlbumDateTitle, MobileAlbumDateTitleContext } from "./gallery/MobileGalleryLayout";
 
 const MotionActivity = motion.create(Activity);
 const activityPulse = {
   initial: { scaleY: 1 },
   animate: { scaleY: [1, 0.72, 1.08, 1], transition: { duration: 0.44 } },
 };
+const headerTextDuration = 0.25;
+const headerTextEase = [0.4, 0, 0.2, 1] as const;
 
-function MobileHeaderTitleText({ text, visible, motionEnabled }: { text: string; visible: boolean; motionEnabled: boolean }) {
-  return <motion.span className="mobile-page-title" initial={false}
-    animate={{ opacity: visible ? 1 : 0 }}
-    transition={{ duration: motionEnabled ? 0.2 : 0, ease: "easeInOut" }}>
-    {motionEnabled ? <SwappingText text={visible ? text : ""} stagger={0.025} /> : visible && text}
-  </motion.span>;
+function MobileHeaderTitleText({ text, motionEnabled, date }: {
+  text: string; motionEnabled: boolean; date?: string;
+}) {
+  return <span className="mobile-page-title">
+    {motionEnabled ? <HeaderSwappingText text={text} date={date} /> : text}
+  </span>;
+}
+
+type TextSwap = { id: number; from: string[]; to: string[]; widths: { from: number[]; to: number[] } | null; dateDirection: number; stagger: number };
+
+function measureCharacters(element: HTMLElement, characters: string[]) {
+  const probe = document.createElement("span");
+  probe.style.cssText = "position:absolute;visibility:hidden;display:inline-block;white-space:pre;pointer-events:none";
+  const glyphs = characters.map((character) => {
+    const glyph = document.createElement("span");
+    glyph.style.display = "inline-block";
+    glyph.textContent = character;
+    probe.append(glyph);
+    return glyph;
+  });
+  element.append(probe);
+  const widths = glyphs.map((glyph) => glyph.getBoundingClientRect().width);
+  probe.remove();
+  return widths;
+}
+
+function HeaderSwappingText({ text, date }: { text: string; date?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const previousDate = useRef(date);
+  const characters = useMemo(() => Array.from(text), [text]);
+  const [swap, setSwap] = useState<TextSwap>(() => ({ id: 0, from: characters, to: characters, widths: null, dateDirection: 0, stagger: 0.04 }));
+  useLayoutEffect(() => {
+    const stagger = Boolean(date) === Boolean(previousDate.current) ? 0.04 : 0.012;
+    const dateDirection = date && previousDate.current && date !== previousDate.current
+      ? date > previousDate.current ? 1 : -1 : 0;
+    previousDate.current = date;
+    setSwap((current) => {
+      if (current.to.join("") === characters.join("")) return current;
+      const element = ref.current;
+      const from = dateDirection && element ? measureCharacters(element, current.to) : null;
+      const to = dateDirection && element ? measureCharacters(element, characters) : null;
+      return { id: current.id + 1, from: current.to, to: characters, widths: from && to ? { from, to } : null, dateDirection, stagger };
+    });
+  }, [characters, date]);
+
+  const slots = Math.max(swap.from.length, swap.to.length);
+  const changes = Array.from({ length: slots }, (_, index) => (swap.from[index] ?? "") !== (swap.to[index] ?? ""));
+  const swapping = changes.filter(Boolean).length;
+  // Width animations can finish instantly when letters are equally wide, so settle on the full timeline.
+  useEffect(() => {
+    if (swap.id === 0 || swapping === 0) return;
+    const id = swap.id;
+    const timer = window.setTimeout(
+      () => setSwap((current) => current.id === id ? { ...current, from: current.to, widths: null } : current),
+      (swap.dateDirection ? (swapping - 1) * swap.stagger + 0.2
+        : headerTextDuration * (swap.from.length > 0 ? 1.5 : 1)) * 1000 + 60,
+    );
+    return () => window.clearTimeout(timer);
+  }, [swap.id, swap.dateDirection, swap.stagger, swapping]);
+  let order = 0;
+
+  if (!swap.dateDirection || swapping === 0) {
+    const changing = swapping > 0;
+    return <span ref={ref} data-slot="swapping-text" style={{ display: "inline-block", whiteSpace: "pre" }}>
+      <span aria-hidden="true" style={{ display: "inline-grid", overflow: "hidden" }}>
+        {changing && swap.from.length > 0 && <motion.span key={`out-${swap.id}`} data-slot="swapping-text-out"
+          style={{ gridArea: "1 / 1" }} initial={{ opacity: 1 }} animate={{ opacity: 0 }}
+          transition={{ duration: headerTextDuration, ease: headerTextEase }}>{swap.from.join("")}</motion.span>}
+        <motion.span key={`in-${swap.id}`} data-slot={changing ? "swapping-text-in" : undefined}
+          data-header-title-character={changing ? "" : undefined} style={{ gridArea: "1 / 1" }}
+          initial={changing ? { opacity: 0 } : false} animate={{ opacity: 1 }}
+          transition={{ duration: headerTextDuration, delay: swap.from.length > 0 ? headerTextDuration / 2 : 0, ease: headerTextEase }}>{swap.to.join("")}</motion.span>
+      </span>
+      <span className="sr-only">{text}</span>
+    </span>;
+  }
+
+  // Date changes keep the existing per-character rolling and width transitions.
+  return <span ref={ref} data-slot="swapping-text" style={{ display: "inline-block", whiteSpace: "pre" }}>
+    <span aria-hidden="true" style={{ display: "inline-flex" }}>
+      {Array.from({ length: slots }, (_, index) => {
+        const from = swap.from[index] ?? "";
+        const to = swap.to[index] ?? "";
+        if (swap.id === 0 || !changes[index]) {
+          return to ? <span key={`${swap.id}-${index}`} style={{ display: "inline-block" }}>{to}</span> : null;
+        }
+        const timing = { duration: 0.2, ease: [0.4, 0, 0.2, 1] as const, delay: order++ * swap.stagger };
+        const widths = swap.widths;
+        if (swap.dateDirection && /^\d$/.test(from) && /^\d$/.test(to)) {
+          const direction = swap.dateDirection;
+          return <span key={`${swap.id}-${index}`} data-date-roller=""
+            style={{ position: "relative", display: "inline-block", overflow: "hidden", verticalAlign: "bottom" }}>
+            <span style={{ visibility: "hidden" }}>{to}</span>
+            <motion.span aria-hidden="true" style={{ position: "absolute", inset: 0 }}
+              initial={{ y: "0%" }} animate={{ y: `${-direction * 100}%` }} transition={timing}>{from}</motion.span>
+            <motion.span aria-hidden="true" style={{ position: "absolute", inset: 0 }}
+              initial={{ y: `${direction * 100}%` }} animate={{ y: "0%" }}
+              transition={timing}>{to}</motion.span>
+          </span>;
+        }
+        return <motion.span key={`${swap.id}-${index}`} data-slot="swapping-text-slot"
+          style={{ position: "relative", display: "inline-block", overflow: "hidden" }}
+          initial={widths ? { width: widths.from[index] ?? 0 } : false}
+          animate={widths ? { width: widths.to[index] ?? 0 } : { opacity: 1 }}
+          transition={timing}>
+          {from && <motion.span data-slot="swapping-text-out" style={{ position: "absolute", left: 0, top: 0 }}
+            initial={{ y: 0, opacity: 1, filter: "blur(0px)" }}
+            animate={{ y: "-0.5em", opacity: 0, filter: "blur(2px)" }} transition={timing}>{from}</motion.span>}
+          {to && <motion.span data-slot="swapping-text-in" data-header-title-character=""
+            style={{ position: widths ? "absolute" : "relative", left: 0, top: 0, display: "inline-block" }}
+            initial={{ y: "0.5em", opacity: 0, filter: "blur(2px)" }}
+            animate={{ y: 0, opacity: 1, filter: "blur(0px)" }} transition={timing}>{to}</motion.span>}
+          {widths && <span style={{ visibility: "hidden" }}>{to || "\u00a0"}</span>}
+        </motion.span>;
+      })}
+    </span>
+    <span className="sr-only">{text}</span>
+  </span>;
+}
+
+type HeaderSupport = { text: string; showLocation: boolean };
+
+function MobileHeaderSupport({ text, showLocation, motionEnabled }: HeaderSupport & { motionEnabled: boolean }) {
+  const support: HeaderSupport = { text, showLocation };
+  const key = JSON.stringify(support);
+  const [swap, setSwap] = useState(() => ({ id: 0, from: support, to: support, key, changing: false }));
+  useLayoutEffect(() => {
+    setSwap((current) => current.key === key
+      ? !motionEnabled && current.changing ? { ...current, changing: false } : current
+      : {
+      id: current.id + 1, from: current.to, to: { text, showLocation }, key,
+      changing: motionEnabled,
+    });
+  }, [key, text, showLocation, motionEnabled]);
+  useEffect(() => {
+    if (!swap.changing) return;
+    const timer = window.setTimeout(() => setSwap((current) =>
+      current.id === swap.id ? { ...current, changing: false } : current), headerTextDuration * 1500 + 60);
+    return () => window.clearTimeout(timer);
+  }, [swap.id, swap.changing]);
+  const changing = motionEnabled && swap.changing;
+  const content = (value: HeaderSupport) => {
+    return <span className="mobile-shell-header__support-content">
+      <span>{value.showLocation && <AlbumLocationPin />}{value.text}</span>
+    </span>;
+  };
+  return <span className={`mobile-shell-header__album-support${showLocation ? " mobile-album-detail__byline" : ""}`}>
+      <span className="mobile-shell-header__support-clip">
+        {changing && <motion.span key={`out-${swap.id}`} data-slot="support-text-out" aria-hidden="true"
+          style={{ gridArea: "1 / 1" }} initial={{ opacity: 1 }} animate={{ opacity: 0 }}
+          transition={{ duration: headerTextDuration, ease: headerTextEase }}>{content(swap.from)}</motion.span>}
+        <motion.span key={`in-${swap.id}`} data-slot={changing ? "support-text-in" : undefined}
+          style={{ gridArea: "1 / 1" }} initial={changing ? { opacity: 0 } : false} animate={{ opacity: 1 }}
+          transition={{ duration: headerTextDuration, delay: changing ? headerTextDuration / 2 : 0, ease: headerTextEase }}>{content(swap.to)}</motion.span>
+      </span>
+  </span>;
 }
 
 function ActivityPulse({ size, ...props }: IconProps<"default">) {
@@ -78,15 +232,7 @@ function titleForPath(pathname: string) {
   const section = mobileSection(pathname);
   return section === "gallery" ? "Album" : section === "location" ? "Place"
     : section === "users" ? "User" : pathname.startsWith("/setting") ? "Settings"
-      : pathname.startsWith("/profile") ? "User profile" : pathname.startsWith("/upload") ? "Upload" : "Home";
-}
-
-function notificationIrisBounds(trigger: HTMLButtonElement) {
-  const bounds = trigger.getBoundingClientRect();
-  const x = bounds.left + bounds.width / 2;
-  const y = bounds.top + bounds.height / 2;
-  const radius = Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)));
-  return { x, y, radius };
+      : pathname.startsWith("/profile") ? "User profile" : "Home";
 }
 
 function nearestMenuItem(centers: number[], x: number) {
@@ -96,7 +242,7 @@ function nearestMenuItem(centers: number[], x: number) {
 }
 
 export function AuthenticatedLayout() {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const location = useLocation();
   const navigation = useNavigation();
   const navigationType = useNavigationType();
@@ -105,71 +251,86 @@ export function AuthenticatedLayout() {
   const isHome = headerPath === "/";
   const headerSection = mobileSection(headerPath);
   const headerAlbumDetail = isMobileAlbumDetail(headerPath);
-  const albumDates = headerPath === "/album" && new URLSearchParams(location.search).has("date");
+  const albumDateSourceKey = location.state?.albumDateSource?.key;
+  const detailAlbum = useAlbum(headerAlbumDetail ? matchPath("/album/:albumId", headerPath)?.params.albumId : undefined);
+  const albumDates = /^\/album\/?$/.test(headerPath) && new URLSearchParams(location.search).has("date");
+  const albumCreateEntry = location.state?.mobileAlbumCreate as MobileAlbumCreateEntry | undefined;
+  const albumListKey = albumCreateEntry?.listLocationKey ?? location.key;
+  const [albumDateTitle, setAlbumDateTitle] = useState<{ key: string; title: string; date: string }>();
+  const [detailMenuAction, setDetailMenuAction] = useState<DetailMenuAction | null>(null);
+  const [closingAlbum, setClosingAlbum] = useState<{ detailKey?: string; title: string; date: string; galleryFilter?: boolean }>();
+  const returningToAlbumDate = headerAlbumDetail && closingAlbum?.detailKey === location.key;
+  useLayoutEffect(() => {
+    if (headerAlbumDetail) return;
+    setClosingAlbum((current) => current?.detailKey ? { ...current, detailKey: undefined } : current);
+  }, [headerAlbumDetail]);
+  const fallbackDateHeader = albumDates && closingAlbum?.date === new URLSearchParams(location.search).get("date")
+    ? closingAlbum : undefined;
+  const dateHeader = albumDates && albumDateTitle?.key === albumListKey ? albumDateTitle
+    : returningToAlbumDate ? closingAlbum : fallbackDateHeader;
+  const albumReturn = returningToAlbumDate
+    || (albumDates && Boolean(closingAlbum) && (albumDateTitle?.key === albumListKey || Boolean(fallbackDateHeader)));
+  const headerAlbum = headerAlbumDetail && !returningToAlbumDate && detailAlbum.isSuccess ? detailAlbum.data : undefined;
+  useEffect(() => {
+    if (!headerAlbumDetail) return;
+    const startReturn = (event: Event) => {
+      if (albumDateTitle && albumDateTitle.key === albumDateSourceKey) {
+        setClosingAlbum({ title: albumDateTitle.title, date: albumDateTitle.date, detailKey: location.key,
+          galleryFilter: detailMenuAction?.hidden === false });
+      } else if (event instanceof CustomEvent && typeof event.detail?.date === "string") {
+        const date = event.detail.date;
+        setClosingAlbum({ detailKey: location.key, date, title: formatMobileAlbumDateTitle(new Date(`${date}T00:00:00`), language) });
+      }
+    };
+    window.addEventListener("mobile-album-closing", startReturn);
+    return () => window.removeEventListener("mobile-album-closing", startReturn);
+  }, [albumDateSourceKey, albumDateTitle, detailMenuAction, headerAlbumDetail, language, location.key]);
+  useEffect(() => {
+    if (!closingAlbum || returningToAlbumDate) return;
+    if (!albumReturn) {
+      setClosingAlbum(undefined);
+      return;
+    }
+    const timer = window.setTimeout(() => setClosingAlbum(undefined), 750);
+    return () => window.clearTimeout(timer);
+  }, [albumReturn, closingAlbum, returningToAlbumDate]);
   const hasBack = headerAlbumDetail || albumDates || (!isHome && !headerSection);
   const notificationsPage = isMobileNotifications(location.pathname);
   const user = useAuthStore((state) => state.user);
-  const role = user?.role.toLowerCase() ?? "";
-  const roleLabel = role === "superadmin" ? "Super admin" : role.charAt(0).toUpperCase() + role.slice(1);
-  const section = mobileSection(location.pathname);
   const albumDetail = isMobileAlbumDetail(location.pathname);
-  const hasCommittedBack = albumDetail || albumDates || (location.pathname !== "/" && !section);
   const profilePage = isMobileProfile(location.pathname);
   const expandedMenuAction = albumDetail || profilePage;
+  const hideBottomControls = hidesMobileBottomControls(headerPath);
+  const hideMenuBar = hideBottomControls || expandedMenuAction || albumDates;
   const openPage = useOpenMobilePage();
   const goBack = useMobileBack();
   const logout = useLogout();
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const motionEnabled = useAnimationStore((state) => state.enabled) && !reducedMotion;
-  const notificationsTransition = useViewTransitionState("/notifications");
-  const [iris, setIris] = useState<{ sourceKey: string; x: number; y: number; radius: number; title: string; fromHome: boolean; fromBack: boolean }>();
-  const [revealIrisTitle, setRevealIrisTitle] = useState(false);
+  const albumTransition = useViewTransitionState("/album/:albumId");
+  const albumListTransition = useViewTransitionState("/album");
+  const pageFade = useMobilePageFade();
+  // React Router remembers transitions by pathname, so switching album dates can replay one.
+  const skipAlbumSnapshot = albumListTransition && !albumTransition && !pageFade;
+  const headerMotionEnabled = motionEnabled && !pageFade;
+  const previousAlbumDates = useRef(albumDates);
+  const [expandedFromAlbumDates, setExpandedFromAlbumDates] = useState(false);
+  useLayoutEffect(() => {
+    if (albumDetail) setExpandedFromAlbumDates(Boolean(albumDateSourceKey));
+    else if (expandedMenuAction && previousAlbumDates.current) setExpandedFromAlbumDates(true);
+    else if (!expandedMenuAction && !albumDates) setExpandedFromAlbumDates(false);
+    previousAlbumDates.current = albumDates;
+  }, [albumDates, albumDateSourceKey, albumDetail, expandedMenuAction]);
   const notificationTrigger = useRef<HTMLButtonElement>(null);
-  const enteredNotifications = useRef(false);
-  const activeIris = motionEnabled && notificationsTransition ? iris : undefined;
-  const closingIris = motionEnabled && notificationsTransition && enteredNotifications.current && !notificationsPage;
-  useLayoutEffect(() => {
-    if (!notificationsTransition) enteredNotifications.current = notificationsPage;
-    else if (notificationsPage) enteredNotifications.current = true;
-  }, [notificationsPage, notificationsTransition]);
-  useLayoutEffect(() => {
-    const bell = notificationTrigger.current;
-    const bounds = closingIris && bell ? notificationIrisBounds(bell) : activeIris;
-    if (!bounds) return;
-    const style = document.documentElement.style;
-    style.setProperty("--notification-iris-x", `${bounds.x}px`);
-    style.setProperty("--notification-iris-y", `${bounds.y}px`);
-    style.setProperty("--notification-iris-radius", `${bounds.radius}px`);
-    return () => {
-      style.removeProperty("--notification-iris-x");
-      style.removeProperty("--notification-iris-y");
-      style.removeProperty("--notification-iris-radius");
-    };
-  }, [activeIris, closingIris]);
-  useEffect(() => {
-    if (iris && iris.sourceKey !== location.key && !notificationsTransition) setIris(undefined);
-  }, [iris, location.key, notificationsTransition]);
-  useEffect(() => {
-    if (!activeIris || !notificationsPage) return;
-    const timer = window.setTimeout(() => setRevealIrisTitle(true), 280);
-    return () => window.clearTimeout(timer);
-  }, [activeIris, notificationsPage]);
-  const openNotifications = (event: MouseEvent<HTMLButtonElement>) => {
-    const animate = motionEnabled && typeof document.startViewTransition === "function";
-    if (animate) {
-      setRevealIrisTitle(false);
-      setIris({ sourceKey: location.key, ...notificationIrisBounds(event.currentTarget), title: t(titleForPath(location.pathname)),
-        fromHome: location.pathname === "/", fromBack: hasCommittedBack });
-    }
-    openPage("/notifications", undefined, { viewTransition: animate });
-  };
   const animateMenu = useAnimationStore((state) => state.iconsEnabled) && motionEnabled;
   const headerTitle = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
   const [menuPreview, setMenuPreview] = useState<MenuPreview>();
   const [menuAction, setMenuAction] = useState<MenuAction | null>(null);
   const menuActionButton = useRef<HTMLButtonElement>(null);
-  const menuActionContext = useMemo(() => ({ buttonRef: menuActionButton, setAction: setMenuAction }), []);
+  const menuActionContext = useMemo(() => ({
+    buttonRef: menuActionButton, setAction: setMenuAction, setDetailAction: setDetailMenuAction,
+  }), []);
   const menuDrag = useRef<MenuDrag | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -182,7 +343,18 @@ export function AuthenticatedLayout() {
     }
     wasInNotifications.current = notificationsPage;
   }, [navigationType, notificationsPage]);
-  useEffect(() => { if (open && !dialog.current?.open) dialog.current?.showModal(); }, [open]);
+  useEffect(() => {
+    const sheet = dialog.current;
+    if (!open || !sheet || sheet.open) return;
+    sheet.removeAttribute("data-navigating");
+    sheet.showModal();
+  }, [open]);
+  const closeMoreForNavigation = () => {
+    const sheet = dialog.current;
+    if (!sheet) return;
+    sheet.setAttribute("data-navigating", "");
+    sheet.close();
+  };
   useEffect(() => { if (dialog.current?.open) dialog.current.close(); }, [location.key]);
   useLayoutEffect(() => {
     menuDrag.current = null;
@@ -190,13 +362,31 @@ export function AuthenticatedLayout() {
   }, [location.key]);
   useEffect(() => {
     const viewport = window.visualViewport;
-    let baseline = viewport?.height ?? window.innerHeight;
+    const root = document.documentElement;
+    const viewportHeight = () => viewport ? viewport.height * viewport.scale : window.innerHeight;
+    let baseline = viewportHeight();
+    let layoutHeight = window.innerHeight;
+    let layoutWidth = window.innerWidth;
     const update = () => {
       const active = document.activeElement;
       const editing = active instanceof HTMLElement && active.matches('input:not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"]');
-      const height = viewport?.height ?? window.innerHeight;
-      if (!editing) baseline = height;
-      document.documentElement.classList.toggle("mobile-keyboard-open", editing && baseline - height > 150);
+      const height = viewportHeight();
+      if (!editing || window.innerWidth !== layoutWidth || height >= baseline) {
+        baseline = height;
+        layoutHeight = window.innerHeight;
+        layoutWidth = window.innerWidth;
+      }
+      const keyboardOpen = editing && baseline - height > 150;
+      root.classList.toggle("mobile-keyboard-open", keyboardOpen);
+      if (keyboardOpen) {
+        // Android WebView can shrink the layout viewport, not only the visual viewport.
+        const layoutLoss = Math.max(0, layoutHeight - window.innerHeight);
+        root.style.setProperty("--mobile-keyboard-layout-loss", `${layoutLoss}px`);
+        root.style.setProperty("--mobile-keyboard-visual-loss", `${Math.max(0, baseline - height - layoutLoss)}px`);
+      } else {
+        root.style.removeProperty("--mobile-keyboard-layout-loss");
+        root.style.removeProperty("--mobile-keyboard-visual-loss");
+      }
     };
     let focusTimer: number | undefined;
     const onFocus = () => {
@@ -213,7 +403,9 @@ export function AuthenticatedLayout() {
       viewport?.removeEventListener("resize", update);
       document.removeEventListener("focusin", onFocus);
       document.removeEventListener("focusout", onFocus);
-      document.documentElement.classList.remove("mobile-keyboard-open");
+      root.classList.remove("mobile-keyboard-open");
+      root.style.removeProperty("--mobile-keyboard-layout-loss");
+      root.style.removeProperty("--mobile-keyboard-visual-loss");
     };
   }, []);
   const activeMenuItem = menuItemForPath(location.pathname);
@@ -247,7 +439,7 @@ export function AuthenticatedLayout() {
   const clearMenuDrag = (event: PointerEvent<HTMLElement>) => {
     if (menuDrag.current?.pointerId !== event.pointerId) return;
     menuDrag.current = null;
-    setMenuPreview(activeMenuItem ? { id: activeMenuItem } : undefined);
+    setMenuPreview(undefined);
   };
 
   const moveMenuDrag = (event: PointerEvent<HTMLElement>) => {
@@ -301,53 +493,54 @@ export function AuthenticatedLayout() {
     openPage(destination.to);
   };
 
-  const irisTitle = notificationsPage && !revealIrisTitle ? activeIris : undefined;
-  const showHomeIdentity = irisTitle?.fromHome ?? isHome;
-  const showBack = irisTitle?.fromBack ?? hasBack;
-  const titleText = irisTitle?.title ?? t(titleForPath(headerPath));
-  return <div className="app-shell mobile-shell" data-expanded-menu-action={expandedMenuAction || undefined}
+  const titleText = headerAlbum?.name
+    ?? (returningToAlbumDate || albumDates ? dateHeader?.title : undefined)
+    ?? t(titleForPath(headerPath));
+  const supportText = headerAlbum ? t("Hanoi, Vietnam") : user?.username ?? "";
+  return <MobileAlbumDateTitleContext.Provider value={setAlbumDateTitle}><div className="app-shell mobile-shell" data-expanded-menu-action={expandedMenuAction || undefined}
     data-album-dates={albumDates || undefined}
     data-album-detail={albumDetail || undefined}
-    data-notifications={notificationsPage || undefined} data-notification-handoff={notificationsTransition || undefined}
-    data-notification-iris={closingIris ? "closing" : activeIris ? "opening" : undefined}>
+    data-album-return={albumReturn || undefined}
+    data-album-gallery-return={albumReturn && closingAlbum?.galleryFilter || undefined}
+    data-album-date-expanded={(albumDetail ? Boolean(albumDateSourceKey) : expandedFromAlbumDates && (albumDates || profilePage)) || undefined}
+    data-album-handoff={albumTransition && !pageFade || undefined}
+    data-skip-album-snapshot={skipAlbumSnapshot || undefined}
+    data-page-fade={pageFade}
+    data-notifications={notificationsPage || undefined}>
     <a className="skip-link" href="#main-content">{t("Skip to content")}</a>
-    <MobilePresenceRuntime /><UploadRuntime />
+    <MobilePresenceRuntime /><UploadRuntime notifyOnStored={false} />
     <div className="app-shell__main">
       {!notificationsPage && <ApprovalNotice />}
-      <header className="mobile-header mobile-shell-header" data-home={isHome} data-back={showBack}
+      <header className="mobile-header mobile-shell-header" data-home={isHome} data-back={hasBack}
         data-album-detail={headerAlbumDetail || undefined}>
         <div className="mobile-shell-header__identity">
           <div className="mobile-shell-header__title-position">
             <div className="mobile-shell-header__leading">
-              {user && <UserAvatar user={user} className="mobile-shell-header__avatar user-avatar--bordered" />}
+              {user && <UserAvatar user={user} className="mobile-shell-header__avatar" />}
               <IconButton className="mobile-flat-icon-button mobile-header-back mobile-shell-header__back"
-                aria-label={t("Back")} disabled={!hasMobileBackHistory() && !albumDates} inert={!showBack}
+                aria-label={t("Back")} disabled={!hasMobileBackHistory() && !albumDates && !headerAlbumDetail} inert={!hasBack}
                 onClick={() => albumDates && !hasMobileBackHistory() ? openPage("/album") : goBack()}>
                 <ArrowLeft />
               </IconButton>
             </div>
-            <div className="mobile-shell-header__labels" data-home-identity={showHomeIdentity || undefined}>
-              <span ref={headerTitle} role={isHome || headerAlbumDetail ? undefined : "heading"} aria-level={isHome || headerAlbumDetail ? undefined : 1}
+            <div className="mobile-shell-header__labels">
+              <span ref={headerTitle} role={headerAlbumDetail && !headerAlbum ? undefined : "heading"} aria-level={headerAlbumDetail && !headerAlbum ? undefined : 1}
+                id={headerAlbum ? "mobile-album-title" : undefined}
                 aria-label={notificationsPage ? t("Notifications") : undefined}
-                aria-hidden={isHome || undefined}
                 tabIndex={notificationsPage ? -1 : undefined}
-                className="mobile-header__title">
-                <MobileHeaderTitleText text={titleText} visible={!showHomeIdentity} motionEnabled={motionEnabled} />
+                className={`mobile-header__title${headerAlbum ? " mobile-album-detail__title" : ""}`}>
+                <MobileHeaderTitleText text={titleText} motionEnabled={headerMotionEnabled}
+                  date={returningToAlbumDate || albumDates ? dateHeader?.date : undefined} />
+                {albumDates && <span id="mobile-album-date-title" />}
               </span>
-              {user && <span className="mobile-shell-header__username">{user.username}</span>}
-              {roleLabel && <>
-                {!showHomeIdentity && <span className="mobile-shell-header__dot" aria-hidden="true">·</span>}
-                <motion.span className="mobile-shell-header__role" layout={motionEnabled ? "position" : false}
-                  transition={{ layout: { duration: 0.2, ease: "easeInOut" } }}>
-                  {t(roleLabel)}
-                </motion.span>
-              </>}
+              <MobileHeaderSupport text={supportText} showLocation={Boolean(headerAlbum)} motionEnabled={headerMotionEnabled} />
             </div>
           </div>
         </div>
         <div id="page-header-actions" />
         <div className="mobile-shell-header__actions">
-          {!notificationsPage && <MobileNotificationBell ref={notificationTrigger} onOpen={openNotifications} />}
+          <span id="mobile-header-search-action" />
+          {!notificationsPage && <MobileNotificationBell ref={notificationTrigger} />}
           <IconButton ref={trigger} className="mobile-flat-icon-button" aria-label={t("More")}
             aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
             <Menu animate={animateMenu && open} aria-hidden="true" />
@@ -362,9 +555,9 @@ export function AuthenticatedLayout() {
         </div>
       </div>}
     </div>
-    {!notificationsPage && <div className="mobile-bottom-slot">
+    {!notificationsPage && <div className="mobile-bottom-slot" data-controls-hidden={hideBottomControls || undefined}>
     <nav className="mobile-menu-bar" aria-label={t("Main navigation")} data-item={highlightedMenuItem}
-      inert={expandedMenuAction || albumDates || undefined} aria-hidden={expandedMenuAction || albumDates || undefined}
+      inert={hideMenuBar || undefined} aria-hidden={hideMenuBar || undefined}
       data-dragging={menuPreview?.dragging ? "" : undefined}
       onPointerDown={startMenuDrag} onPointerMove={moveMenuDrag} onPointerUp={endMenuDrag} onPointerCancel={clearMenuDrag}
       onPointerLeave={(event) => {
@@ -381,9 +574,13 @@ export function AuthenticatedLayout() {
         </MobilePageLink>
       ))}
     </nav>
-    {!albumDetail && <MobileMenuActionButton ref={menuActionButton} label={profilePage ? t("Save avatar") : menuAction?.label ?? t("Add")}
-      onClick={menuAction?.onClick} busy={menuAction?.busy} albumPosition={menuAction?.albumPosition}
-      expanded={expandedMenuAction} textOnly={profilePage} />}
+    {(!albumDetail || albumDateSourceKey) && <MobileMenuActionButton ref={menuActionButton}
+      label={profilePage ? t("Save avatar") : (albumDetail && !albumReturn ? detailMenuAction?.label : menuAction?.label) ?? t("Add")}
+      onClick={albumDetail ? detailMenuAction?.onClick : menuAction?.onClick}
+      busy={albumDetail ? detailMenuAction?.busy : menuAction?.busy} albumPosition={menuAction?.albumPosition}
+      icon={albumDetail && !albumReturn ? detailMenuAction?.icon : menuAction?.icon}
+      expanded={!albumDetail && expandedMenuAction} textOnly={profilePage}
+      inert={hideBottomControls || (albumDetail && (!detailMenuAction || detailMenuAction.hidden || albumReturn)) || undefined} />}
     </div>}
     <dialog ref={dialog} className="mobile-more" aria-label={t("More")} closedby="any"
       onClick={(event) => {
@@ -395,14 +592,13 @@ export function AuthenticatedLayout() {
       }}
       onClose={() => { setOpen(false); trigger.current?.focus(); }}>
       <nav aria-label={t("More")}>
-        <NavLink to="/profile" onClick={(event) => openPage("/profile", event, { beforeNavigate: () => dialog.current?.close() })}>{t("User profile")}</NavLink>
-        <NavLink to="/upload" onClick={(event) => openPage("/upload", event, { beforeNavigate: () => dialog.current?.close() })}>{t("Upload")}</NavLink>
-        <NavLink to="/setting" onClick={(event) => openPage("/setting", event, { beforeNavigate: () => dialog.current?.close() })}>{t("Settings")}</NavLink>
+        <NavLink to="/profile" onClick={(event) => openPage("/profile", event, { beforeNavigate: closeMoreForNavigation })}>{t("User profile")}</NavLink>
+        <NavLink to="/setting" onClick={(event) => openPage("/setting", event, { beforeNavigate: closeMoreForNavigation })}>{t("Settings")}</NavLink>
       </nav>
       <Button variant="danger" className="mobile-more__logout" type="button" onClick={() => { dialog.current?.close(); void logout(); }}>
         <X size={20} aria-hidden="true" />
         {t("Log out")}
       </Button>
     </dialog>
-  </div>;
+  </div></MobileAlbumDateTitleContext.Provider>;
 }

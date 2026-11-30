@@ -111,8 +111,21 @@ export function useUsersPage(forceMobile = false) {
     onSuccess: refreshUsers,
   });
 
+  const searchTerm = appliedSearch.trim().toLowerCase();
+  const searchFilters = [
+    { field: "role", value: "superadmin", labels: ["superadmin", "super admin", t("Super admin"), t("SuperAdmin")] },
+    { field: "role", value: "admin", labels: ["admin", t("Admin"), t("admin")] },
+    { field: "role", value: "user", labels: ["user", t("User"), t("user")] },
+    { field: "status", value: "active", labels: ["active", t("Active")] },
+    { field: "status", value: "disabled", labels: ["disabled", "paused", "blocked", t("Disabled"), t("Paused"), t("Blocked")] },
+    { field: "status", value: "pending_approval", labels: ["pending", "pending approval", "pending_approval", t("Pending"), t("Pending approval")] },
+    { field: "status", value: "rejected", labels: ["rejected", t("Rejected")] },
+  ] as const;
+  const searchFilter = searchTerm
+    ? searchFilters.find(({ labels }) => labels.some((label) => label.toLowerCase() === searchTerm))
+    : undefined;
   const matchedUsers = useList
-    ? (searchUsers.data ?? []).filter((user) => (forceMobile || (filter === "blocked" ? user.status === "disabled" : filter === "pending_approval" ? user.status === "pending_approval" : user.status !== "disabled")) && user.username.toLowerCase().includes(appliedSearch.trim().toLowerCase()) && (!hasFilters || ((forceMobile ? roles.length === 0 || roles.includes(user.role.toLowerCase()) : !role || user.role.toLowerCase() === role) && (!forceMobile || statuses.length === 0 || statuses.includes(user.status)) && inDateRange(user.createdAt, joinedFrom, joinedTo))))
+    ? (searchUsers.data ?? []).filter((user) => (forceMobile || (filter === "blocked" ? user.status === "disabled" : filter === "pending_approval" ? user.status === "pending_approval" : user.status !== "disabled")) && (searchFilter ? user[searchFilter.field].toLowerCase() === searchFilter.value : user.username.toLowerCase().includes(searchTerm)) && (!hasFilters || ((forceMobile ? roles.length === 0 || roles.includes(user.role.toLowerCase()) : !role || user.role.toLowerCase() === role) && (!forceMobile || statuses.length === 0 || statuses.includes(user.status)) && inDateRange(user.createdAt, joinedFrom, joinedTo))))
     : users.data?.pages.flatMap((page) => page.items) ?? [];
   const usersWithPresence = matchedUsers.map((user) => {
     const liveLastSeen = presenceByUser[user.id]?.lastSeenAt;

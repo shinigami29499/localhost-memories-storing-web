@@ -1,11 +1,10 @@
-import { addMonths, clamp, eachMonthOfInterval, eachYearOfInterval, format, isSameMonth, parseISO, startOfDay, startOfMonth } from "date-fns";
+import { addMonths, clamp, format, isSameMonth, startOfDay, startOfMonth } from "date-fns";
 import { vi } from "date-fns/locale";
 import { motion } from "motion/react";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { labelDayButton } from "react-day-picker";
 import { Button } from "@/components/ui/Button";
 import { Calendar } from "@/components/ui/calendar";
-import { SelectField } from "@/components/ui/SelectField";
 import { SheetHandle } from "@/components/ui/SheetHandle";
 import { useLocale } from "@/context/LocaleContext";
 import type { useInfiniteAlbums } from "../hooks/useAlbums";
@@ -100,7 +99,7 @@ export function AlbumDateSheet({ today, selectedDate, albumDateCounts, history, 
         </header>
         <div ref={scrollBody} className="album-date-sheet__body" aria-busy={pending}>
           <AlbumSheetCalendar today={today} selectedDate={selectedDate} albumDateCounts={albumDateCounts}
-            dialog={dialog} interval={interval} draft={draft} onDraftChange={setDraft} />
+            interval={interval} draft={draft} onDraftChange={setDraft} />
           {failed && (
             <div className="album-date-sheet__status">
               <p>{t("Could not load albums.")}</p>
@@ -123,36 +122,15 @@ export function AlbumDateSheet({ today, selectedDate, albumDateCounts, history, 
   );
 }
 
-function AlbumSheetCalendar({ today, selectedDate, albumDateCounts, dialog, interval, draft, onDraftChange }: CalendarProps & {
-  dialog: React.RefObject<HTMLDialogElement | null>;
+function AlbumSheetCalendar({ today, selectedDate, albumDateCounts, interval, draft, onDraftChange }: CalendarProps & {
   interval: { start: Date; end: Date };
   draft: Date;
   onDraftChange: (date: Date) => void;
 }) {
   const { t, language } = useLocale();
-  const { yearsWithAlbums, monthsWithAlbums } = useMemo(() => {
-    const dates = Array.from(albumDateCounts.keys());
-    return {
-      yearsWithAlbums: new Set(dates.map((date) => date.slice(0, 4))),
-      monthsWithAlbums: new Set(dates.map((date) => date.slice(0, 7))),
-    };
-  }, [albumDateCounts]);
   const [viewMonth, setViewMonth] = useState(() => startOfMonth(selectedDate));
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const month = clamp(viewMonth, interval);
-  const year = month.getFullYear();
-  const monthLabel = new Intl.DateTimeFormat(language, { month: "long" });
-  const yearOptions = eachYearOfInterval(interval).map((date) => {
-    const label = format(date, "yyyy");
-    return { value: label, label, indicator: yearsWithAlbums.has(label) ? t("Has albums") : undefined };
-  });
-  const monthOptions = eachMonthOfInterval({
-    start: new Date(year, 0, 1),
-    end: new Date(year, 11, 1),
-  }).map((date) => {
-    const key = format(date, "yyyy-MM");
-    return { value: key, label: monthLabel.format(date), indicator: monthsWithAlbums.has(key) ? t("Has albums") : undefined };
-  });
   const selected = isSameMonth(draft, month) ? draft : undefined;
   const changeMonth = (next: Date) => setViewMonth(clamp(startOfMonth(next), interval));
   const heatModifiers = Object.fromEntries(heatLevels.map((level) => [`heat${level}`, (date: Date) =>
@@ -160,32 +138,25 @@ function AlbumSheetCalendar({ today, selectedDate, albumDateCounts, dialog, inte
   ]));
 
   return (
-    <>
-      <div className="album-date-sheet__fields">
-        <SelectField label={t("Month")} value={format(month, "yyyy-MM")} options={monthOptions} container={dialog} centerSelectedOnOpen
-          onChange={(value) => changeMonth(parseISO(`${value}-01`))} />
-        <SelectField label={t("Year")} value={format(month, "yyyy")} options={yearOptions} container={dialog} centerSelectedOnOpen
-          onChange={(value) => changeMonth(new Date(Number(value), month.getMonth(), 1))} />
-      </div>
-      <div onTouchStart={(event) => {
-        const target = event.target;
-        const touch = event.touches[0];
-        swipeStart.current = event.touches.length === 1 && target instanceof Element && target.closest(".rdp-month_grid")
-          ? { x: touch.clientX, y: touch.clientY } : null;
-      }} onTouchEnd={(event) => {
-        const start = swipeStart.current;
-        swipeStart.current = null;
-        if (!start || event.changedTouches.length !== 1) return;
-        const touch = event.changedTouches[0];
-        const dx = touch.clientX - start.x;
-        const dy = touch.clientY - start.y;
-        if (Math.abs(dx) < 50 || Math.abs(dx) <= Math.abs(dy)) return;
-        event.preventDefault();
-        changeMonth(addMonths(month, dx < 0 ? 1 : -1));
-      }} onTouchCancel={() => { swipeStart.current = null; }}>
+    <div onTouchStart={(event) => {
+      const target = event.target;
+      const touch = event.touches[0];
+      swipeStart.current = event.touches.length === 1 && target instanceof Element && target.closest(".rdp-month_grid")
+        ? { x: touch.clientX, y: touch.clientY } : null;
+    }} onTouchEnd={(event) => {
+      const start = swipeStart.current;
+      swipeStart.current = null;
+      if (!start || event.changedTouches.length !== 1) return;
+      const touch = event.changedTouches[0];
+      const dx = touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
+      if (Math.abs(dx) < 50 || Math.abs(dx) <= Math.abs(dy)) return;
+      event.preventDefault();
+      changeMonth(addMonths(month, dx < 0 ? 1 : -1));
+    }} onTouchCancel={() => { swipeStart.current = null; }}>
       <Calendar mode="single" required selected={selected} month={month} onMonthChange={changeMonth}
         locale={language === "vi" ? vi : undefined} today={today}
-        startMonth={interval.start} endMonth={interval.end} navLayout="around"
+        startMonth={interval.start} endMonth={interval.end} hideNavigation
         disabled={[{ after: startOfDay(today) }, { before: interval.start }]}
         modifiers={heatModifiers}
         modifiersClassNames={Object.fromEntries(heatLevels.map((level) => [`heat${level}`, `album-date-sheet__heat-${level}`]))}
@@ -196,7 +167,6 @@ function AlbumSheetCalendar({ today, selectedDate, albumDateCounts, dialog, inte
           return `${label}, ${t(count === 1 ? "1 album" : "{count} albums", { count })}`;
         } }}
         onSelect={onDraftChange} />
-      </div>
-    </>
+    </div>
   );
 }

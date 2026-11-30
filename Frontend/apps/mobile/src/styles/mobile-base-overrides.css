@@ -6,7 +6,7 @@
   input,
   textarea,
   select {
-    font-size: 1rem;
+    font-size: 1.125rem;
   }
 }
 
@@ -69,7 +69,7 @@
 body {
   background: var(--bg);
   color: var(--text);
-  font-size: 1rem;
+  font-size: 1.125rem;
   line-height: 1.5;
 }
 
@@ -78,7 +78,7 @@ body {
   outline-offset: 2px;
 }
 
-.btn { min-height: 44px; box-shadow: none; transition: none; }
+.btn { box-shadow: none; transition: none; }
 .btn--secondary { background: var(--surface); }
 .btn--primary:hover:not(:disabled) { filter: none; }
 .btn:disabled:not(.dialog-actions:has(> .dialog-action[aria-busy="true"]) > .dialog-action) { opacity: 1; color: var(--text); background: var(--surface-hover); border-color: var(--border-control); }

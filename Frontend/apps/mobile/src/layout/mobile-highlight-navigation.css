@@ -12,13 +12,13 @@
   display: inline-flex;
   flex: none;
   align-items: center;
-  min-height: 48px;
-  padding: 0 2px;
+  min-height: 54px;
+  padding: 0 2.25px;
   border: 0;
   background: transparent;
   color: var(--mobile-text-muted);
   font-family: inherit;
-  font-size: 0.875rem;
+  font-size: 0.984375rem;
   font-weight: 600;
   text-decoration: none;
 }

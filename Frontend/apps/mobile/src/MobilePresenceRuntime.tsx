@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { usePresenceRuntime } from "@/features/users/components/usePresenceRuntime";
 
 export function MobilePresenceRuntime() {
-  const { accountChange, dialogProps, reload, t } = usePresenceRuntime();
+  const { accountChange, dialogProps, reload, t } = usePresenceRuntime(false);
   if (!accountChange) return null;
 
   return (

@@ -8,12 +8,12 @@
 
 .user-avatar--bordered {
   box-sizing: border-box;
-  border: 2px solid #fff;
+  border: 2px solid var(--ui-white);
   border-radius: 50%;
 }
 
 .user-avatar--bordered.user-avatar--saved {
-  background-color: #fff;
+  background-color: var(--ui-white);
 }
 
 .user-avatar--bordered .user-avatar__image {
@@ -23,22 +23,12 @@
 .user-avatar--fallback {
   display: grid;
   place-items: center;
-  color: #fff;
+  color: var(--ui-white);
   background-color: var(--user-avatar-color, #ff1744);
-  font-size: 0.875rem;
+  font-size: 0.984375rem;
   font-weight: 700;
   line-height: 1;
 }
-
-.user-avatar--fallback[style*="--user-avatar-color-index"] {
-  --user-avatar-color: #ff1744;
-}
-
-.user-avatar--fallback[style*="--user-avatar-color-index: 1"] { --user-avatar-color: #ff9d00; }
-.user-avatar--fallback[style*="--user-avatar-color-index: 2"] { --user-avatar-color: #00bd82; }
-.user-avatar--fallback[style*="--user-avatar-color-index: 3"] { --user-avatar-color: #08a9e8; }
-.user-avatar--fallback[style*="--user-avatar-color-index: 4"] { --user-avatar-color: #8c4dff; }
-.user-avatar--fallback[style*="--user-avatar-color-index: 5"] { --user-avatar-color: #df20e9; }
 
 .user-avatar__image {
   display: block;

@@ -8,6 +8,8 @@
   --mobile-text-muted: #4b4b4b;
   --mobile-border: #d2d2d2;
   --mobile-border-subtle: #e8e6e3;
+  --ui-white: #fff;
+  --ui-white-rgb: 255 255 255;
   --mobile-primary: #b9344c;
   --mobile-on-primary: #ffffff;
   --mobile-focus: var(--mobile-text);
@@ -29,10 +31,12 @@
 }
 
 :root[data-mobile-theme="dark"] {
-  --mobile-bg: #1c1c1c;
+  --ui-white: #f5f5f5;
+  --ui-white-rgb: 245 245 245;
+  --mobile-bg: #080808;
   --mobile-surface: #222222;
   --mobile-surface-muted: #292929;
-  --mobile-surface-raised: #080808;
+  --mobile-surface-raised: #1c1c1c;
   --mobile-surface-inset: var(--mobile-surface-raised);
   --mobile-surface-flat-control: var(--mobile-bg);
   --mobile-text: #f5f5f5;
@@ -49,6 +53,11 @@
   --mobile-shadow-short-color: rgb(0 0 0 / 0.12);
   --mobile-shadow-long-color: rgb(0 0 0 / 0.24);
   color-scheme: dark;
+}
+
+:root[data-mobile-theme="light"] {
+  --ui-white: #fff;
+  --ui-white-rgb: 255 255 255;
 }
 
 @media (prefers-reduced-motion: no-preference) {

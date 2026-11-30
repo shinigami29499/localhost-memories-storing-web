@@ -22,6 +22,19 @@ public sealed class CollectionService(
     AlbumMediaCleanup mediaCleanup,
     IPreviewLifecycle previewLifecycle) : ICollectionService
 {
+    public Task<int> GetVisibleCollectionCountForDateAsync(
+        Guid viewerId, DateOnly albumDate, int utcOffsetMinutes, CancellationToken cancellationToken = default)
+    {
+        if (utcOffsetMinutes is < -840 or > 840)
+            throw new ValidationException("Invalid album date timezone offset.",
+                new Dictionary<string, string[]> { ["utcOffsetMinutes"] = ["Must be between -840 and 840."] });
+
+        var dayStartUtc = DateTime.SpecifyKind(albumDate.ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc)
+            .AddMinutes(utcOffsetMinutes);
+        return repository.CountFeedCollectionsForDateAsync(
+            albumDate, dayStartUtc, dayStartUtc.AddDays(1), cancellationToken);
+    }
+
     public async Task<CollectionPageResponse> GetCollectionsPageAsync(
         Guid viewerId, CollectionPageRequest request, bool isAdmin, CancellationToken cancellationToken = default)
     {
@@ -138,7 +151,7 @@ public sealed class CollectionService(
     public async Task<CollectionDto> GetCollectionAsync(
         Guid collectionId, Guid viewerId, bool isAdmin, CancellationToken cancellationToken = default)
     {
-        var collection = mapper.Map(await GetViewableSourceAsync(collectionId, viewerId, isAdmin, cancellationToken));
+        var collection = mapper.Map(await GetViewableSourceAsync(collectionId, viewerId, cancellationToken));
         if (collection.PreviewMediaId is not { } previewId)
             return collection;
         var favoritedIds = await mediaRepository.GetFavoritedMediaIdsAsync(
@@ -205,7 +218,7 @@ public sealed class CollectionService(
             throw new ValidationException(
                 "Invalid media page.",
                 new Dictionary<string, string[]> { ["mediaKind"] = ["Must be 'image' or 'video'."] });
-        await GetViewableSourceAsync(collectionId, viewerId, isAdmin, cancellationToken);
+        await GetViewableSourceAsync(collectionId, viewerId, cancellationToken);
 
         var mediaIds = await repository.GetCollectionMediaIdsPageAsync(
             collectionId, offset, limit, request.MediaKind, cancellationToken);
@@ -233,7 +246,7 @@ public sealed class CollectionService(
             Name = NormalizeName(request.Name),
             Caption = NormalizeCaption(request.Caption),
             OwnerId = ownerId,
-            IsPublic = request.IsPublic,
+            IsPublic = true,
             AlbumDate = request.AlbumDate,
         };
         repository.AddCollection(collection);
@@ -241,27 +254,59 @@ public sealed class CollectionService(
         return await GetCollectionAsync(collection.Id, ownerId, cancellationToken);
     }
 
+    public async Task<CollectionLocationRequestResponse> RequestCollectionLocationAsync(
+        Guid collectionId, Guid requesterId, string requesterUsername, bool isAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        var collection = await GetCollectionAsync(collectionId, requesterId, isAdmin, cancellationToken);
+        if (collection.Owner.Id == requesterId)
+            throw new ForbiddenException("You can add a location to your own album.");
+        if (collection.Location is not null)
+            throw new ConflictException("This album already has a location.");
+        var request = new CollectionLocationRequest { CollectionId = collection.Id, RequesterId = requesterId };
+        repository.AddCollectionLocationRequest(request);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return new CollectionLocationRequestResponse(request.Id, collection.Id, collection.Name,
+            collection.Owner.Id, requesterId, requesterUsername, request.CreatedAt);
+    }
+
+    public Task<IReadOnlyList<CollectionLocationRequestResponse>> GetLocationRequestsAsync(
+        Guid ownerId, CancellationToken cancellationToken = default)
+        => repository.GetLocationRequestsAsync(ownerId, 50, cancellationToken);
+
     public async Task<CollectionDto> UpdateCollectionAsync(
         Guid collectionId, Guid ownerId, UpdateCollectionRequest request, CancellationToken cancellationToken = default)
     {
         Guid? oldPreviewId;
+        Guid? oldBannerId;
         await using (var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken))
         {
             await previewLifecycle.LockAsync(cancellationToken);
             var collection = await FindOwnedCollectionAsync(collectionId, ownerId, cancellationToken);
             oldPreviewId = collection.PreviewMediaFileId;
+            oldBannerId = collection.BannerMediaFileId;
             if (request.PreviewMediaId is { } previewId)
                 await previewLifecycle.ValidateImageAsync(previewId, ownerId, cancellationToken);
+            if (request.Banner?.MediaId is { } bannerId)
+                await previewLifecycle.ValidateImageAsync(bannerId, ownerId, cancellationToken);
             collection.Name = NormalizeName(request.Name);
-            collection.IsPublic = request.IsPublic;
             collection.PreviewMediaFileId = request.PreviewMediaId;
+            if (request.Banner is not null)
+                collection.BannerMediaFileId = request.Banner.MediaId;
             if (request.Caption is not null)
                 collection.Caption = NormalizeCaption(request.Caption);
+            if (request.Location is { } location)
+            {
+                collection.Latitude = location.Latitude!.Value;
+                collection.Longitude = location.Longitude!.Value;
+            }
             await unitOfWork.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
         if (oldPreviewId is { } oldId && oldId != request.PreviewMediaId)
             await previewLifecycle.CleanupAsync([oldId], ownerId, CancellationToken.None);
+        if (request.Banner is not null && oldBannerId is { } oldBanner && oldBanner != request.Banner.MediaId)
+            await previewLifecycle.CleanupAsync([oldBanner], ownerId, CancellationToken.None);
         return await GetCollectionAsync(collectionId, ownerId, cancellationToken);
     }
 
@@ -295,6 +340,7 @@ public sealed class CollectionService(
         Guid collectionId, Guid actorId, bool isAdmin, Guid[]? mediaIds, CancellationToken cancellationToken)
     {
         Guid? previewId = null;
+        Guid? bannerId = null;
         IReadOnlyList<MediaFile> removable;
         await using (var transaction = await unitOfWork.BeginTransactionAsync(cancellationToken))
         {
@@ -309,6 +355,7 @@ public sealed class CollectionService(
             if (mediaIds is null)
             {
                 previewId = collection.PreviewMediaFileId;
+                bannerId = collection.BannerMediaFileId;
                 await repository.DeleteCollectionMediaAsync(collectionId, actorId, utcNow, cancellationToken);
                 collection.DeletedAt = utcNow;
                 collection.DeletedBy = actorId;
@@ -321,6 +368,12 @@ public sealed class CollectionService(
                     previewId = coverId;
                     collection.PreviewMediaFileId = null;
                 }
+                if (collection.BannerMediaFileId is { } selectedBannerId && mediaIds.Contains(selectedBannerId)
+                    && await repository.FindCollectionMediaAsync(collectionId, selectedBannerId, cancellationToken) is not null)
+                {
+                    bannerId = selectedBannerId;
+                    collection.BannerMediaFileId = null;
+                }
                 await repository.RemoveCollectionMediaAsync(collectionId, mediaIds, actorId, utcNow, cancellationToken);
             }
             await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -331,6 +384,8 @@ public sealed class CollectionService(
         await mediaCleanup.DeleteFilesAsync(removable, CancellationToken.None);
         if (previewId is { } oldId)
             await previewLifecycle.CleanupAsync([oldId], actorId, CancellationToken.None);
+        if (bannerId is { } oldBanner)
+            await previewLifecycle.CleanupAsync([oldBanner], actorId, CancellationToken.None);
     }
 
     public Task<CollectionDto> AddMediaAsync(
@@ -435,28 +490,17 @@ public sealed class CollectionService(
 
     private async Task<CollectionSource> GetViewableSourceAsync(
         Guid collectionId, Guid viewerId, CancellationToken cancellationToken)
-        => await GetViewableSourceAsync(collectionId, viewerId, isAdmin: false, cancellationToken);
-
-    private async Task<CollectionSource> GetViewableSourceAsync(
-        Guid collectionId, Guid viewerId, bool isAdmin, CancellationToken cancellationToken)
-    {
-        var source = await repository.GetCollectionSourceAsync(collectionId, viewerId, cancellationToken);
-        // Private collections are reported as missing so their existence is not disclosed.
-        if (source is null || (!isAdmin && source.Collection.OwnerId != viewerId && !source.Collection.IsPublic))
-            throw new NotFoundException($"Collection '{collectionId}' was not found.");
-        return source;
-    }
+        => await repository.GetCollectionSourceAsync(collectionId, viewerId, cancellationToken)
+            ?? throw new NotFoundException($"Collection '{collectionId}' was not found.");
 
     private async Task<Collection> FindOwnedCollectionAsync(
         Guid collectionId, Guid ownerId, CancellationToken cancellationToken)
     {
         var collection = await repository.FindCollectionAsync(collectionId, cancellationToken)
             ?? throw new NotFoundException($"Collection '{collectionId}' was not found.");
-        if (collection.OwnerId == ownerId)
-            return collection;
-        if (collection.IsPublic)
+        if (collection.OwnerId != ownerId)
             throw new ForbiddenException("Only the owner can change this collection.");
-        throw new NotFoundException($"Collection '{collectionId}' was not found.");
+        return collection;
     }
 
     private static string NormalizeName(string name)

@@ -1,4 +1,4 @@
-import type { MouseEventHandler, Ref } from "react";
+import type { Ref } from "react";
 import { AnimateIcon } from "@/components/animate-ui/icons/icon";
 import { Bell } from "@/components/animate-ui/icons/bell";
 import { IconButton } from "@/components/ui";
@@ -6,9 +6,9 @@ import { useNotificationBell } from "@/features/notifications/useNotificationBel
 import { useOpenMobilePage } from "./layout/mobilePageNavigation";
 import "./mobile-notifications.css";
 
-export function MobileNotificationBell({ ref, onOpen }: { ref?: Ref<HTMLButtonElement>; onOpen?: MouseEventHandler<HTMLButtonElement> }) {
+export function MobileNotificationBell({ ref }: { ref?: Ref<HTMLButtonElement> }) {
   const openPage = useOpenMobilePage();
-  const { t, unreadCount } = useNotificationBell();
+  const { t, unreadCount } = useNotificationBell(undefined, false);
   const label = t(unreadCount > 0 ? "Notifications, unread items" : "Notifications");
 
   return (
@@ -17,7 +17,7 @@ export function MobileNotificationBell({ ref, onOpen }: { ref?: Ref<HTMLButtonEl
         ref={ref}
         className="mobile-flat-icon-button mobile-notification__trigger"
         aria-label={label}
-        onClick={onOpen ?? (() => openPage("/notifications"))}
+        onClick={() => openPage("/notifications")}
       >
         <Bell fill="currentColor" aria-hidden="true" />
         {unreadCount > 0 && <span className="mobile-notification__unread-dot" aria-hidden="true" />}

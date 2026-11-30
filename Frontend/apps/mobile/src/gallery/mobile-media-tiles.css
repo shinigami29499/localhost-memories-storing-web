@@ -354,7 +354,7 @@
 .media-lightbox.media-preview-dialog[data-immersive] {
   padding: 0;
   background: #000;
-  color: #fff;
+  color: var(--ui-white);
   overflow: hidden;
 }
 
@@ -394,8 +394,8 @@
   position: absolute;
   inset: calc(.5rem + env(safe-area-inset-top, 0px)) calc(.5rem + env(safe-area-inset-right, 0px)) auto auto;
   z-index: 202;
-  width: 40px;
-  height: 40px;
+  width: 45px;
+  height: 45px;
   border: 0;
   border-radius: var(--control-radius);
 }
@@ -403,7 +403,7 @@
 .media-preview-dialog[data-immersive] .viewer-icon-btn.media-lightbox__close,
 .media-preview-dialog[data-immersive] .viewer-icon-btn.media-lightbox__close:is(:hover, :active):not(:disabled) {
   background: #303030;
-  color: #fff;
+  color: var(--ui-white);
 }
 :root[data-mobile-theme="dark"] .media-preview-dialog[data-immersive] .viewer-icon-btn.media-lightbox__close,
 :root[data-mobile-theme="dark"] .media-preview-dialog[data-immersive] .viewer-icon-btn.media-lightbox__close:is(:hover, :active):not(:disabled) {
@@ -451,7 +451,7 @@
   border: 0;
   border-radius: var(--control-radius);
   color: var(--text);
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   padding: 10px 16px;
@@ -479,7 +479,7 @@
 .media-preview-dialog .media-preview-dialog__trash-action,
 .media-preview-dialog .media-preview-dialog__trash-action:hover:not(:disabled) {
   background: var(--dialog-danger-solid);
-  color: #fff;
+  color: var(--ui-white);
 }
 
 .media-preview-dialog__actions {
@@ -539,8 +539,8 @@
 
 .media-card__action {
   display: grid;
-  width: 40px;
-  height: 40px;
+  width: 45px;
+  height: 45px;
   flex-shrink: 0;
   place-items: center;
   padding: 0;

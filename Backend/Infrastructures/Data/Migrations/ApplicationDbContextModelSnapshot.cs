@@ -34,6 +34,10 @@ namespace Infrastructures.Data.Migrations
                         .HasColumnType("date")
                         .HasColumnName("album_date");
 
+                    b.Property<Guid?>("BannerMediaFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("banner_media_file_id");
+
                     b.Property<string>("Caption")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -62,6 +66,14 @@ namespace Infrastructures.Data.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_public");
 
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -86,6 +98,9 @@ namespace Infrastructures.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_collections");
+
+                    b.HasIndex("BannerMediaFileId")
+                        .HasDatabaseName("ix_collections_banner_media_file_id");
 
                     b.HasIndex("PreviewMediaFileId")
                         .HasDatabaseName("ix_collections_preview_media_file_id");
@@ -151,6 +166,58 @@ namespace Infrastructures.Data.Migrations
                         .HasDatabaseName("ix_collection_favorites_user_id_created_at");
 
                     b.ToTable("collection_favorites", (string)null);
+                });
+
+            modelBuilder.Entity("Domains.Entities.CollectionLocationRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<Guid>("CollectionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("collection_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<Guid?>("DeletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleted_by");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requester_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid?>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_collection_location_requests");
+
+                    b.HasIndex("RequesterId")
+                        .HasDatabaseName("ix_collection_location_requests_requester_id");
+
+                    b.HasIndex("CollectionId", "CreatedAt")
+                        .HasDatabaseName("ix_collection_location_requests_collection_id_created_at");
+
+                    b.ToTable("collection_location_requests", (string)null);
                 });
 
             modelBuilder.Entity("Domains.Entities.CollectionMedia", b =>
@@ -1110,6 +1177,12 @@ namespace Infrastructures.Data.Migrations
 
             modelBuilder.Entity("Domains.Entities.Collection", b =>
                 {
+                    b.HasOne("Domains.Entities.MediaFile", "BannerMediaFile")
+                        .WithMany()
+                        .HasForeignKey("BannerMediaFileId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("fk_collections_media_files_banner_media_file_id");
+
                     b.HasOne("Domains.Entities.User", "Owner")
                         .WithMany()
                         .HasForeignKey("OwnerId")
@@ -1122,6 +1195,8 @@ namespace Infrastructures.Data.Migrations
                         .HasForeignKey("PreviewMediaFileId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .HasConstraintName("fk_collections_media_files_preview_media_file_id");
+
+                    b.Navigation("BannerMediaFile");
 
                     b.Navigation("Owner");
 
@@ -1147,6 +1222,27 @@ namespace Infrastructures.Data.Migrations
                     b.Navigation("Collection");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Domains.Entities.CollectionLocationRequest", b =>
+                {
+                    b.HasOne("Domains.Entities.Collection", "Collection")
+                        .WithMany()
+                        .HasForeignKey("CollectionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_collection_location_requests_collections_collection_id");
+
+                    b.HasOne("Domains.Entities.User", "Requester")
+                        .WithMany()
+                        .HasForeignKey("RequesterId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_collection_location_requests_users_requester_id");
+
+                    b.Navigation("Collection");
+
+                    b.Navigation("Requester");
                 });
 
             modelBuilder.Entity("Domains.Entities.CollectionMedia", b =>

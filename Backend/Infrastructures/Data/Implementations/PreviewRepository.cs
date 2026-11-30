@@ -24,21 +24,21 @@ public sealed class PreviewRepository(ApplicationDbContext db) : IPreviewReposit
     }
 
     public async Task<bool> IsReferencedAsync(Guid mediaId, CancellationToken cancellationToken)
-        => await db.Collections.AnyAsync(collection => collection.PreviewMediaFileId == mediaId, cancellationToken)
+        => await db.Collections.AnyAsync(collection => collection.PreviewMediaFileId == mediaId || collection.BannerMediaFileId == mediaId, cancellationToken)
             || await db.PlaceMedia.AnyAsync(
                 item => item.MediaFileId == mediaId && item.Place.DeletedAt == null, cancellationToken);
 
     public Task<bool> IsSelectableImageAsync(Guid mediaId, Guid actorId, CancellationToken cancellationToken)
         => db.MediaFiles.AnyAsync(media => media.Id == mediaId && media.MediaKind == "image"
             && (!media.IsPreviewOnly || media.OwnerId == actorId
-                || db.Collections.Any(collection => collection.PreviewMediaFileId == media.Id)
+                || db.Collections.Any(collection => collection.PreviewMediaFileId == media.Id || collection.BannerMediaFileId == media.Id)
                 || db.PlaceMedia.Any(item => item.MediaFileId == media.Id && item.Place.DeletedAt == null)),
             cancellationToken);
 
     private IQueryable<MediaFile> Visible(Guid viewerId)
         => db.MediaFiles.AsNoTracking().Where(media => media.IsPreviewOnly
             && (media.OwnerId == viewerId
-                || db.Collections.Any(collection => collection.PreviewMediaFileId == media.Id)
+                || db.Collections.Any(collection => collection.PreviewMediaFileId == media.Id || collection.BannerMediaFileId == media.Id)
                 || db.PlaceMedia.Any(item => item.MediaFileId == media.Id && item.Place.DeletedAt == null)));
 
     public Task<List<MediaFile>> ListAsync(Guid viewerId, int offset, int limit, CancellationToken cancellationToken)
@@ -52,7 +52,7 @@ public sealed class PreviewRepository(ApplicationDbContext db) : IPreviewReposit
         => db.MediaFiles.IgnoreQueryFilters().Where(media => media.IsPreviewOnly
             && ((media.DeletedAt != null && media.TrashRelativePath != null)
                 || (media.DeletedAt == null && (media.PreviewDraftExpiresAt == null || media.PreviewDraftExpiresAt < draftCutoff)
-                    && !db.Collections.Any(collection => collection.PreviewMediaFileId == media.Id)
+                    && !db.Collections.Any(collection => collection.PreviewMediaFileId == media.Id || collection.BannerMediaFileId == media.Id)
                     && !db.PlaceMedia.Any(item => item.MediaFileId == media.Id && item.Place.DeletedAt == null))))
             .OrderBy(media => media.CreatedAt).Take(100).Select(media => media.Id).ToListAsync(cancellationToken);
 

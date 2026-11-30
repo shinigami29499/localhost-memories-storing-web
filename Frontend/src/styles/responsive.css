@@ -11,25 +11,25 @@
   input,
   textarea,
   select {
-    font-size: 1rem;
+    font-size: 1.125rem;
   }
 }
 
 @media (max-width: 560px) {
   .community-intro h2 {
     margin: 12px 0;
-    font-size: clamp(1.9rem, 9vw, 2.5rem);
+    font-size: clamp(2.1375rem, 10.125vw, 2.8125rem);
   }
 
   .brand {
-    font-size: 1rem;
+    font-size: 1.125rem;
     gap: 8px;
   }
 
   .brand__mark {
     width: 32px;
     height: 32px;
-    font-size: 1.1rem;
+    font-size: 1.2375rem;
   }
 
   .app-shell__content {
@@ -42,7 +42,7 @@
   }
 
   .community-intro__description {
-    font-size: 0.9rem;
+    font-size: 1.0125rem;
   }
 
   .new-post {
@@ -86,8 +86,8 @@
 @media (pointer: coarse) {
   .comments__delete,
   .new-post__chip-remove {
-    min-width: 32px;
-    min-height: 32px;
+    min-width: 36px;
+    min-height: 36px;
   }
 }
 
@@ -182,13 +182,13 @@
 }
 
 .error-page__icon span {
-  font-size: 32px;
+  font-size: 36px;
   line-height: 1;
 }
 
 .error-page__title {
   margin: 0 0 12px;
-  font-size: 1.5rem;
+  font-size: 1.6875rem;
   font-weight: 700;
   color: var(--text-strong);
 }
@@ -225,7 +225,7 @@
 body {
   background: var(--bg);
   color: var(--text);
-  font-size: 1rem;
+  font-size: 1.125rem;
   line-height: 1.5;
 }
 
@@ -234,7 +234,7 @@ body {
   outline-offset: 2px;
 }
 
-.btn { min-height: 44px; box-shadow: none; transition: none; }
+.btn { box-shadow: none; transition: none; }
 .btn--secondary { background: var(--surface); }
 .btn--primary:hover:not(:disabled) { filter: none; }
 

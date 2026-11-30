@@ -107,13 +107,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 49.5px;
+  height: 49.5px;
   flex-shrink: 0;
   border: 1px solid var(--border);
   background: var(--surface-raised);
   color: var(--text-strong);
-  font-size: 1.35rem;
+  font-size: 1.51875rem;
   cursor: pointer;
 }
 
@@ -161,8 +161,8 @@
 }
 
 .media-gallery__navigation .viewer-icon-btn {
-  width: 40px;
-  height: 40px;
+  width: 45px;
+  height: 45px;
   border-color: var(--border-control);
   background: var(--surface-raised);
   color: var(--text);
@@ -223,7 +223,7 @@
 
 .media-gallery__counter {
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: 0.9140625rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -245,8 +245,8 @@
   }
 
   .media-gallery__navigation .viewer-icon-btn {
-    width: 36px;
-    height: 36px;
+    width: 40.5px;
+    height: 40.5px;
   }
 }
 
@@ -406,7 +406,7 @@
 
 .media-carousel__counter {
   color: var(--text-muted);
-  font-size: 0.8125rem;
+  font-size: 0.9140625rem;
   font-variant-numeric: tabular-nums;
 }
 

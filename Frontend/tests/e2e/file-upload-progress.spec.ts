@@ -1,9 +1,51 @@
 import { expect, test } from "@playwright/test";
 import { createServer, type ServerResponse } from "node:http";
 
-test("tracks direct transfers and keeps compact history in this browser", async ({ page, context, baseURL }, testInfo) => {
+test("mobile Add media saves files without showing transfer history", async ({ page, context }, testInfo) => {
+  test.skip(!testInfo.config.configFile?.includes("mobile"), "Mobile only.");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const user = { id: "upload-user", username: "Uploader", role: "user", status: "active", createdAt: "" };
+  const album = { id: "progress", owner: user, name: "Upload tests", isPublic: true, isFavorited: false,
+    mediaCount: 0, imageCount: 0, videoCount: 0 };
+  const path = "/api/library/album/progress/media/file/";
+  const legacyRequests: string[] = [];
+  await context.addInitScript((account) => {
+    localStorage.setItem("shinigacim-auth", JSON.stringify({
+      state: { user: account, accessToken: "test", refreshToken: "test" }, version: 0,
+    }));
+  }, user);
+  await context.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+  await context.route(/^https?:\/\/[^/]+\/api\//, (route) => {
+    const request = route.request();
+    const pathname = new URL(request.url()).pathname;
+    if (pathname === "/api/library/album/progress") return route.fulfill({ json: album });
+    if (pathname.startsWith(path) && request.method() === "PUT") {
+      expect(request.postDataBuffer()?.includes(Buffer.from("mobile upload payload"))).toBe(true);
+      return route.fulfill({ json: { mediaId: pathname.slice(path.length) } });
+    }
+    if (pathname.startsWith("/api/sync/upload")) legacyRequests.push(pathname);
+    if (pathname.startsWith("/api/library/album/progress/")) return route.fulfill({ json: { items: [], total: 0 } });
+    return route.fulfill({ json: [] });
+  });
+
+  await page.goto("/album/progress");
+  await expect(page.getByRole("heading", { name: "Upload tests" })).toBeVisible();
+  const response = page.waitForResponse((response) =>
+    response.request().method() === "PUT" && new URL(response.url()).pathname.startsWith(path));
+  await page.locator('input[type="file"][multiple]').setInputFiles({
+    name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from("mobile upload payload"),
+  });
+  const saved = await response;
+  expect(saved.ok()).toBe(true);
+  expect(await saved.json()).toEqual({ mediaId: new URL(saved.url()).pathname.slice(path.length) });
+  await expect(page.locator(".file-upload-progress")).toHaveCount(0);
+  expect(legacyRequests).toEqual([]);
+});
+
+test("tracks direct transfers and keeps compact history in this browser", async ({ page, context }, testInfo) => {
+  test.skip(testInfo.config.configFile?.includes("mobile"), "Transfer history is desktop-only.");
   test.setTimeout(60_000);
-  const width = testInfo.config.configFile?.includes("mobile") ? 390 : 1280;
+  const width = 1280;
   await page.setViewportSize({ width, height: 844 });
   const user = { id: "upload-user", username: "Uploader", role: "user", status: "active", createdAt: "" };
   const album = { id: "progress", owner: user, name: "Upload tests", isPublic: false, mediaCount: 0, imageCount: 0, videoCount: 0 };
@@ -78,7 +120,6 @@ test("tracks direct transfers and keeps compact history in this browser", async 
 
     await input.setInputFiles([firstName, secondName].map((name) => ({ name, mimeType: "image/jpeg", buffer: payload })));
     await expect(page.locator(".file-upload-progress")).toHaveCount(0);
-    if (width === 390) await page.getByRole("button", { name: "More", exact: true }).click();
     await page.getByRole("link", { name: "Upload", exact: true }).click();
     await expect(page).toHaveURL(/\/upload$/);
     await expect(first).toHaveAttribute("data-status", "uploading");
@@ -120,13 +161,6 @@ test("tracks direct transfers and keeps compact history in this browser", async 
     await expect(rows).toHaveCount(2);
     await expect(rows.first()).toHaveAttribute("data-status", "success");
     await expect(rows.first().getByRole("progressbar")).toHaveCount(0);
-    if (width === 390) {
-      const color = () => rows.first().locator(".file-upload-progress__status svg").evaluate((icon) => getComputedStyle(icon).color);
-      const light = await color();
-      await page.emulateMedia({ colorScheme: "dark" });
-      await expect(page.locator("html")).toHaveAttribute("data-mobile-theme", "dark");
-      await expect.poll(color).not.toBe(light);
-    }
     expect((await rows.first().boundingBox())!.height).toBeLessThanOrEqual(52);
     await expect(page.getByRole("button", { name: /mark all as read|created date/i })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Go to albums" })).toHaveCount(0);

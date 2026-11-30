@@ -39,8 +39,6 @@ export function MobileAlbumFeedPost({ album, canDelete }: Props) {
             <time dateTime={album.createdAt}>
               {formatTimestamp(album.createdAt, language)}
             </time>
-            <span aria-hidden="true"> · </span>
-            <span>{t(album.isPublic ? "Public" : "Private")}</span>
           </div>
         </div>
         {canDelete ? (

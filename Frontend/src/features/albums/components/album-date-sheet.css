@@ -10,13 +10,13 @@
   --date-heat-dark-ink: #17120e;
   --date-heat-level-1: var(--date-heat-coffee);
   --date-heat-level-3: var(--date-heat-almond);
-  --date-heat-low-ink: #fff;
+  --date-heat-low-ink: var(--ui-white);
   --date-heat-high-ink: var(--date-heat-dark-ink);
-  --date-sheet-action-fill: #fff;
+  --date-sheet-action-fill: var(--ui-white);
   --date-sheet-action-ink: #222;
   --date-sheet-field-inset: var(--mobile-bg, var(--bg, #1c1c1c));
-  --date-sheet-field-hover: color-mix(in srgb, var(--date-sheet-field-inset), white 7%);
-  --date-sheet-shadow-light: rgb(255 255 255 / .12);
+  --date-sheet-field-hover: color-mix(in srgb, var(--date-sheet-field-inset), var(--ui-white) 7%);
+  --date-sheet-shadow-light: rgb(var(--ui-white-rgb) / .12);
   --date-sheet-shadow-dark: rgb(0 0 0 / .28);
   --date-sheet-field-outer-shadow: 0 -1px 4px var(--date-sheet-shadow-light), 0 4px 8px var(--date-sheet-shadow-dark);
   --date-sheet-field-inset-shadow: inset 0 4px 8px var(--date-sheet-shadow-dark), inset 0 -1px 4px var(--date-sheet-shadow-light);
@@ -35,7 +35,7 @@
   background: transparent;
   color: var(--date-sheet-ink);
   font-family: inherit;
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 600;
 }
 
@@ -43,12 +43,12 @@
   --date-heat-level-1: var(--date-heat-almond);
   --date-heat-level-3: var(--date-heat-coffee);
   --date-heat-low-ink: var(--date-heat-dark-ink);
-  --date-heat-high-ink: #fff;
+  --date-heat-high-ink: var(--ui-white);
   --date-sheet-action-fill: #222;
-  --date-sheet-action-ink: #fff;
+  --date-sheet-action-ink: var(--ui-white);
   --date-sheet-field-inset: #f4f1ee;
   --date-sheet-field-hover: #eeebe8;
-  --date-sheet-shadow-light: rgb(255 255 255 / .8);
+  --date-sheet-shadow-light: rgb(var(--ui-white-rgb) / .8);
   --date-sheet-shadow-dark: rgb(0 0 0 / .14);
 }
 
@@ -86,7 +86,7 @@
 
 .album-date-sheet__header h2 {
   margin: 0;
-  font-size: 1.4rem;
+  font-size: 1.575rem;
   font-weight: 700;
 }
 
@@ -100,7 +100,7 @@
   overscroll-behavior: contain;
 }
 
-.album-date-sheet :is(.album-date-sheet__fields, .range-picker__selectors) {
+.album-date-sheet .range-picker__selectors {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: end;
@@ -108,13 +108,13 @@
   padding-block: .5rem .75rem;
 }
 
-.album-date-sheet :is(.album-date-sheet__fields, .range-picker__selectors) .select-field {
+.album-date-sheet .range-picker__selectors .select-field {
   position: relative;
   display: block;
   padding-block-start: 1rem;
 }
 
-.album-date-sheet :is(.album-date-sheet__fields, .range-picker__selectors) .select-field__label {
+.album-date-sheet .range-picker__selectors .select-field__label {
   position: absolute;
   z-index: 1;
   inset-block-start: 1rem;
@@ -129,10 +129,10 @@
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
   color: var(--date-sheet-ink);
-  font-size: .75rem;
+  font-size: 0.84375rem;
 }
 
-:root .album-date-sheet :is(.album-date-sheet__fields, .range-picker__selectors) .select-field__trigger:not(:disabled):not([data-disabled]) {
+:root .album-date-sheet .range-picker__selectors .select-field__trigger:not(:disabled):not([data-disabled]) {
   --control-radius: .75rem;
   --surface-hover: var(--date-sheet-field-hover);
   --text: var(--date-sheet-muted);
@@ -144,7 +144,7 @@
   box-shadow: var(--date-sheet-field-inset-shadow);
 }
 
-:root .album-date-sheet :is(.album-date-sheet__fields, .range-picker__selectors) .select-field__trigger[aria-expanded="true"]:not(:disabled):not([data-disabled]) {
+:root .album-date-sheet .range-picker__selectors .select-field__trigger[aria-expanded="true"]:not(:disabled):not([data-disabled]) {
   --surface-hover: var(--date-sheet-action-fill);
   --text: var(--date-sheet-action-ink);
   border-color: var(--date-sheet-action-fill);
@@ -152,7 +152,7 @@
   box-shadow: var(--date-sheet-field-outer-shadow);
 }
 
-.album-date-sheet :is(.album-date-sheet__fields, .range-picker__selectors) .select-field__trigger .select-field__icon { color: inherit; }
+.album-date-sheet .range-picker__selectors .select-field__trigger .select-field__icon { color: inherit; }
 
 .album-date-sheet .select-field__popup {
   border-radius: .75rem;
@@ -199,23 +199,24 @@
   aspect-ratio: 1;
   margin-inline: auto;
 }
-.album-date-sheet .rdp-month_caption { justify-content: center; }
-.album-date-sheet .rdp-caption_label { font-size: 1rem; font-weight: 700; }
-.album-date-sheet .rdp-weekday { color: var(--date-sheet-muted); opacity: 1; font-size: .8125rem; }
+.album-date-sheet:not(.mobile-users-date-sheet) .rdp-month_caption { display: none; }
+.album-date-sheet.mobile-users-date-sheet .rdp-month_caption { justify-content: center; }
+.album-date-sheet .rdp-caption_label { font-size: 1.125rem; font-weight: 700; }
+.album-date-sheet .rdp-weekday { color: var(--date-sheet-muted); opacity: 1; font-size: 0.9140625rem; }
 .album-date-sheet .rdp-day_button {
   --control-radius: var(--rdp-day_button-border-radius);
   --date-day-fill: var(--date-heat-fill, var(--date-sheet-fill));
   --date-day-ink: var(--date-heat-ink, var(--date-sheet-ink));
-  --surface-hover: color-mix(in srgb, var(--date-day-fill), white 12%);
+  --surface-hover: color-mix(in srgb, var(--date-day-fill), var(--ui-white) 12%);
   --text: var(--date-day-ink);
   background-color: var(--date-day-fill);
   color: var(--date-day-ink);
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 600;
 }
 
 .album-date-sheet__heat-1 { --date-heat-fill: var(--date-heat-level-1); --date-heat-ink: var(--date-heat-low-ink); }
-.album-date-sheet__heat-2 { --date-heat-fill: var(--date-heat-taupe); --date-heat-ink: #fff; }
+.album-date-sheet__heat-2 { --date-heat-fill: var(--date-heat-taupe); --date-heat-ink: var(--ui-white); }
 .album-date-sheet__heat-3 { --date-heat-fill: var(--date-heat-level-3); --date-heat-ink: var(--date-heat-high-ink); }
 
 .album-date-sheet .rdp-today:not(.rdp-outside) .rdp-day_button {
@@ -224,27 +225,45 @@
   font-weight: 700;
 }
 
+.album-date-sheet:not(.mobile-users-date-sheet) .rdp-day_button {
+  --control-radius: 50%;
+  position: relative;
+}
+
+.album-date-sheet:not(.mobile-users-date-sheet) :is(.album-date-sheet__heat-1, .album-date-sheet__heat-2, .album-date-sheet__heat-3) .rdp-day_button::before {
+  content: "";
+  position: absolute;
+  inset-block-end: .3rem;
+  inset-inline-start: 50%;
+  width: .25rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
 .album-date-sheet .rdp-selected .rdp-day_button {
   --date-day-fill: var(--date-sheet-action-fill);
   --date-day-ink: var(--date-sheet-action-ink);
-  position: relative;
   font-weight: 700;
 }
 
-.album-date-sheet .rdp-selected .rdp-day_button::after {
+.album-date-sheet:not(.mobile-users-date-sheet) .rdp-selected .rdp-day_button::after {
   content: "";
   position: absolute;
   inset: -3px;
-  border: 2px solid var(--date-sheet-action-fill);
-  border-radius: calc(var(--rdp-day_button-border-radius) + 2px);
+  border: 2px solid var(--danger);
+  border-radius: 50%;
   pointer-events: none;
 }
 
 .album-date-sheet button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .album-date-sheet .rdp-day_button:focus-visible { outline-offset: 3px; }
+.album-date-sheet:not(.mobile-users-date-sheet) .rdp-selected .rdp-day_button:focus-visible { outline: none; }
 
 @media (hover: hover) {
-  :root .album-date-sheet :is(.album-date-sheet__fields, .range-picker__selectors) .select-field__trigger:not(:disabled):not([data-disabled]):hover {
+  :root .album-date-sheet .range-picker__selectors .select-field__trigger:not(:disabled):not([data-disabled]):hover {
     background-color: var(--surface-hover);
   }
 

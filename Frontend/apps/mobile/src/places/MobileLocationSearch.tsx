@@ -5,14 +5,17 @@ import { Search } from "@/components/animate-ui/icons/search";
 import { useLocale } from "@/context/LocaleContext";
 import { useLocationSearch } from "@/features/locations/hooks/useLocationSearch";
 import type { LocationSearchResult } from "@/features/locations/services/locationSearchService";
+import { MobileSearchBar } from "../layout/MobileSearchBar";
 
 interface Props {
   disabled?: boolean;
   onFocus?: () => void;
   onSelect: (result: LocationSearchResult) => void;
+  appearance?: "bar";
 }
 
 import { useLocationSearchController } from "@/features/locations/components/useLocationSearchController";
+import { LocationSearchResultLabel } from "@/features/locations/components/LocationSearchResultLabel";
 
 export function MobileLocationSearch(props: Props) {
   const { disabled = false, onFocus, onSelect } = props;
@@ -30,7 +33,12 @@ export function MobileLocationSearch(props: Props) {
             setOpen(false);
           }
         }}>
-        <form className="place__location-search-form" onSubmit={(event) => {
+        {props.appearance === "bar" ? (
+          <MobileSearchBar value={query} onChange={(value) => { setQuery(value); setOpen(true); }}
+            label={t("Search a city or address")}
+            disabled={disabled} onFocus={() => { setOpen(true); onFocus?.(); }}
+            describedBy={showMessage ? `${id}-hint` : undefined} />
+        ) : <form className="place__location-search-form" onSubmit={(event) => {
           event.preventDefault();
           if (!disabled) setOpen(true);
         }}>
@@ -40,7 +48,7 @@ export function MobileLocationSearch(props: Props) {
             value={query}
             onChange={(value) => { setQuery(value); setOpen(true); }}
             onFocus={() => { setOpen(true); onFocus?.(); }}
-            placeholder={t("Search a city or address")}
+            placeholder={t("Search...")}
             aria-label={t("Search a city or address")}
             aria-describedby={showMessage ? `${id}-hint` : undefined}
             autoComplete="off"
@@ -50,7 +58,7 @@ export function MobileLocationSearch(props: Props) {
           <span className="place__location-search-icon" aria-hidden="true">
             {searching ? <span className="place__location-search-spinner" /> : <Search size={20} />}
           </span>
-        </form>
+        </form>}
         {showResults && <>
           {showMessage && <div id={`${id}-hint`} className="place__location-search-message">
             {query.trim().length < 3 && <p role="status">{t("Enter 3 characters to begin.")}</p>}
@@ -68,7 +76,7 @@ export function MobileLocationSearch(props: Props) {
                 setOpen(false);
                 setQuery(result.placeName);
                 onSelect(result);
-              }}>{result.placeName}</button>
+              }}><LocationSearchResultLabel {...result} /></button>
             </li>)}
           </ul>}
         </>}

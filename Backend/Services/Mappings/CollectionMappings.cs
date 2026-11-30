@@ -9,7 +9,7 @@ internal static class CollectionMappings
         source.Collection.Id,
         source.Collection.Name,
         source.Collection.Caption,
-        source.Collection.IsPublic,
+        true,
         new UserSummaryDto(source.Owner.Id, source.Owner.Username, source.Owner.AvatarSeed),
         source.MediaCount,
         source.CustomPreviewMediaId ?? source.DefaultPreviewMediaId,
@@ -22,5 +22,9 @@ internal static class CollectionMappings
         Contributors = source.Contributors,
         AlbumDate = source.Collection.AlbumDate,
         IsFavorited = source.IsFavorited,
+        BannerMediaId = source.CustomBannerMediaId ?? source.DefaultPreviewMediaId,
+        CustomBannerMediaId = source.CustomBannerMediaId,
+        Location = source.Collection.Latitude is { } latitude && source.Collection.Longitude is { } longitude
+            ? new CollectionLocationDto(latitude, longitude) : null,
     };
 }
