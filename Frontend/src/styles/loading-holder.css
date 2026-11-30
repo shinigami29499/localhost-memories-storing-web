@@ -1,0 +1,26 @@
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion="on"] :is(
+    .mobile-content-placeholder__lines > span,
+    .mobile-content-placeholder__avatar,
+    .mobile-content-placeholder__preview,
+    .mobile-content-placeholder[data-layout="map"] .mobile-content-placeholder__item,
+    .album-date-card__preview[data-cover-loading],
+    .album-date-card__placeholder-name,
+    .album-date-card__placeholder-owner,
+    .album-date-card__placeholder-action,
+    .loading-image[data-image-state="loading"],
+    .media-tile__motion[data-preview-placeholder]:not(:has(img)),
+    .mobile-avatar-picker__placeholder .mobile-avatar-picker__image
+  ):not(:where([inert], [inert] *)) {
+    background-image: linear-gradient(90deg, transparent, color-mix(in srgb,
+      var(--album-layer-fill, var(--mobile-surface-raised, var(--surface-raised))) 55%, transparent));
+    background-position: left center;
+    background-repeat: no-repeat;
+    background-size: 0% 100%;
+    animation: loading-holder-fill 1100ms linear infinite;
+  }
+
+  @keyframes loading-holder-fill {
+    to { background-size: 100% 100%; }
+  }
+}

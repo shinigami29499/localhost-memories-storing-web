@@ -40,6 +40,68 @@ async function openAlbum(page: Page, reducedMotion: "no-preference" | "reduce") 
   }
 }
 
+test("the Home and Album title pill resizes without moving the avatar or header actions", async ({ page }) => {
+  await mockMobile(page, "no-preference");
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  const header = page.locator(".mobile-shell-header");
+  const measure = () => header.evaluate((element) => {
+    const bounds = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
+    return {
+      width: bounds(".mobile-shell-header__title-position").width,
+      avatar: bounds(".mobile-shell-header__avatar").x,
+      actions: [...element.querySelectorAll(".mobile-shell-header__actions > button")]
+        .map((button) => button.getBoundingClientRect().x),
+    };
+  });
+  await expect(nav.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+  const home = await measure();
+  for (const destination of ["Album", "Home"]) {
+    const before = await measure();
+    const during = header.evaluate((element) => new Promise<number[]>((resolve) => {
+      const slot = element.querySelector("#mobile-header-search-action")!;
+      const pill = element.querySelector(".mobile-shell-header__title-position")!;
+      const widths: number[] = [];
+      let frame = 0;
+      const sample = () => {
+        widths.push(pill.getBoundingClientRect().width);
+        frame = requestAnimationFrame(sample);
+      };
+      slot.addEventListener("transitionrun", sample, { once: true });
+      slot.addEventListener("transitionend", () => {
+        cancelAnimationFrame(frame);
+        resolve(widths);
+      }, { once: true });
+    }));
+    await nav.getByRole("link", { name: destination }).click();
+    const widths = await during;
+    const after = await measure();
+    expect(destination === "Album" ? before.width - after.width : after.width - before.width).toBeGreaterThan(40);
+    const min = Math.min(before.width, after.width);
+    const max = Math.max(before.width, after.width);
+    expect(widths.some((width) => width > min + 4 && width < max - 4)).toBe(true);
+    expect(after.avatar).toBe(home.avatar);
+    expect(after.actions).toEqual(home.actions);
+  }
+  expect((await measure()).width).toBe(home.width);
+});
+
+for (const preference of ["reduced", "disabled"] as const) {
+  test(`the Home and Album title pill resizes immediately with motion ${preference}`, async ({ page }) => {
+    await mockMobile(page, preference === "reduced" ? "reduce" : "no-preference", undefined, preference !== "disabled");
+    await page.goto("/");
+    const nav = page.getByRole("navigation", { name: "Main navigation" });
+    const searchSlot = page.locator("#mobile-header-search-action");
+    await expect(searchSlot).toHaveCSS("inline-size", "0px");
+    await nav.getByRole("link", { name: "Album" }).click();
+    await expect(searchSlot.getByRole("button", { name: "Search albums" })).toBeVisible();
+    await expect(searchSlot).toHaveCSS("transition-duration", "0s");
+    await nav.getByRole("link", { name: "Home" }).click();
+    await expect(searchSlot).toHaveCSS("inline-size", "0px");
+    await expect(searchSlot).toHaveCSS("transition-duration", "0s");
+  });
+}
+
 test("an active non-owner can add media to an album with a legacy visibility flag", async ({ page }) => {
   const album = { ...ownedAlbum, owner: { ...viewer, id: "other", username: "Sam" } };
   await mockMobile(page, "reduce", album);

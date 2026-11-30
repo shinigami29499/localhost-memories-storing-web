@@ -179,7 +179,7 @@ function MobileAlbumsContent({ initialDate }: { initialDate?: string }) {
         onRetry={() => void (albumsQuery.isFetchNextPageError ? albumsQuery.fetchNextPage() : albumsQuery.refetch())} /> : !search.trim() && <MobileAlbumOverview today={today} year={year} history={albumsQuery}
           albumDateCounts={albumDateCounts} onSelectDate={(date) => void navigate(`/album?date=${format(date, "yyyy-MM-dd")}`)}
           onSelectAlbum={selectAlbum} />}
-      {createEntry && <MobileAlbumFormDialog
+      {!isBackground && createEntry && <MobileAlbumFormDialog
         onClose={closeCreate}
         onSubmit={async (input) => {
           saving.current = true;

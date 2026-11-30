@@ -8,6 +8,7 @@
 @import "../components/layout/brand.css";
 @import "../components/layout/community-intro.css";
 @import "./primitives.css";
+@import "./loading-holder.css";
 @import "./action-size.css";
 @import "../components/layout/authenticated-shell.css";
 @import "../features/albums/components/album-post.css";

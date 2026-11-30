@@ -1,3 +1,8 @@
+.mobile-shell,
+.mobile-album-location--editor {
+  --mobile-nav-bottom: calc(8px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+}
+
 .mobile-shell { --app-topbar-height: calc(56px + env(safe-area-inset-top, 0px)); --sidebar-width: 0px; position: relative; display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: clip; background: var(--mobile-bg); }
 .mobile-shell .app-shell__main { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 
@@ -27,7 +32,6 @@
   --mobile-nav-visual-inset: calc((var(--mobile-nav-height) - var(--action-size)) / 2);
   --mobile-nav-radius: .75rem;
   --mobile-nav-label-size: 0.984375rem;
-  --mobile-nav-bottom: calc(16px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
   --mobile-nav-reserved-clearance: calc(var(--mobile-nav-height) + var(--mobile-nav-bottom));
   --mobile-nav-clearance: var(--mobile-nav-reserved-clearance);
   --mobile-bottom-slot-max-width: 26rem;
@@ -166,9 +170,25 @@
   margin-inline-start: auto;
   padding-inline-end: var(--mobile-shell-header-action-inset);
 }
-#mobile-header-search-action { display: contents; }
+#mobile-header-search-action {
+  display: flex;
+  justify-content: flex-end;
+  inline-size: 0;
+  margin-inline-end: calc(-1 * var(--mobile-shell-header-action-gap));
+}
+#mobile-header-search-action:has(.mobile-header-search) {
+  inline-size: var(--action-size);
+  margin-inline-end: 0;
+}
+#mobile-header-search-action > .mobile-header-search { flex: none; }
 
 @media (prefers-reduced-motion:no-preference) {
+  :root[data-motion="on"] .mobile-shell-header[data-resize-title-pill] #mobile-header-search-action {
+    transition: inline-size 220ms ease, margin-inline-end 220ms ease;
+  }
+  :root[data-motion="on"] .mobile-shell-header[data-resize-title-pill] #mobile-header-search-action:not(:focus-within, :has([data-expanded])) {
+    overflow: clip;
+  }
   :root[data-motion="on"] .mobile-shell-header__leading {
     --mobile-header-leading-fade: 200ms;
   }

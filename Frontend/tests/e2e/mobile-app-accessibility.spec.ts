@@ -748,7 +748,7 @@ test("bottom controls and content clearance follow the device safe area", async 
   for (const inset of [0, 24, 34]) {
     await shell.evaluate((element, value) => element.style.setProperty("--safe-area-inset-bottom", `${value}px`), inset);
     for (const control of [nav, center]) {
-      await expect.poll(() => control.evaluate((element) => window.innerHeight - element.getBoundingClientRect().bottom)).toBe(20.5 + inset);
+      await expect.poll(() => control.evaluate((element) => window.innerHeight - element.getBoundingClientRect().bottom)).toBe(12.5 + inset);
     }
     const clearance = await shell.evaluate((element) => {
       return {
@@ -756,7 +756,7 @@ test("bottom controls and content clearance follow the device safe area", async 
         height: parseFloat(getComputedStyle(element.querySelector(".mobile-bottom-slot")!).height),
       };
     });
-    expect(clearance.scrollPadding).toBe(clearance.height + 16 + inset + 24);
+    expect(clearance.scrollPadding).toBe(clearance.height + 8 + inset + 24);
   }
 });
 
@@ -1373,6 +1373,8 @@ for (const [path, endpoint, layout, empty, data] of [
   ["/location/history", "**/api/place/history/page?*", "rows", "No visits yet", { items: [], page: 1, limit: 30, total: 0 }],
 ] as const) {
   test(`${path} shows its own placeholders while data is pending`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.addInitScript(() => localStorage.setItem("shinigacim.animations-enabled", "true"));
     const response = holdResponse();
     await page.route(endpoint, async (route) => {
       await response.pending;
@@ -1383,6 +1385,11 @@ for (const [path, endpoint, layout, empty, data] of [
       await page.goto(path, { waitUntil: "domcontentloaded" });
       const placeholder = page.locator(`.mobile-content-placeholder[data-layout="${layout}"]`);
       await expect(placeholder).toBeVisible();
+      const bar = placeholder.locator(".mobile-content-placeholder__lines > span").first();
+      await expect(bar).toHaveCSS("animation-name", "loading-holder-fill");
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await expect(bar).toBeVisible();
+      await expect(bar).toHaveCSS("animation-name", "none");
       await expect(page.locator(".mobile-page-loading")).toHaveCount(0);
       await expect(page.getByRole("navigation", { name: "Main navigation" })).toBeVisible();
       response.release();

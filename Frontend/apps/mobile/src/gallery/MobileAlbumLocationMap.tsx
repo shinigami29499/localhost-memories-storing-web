@@ -279,7 +279,7 @@ export function MobileAlbumLocationMap({
   const content = (
     <div ref={editorRef} className={`mobile-album-location${editing ? " mobile-album-location--editor" : ""}`}
       role={editing ? "dialog" : "region"} aria-modal={editing || undefined} aria-label={t("Location")}
-      data-closing={closing || undefined} inert={closing || undefined}>
+      data-read-only={readOnly || undefined} data-closing={closing || undefined} inert={closing || undefined}>
       {editing && <div className="mobile-album-location__backdrop" aria-hidden="true" />}
       {!tomTomKey ? <p role="status">{t("Set VITE_TOMTOM_API_KEY to enable the map.")}</p> : failed ? (
         <p role="alert">{t("The map could not load. Check your connection and try again.")}</p>

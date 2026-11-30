@@ -19,6 +19,7 @@ export default defineConfig(({ command }) => ({
   optimizeDeps: { include: ["react", "react-dom/client", "react-router-dom", "zustand", "@tanstack/react-query"] },
   server: {
     port: 3001,
+    allowedHosts: ["loaded-advantages-lake-sign.trycloudflare.com"],
     fs: { allow: [frontendDirectory] },
     watch: { ignored: ["**/dist/**"] },
     proxy: {

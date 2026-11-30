@@ -254,6 +254,14 @@ export function AuthenticatedLayout() {
   const albumDateSourceKey = location.state?.albumDateSource?.key;
   const detailAlbum = useAlbum(headerAlbumDetail ? matchPath("/album/:albumId", headerPath)?.params.albumId : undefined);
   const albumDates = /^\/album\/?$/.test(headerPath) && new URLSearchParams(location.search).has("date");
+  const pillPage = isHome ? "home" : /^\/album\/?$/.test(headerPath) && !albumDates ? "album" : undefined;
+  const previousPillPage = useRef(pillPage);
+  const header = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const previousPage = previousPillPage.current;
+    header.current?.toggleAttribute("data-resize-title-pill", Boolean(previousPage && pillPage && previousPage !== pillPage));
+    previousPillPage.current = pillPage;
+  }, [pillPage]);
   const albumCreateEntry = location.state?.mobileAlbumCreate as MobileAlbumCreateEntry | undefined;
   const albumListKey = albumCreateEntry?.listLocationKey ?? location.key;
   const [albumDateTitle, setAlbumDateTitle] = useState<{ key: string; title: string; date: string }>();
@@ -511,7 +519,7 @@ export function AuthenticatedLayout() {
     <MobilePresenceRuntime /><UploadRuntime notifyOnStored={false} />
     <div className="app-shell__main">
       {!notificationsPage && <ApprovalNotice />}
-      <header className="mobile-header mobile-shell-header" data-home={isHome} data-back={hasBack}
+      <header ref={header} className="mobile-header mobile-shell-header" data-home={isHome} data-back={hasBack}
         data-album-detail={headerAlbumDetail || undefined}>
         <div className="mobile-shell-header__identity">
           <div className="mobile-shell-header__title-position">

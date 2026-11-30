@@ -1,18 +1,32 @@
 .mobile-album-overview {
+  --album-day-size: clamp(2rem, calc((var(--mobile-album-layout-height) - 15rem) / 6), 2.5rem);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   width: min(100%, 36rem);
+  block-size: calc(var(--mobile-album-layout-height) - var(--mobile-album-toolbar-height));
+  flex: none;
   margin-inline: auto;
   padding-inline: var(--page-gutter);
 }
 .mobile-album-overview__intro {
   display: flex;
   flex-direction: column;
+  min-block-size: 0;
+  padding-block-end: .75rem;
 }
 .mobile-album-overview__preview {
   width: 100%;
+  max-block-size: 100%;
+  min-block-size: 0;
   align-self: center;
 }
+.mobile-album-overview__preview:has(.mobile-album-overview__viewport, .mobile-album-overview__empty) {
+  aspect-ratio: 3 / 2;
+}
+.mobile-album-overview__empty { block-size: 100%; }
 .mobile-album-overview__viewport {
   position: relative;
+  block-size: 100%;
   overflow: hidden;
   border-radius: .75rem;
   background: var(--mobile-surface-raised);
@@ -20,13 +34,13 @@
 }
 .mobile-album-overview__track {
   display: flex;
+  block-size: 100%;
 }
 .mobile-album-overview__cover,
 .mobile-album-overview__empty {
   display: grid;
   place-items: center;
   position: relative;
-  aspect-ratio: 3 / 2;
   color: var(--mobile-text);
 }
 .mobile-album-overview__cover {
@@ -185,13 +199,13 @@
   font-variant-numeric: tabular-nums;
   touch-action: pan-x pan-y pinch-zoom;
 }
-.mobile-album-overview__months { touch-action: pan-y pinch-zoom; }
+.mobile-album-overview__months { touch-action: pinch-zoom; }
 .mobile-album-overview__month {
   display: flex;
   flex-direction: column;
   padding-block: .25rem;
 }
-.mobile-album-overview__legend { display: flex; align-items: center; justify-content: flex-end; gap: .25rem; padding-block-start: .25rem; font-size: 0.84375rem; }
+.mobile-album-overview__legend { display: flex; align-items: center; justify-content: flex-end; gap: .25rem; margin-block-start: .5rem; color: var(--mobile-text-muted); font-size: 0.84375rem; }
 .mobile-album-overview__legend-swatch { width: .75rem; height: .75rem; border-radius: .2rem; background: var(--mobile-surface-raised); }
 .mobile-album-overview__legend-swatch[data-level="1"] { background: #362417; }
 .mobile-album-overview__legend-swatch[data-level="2"] { background: #6f5e54; }
@@ -204,7 +218,7 @@
   align-items: center;
   flex: 1;
   width: 100%;
-  min-height: 2.5rem;
+  min-height: var(--album-day-size);
   margin: 0;
   padding: 0;
   color: var(--mobile-text);
@@ -225,7 +239,7 @@
   color: var(--mobile-text);
 }
 .mobile-album-overview__month-nav:disabled { opacity: .4; }
-.mobile-album-overview__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .125rem; }
+.mobile-album-overview__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .5rem .125rem; }
 @media (prefers-reduced-motion: no-preference) {
   :root[data-motion="on"] .mobile-album-overview__day {
     transition: color 260ms ease;
@@ -250,7 +264,7 @@
   display: grid;
   place-items: center;
   min-width: 0;
-  min-height: 2.5rem;
+  min-height: var(--album-day-size);
   padding: 0;
   border: 0;
   background: transparent;
@@ -259,12 +273,13 @@
 .mobile-album-overview__day::before {
   content: "";
   position: absolute;
-  width: min(100%, 2.5rem);
+  width: min(100%, var(--album-day-size));
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--album-day-fill);
 }
 .mobile-album-overview__day[data-empty] { --album-day-fill: transparent; }
+.mobile-album-overview__day[hidden] { display: none; }
 .mobile-album-overview__day-number {
   position: relative;
   display: grid;
@@ -294,3 +309,27 @@
 .mobile-album-overview__day:disabled:not([data-empty]) { opacity: .45; }
 .mobile-album-overview :is(button, a, select):focus-visible { outline: 2px solid var(--mobile-focus); outline-offset: 2px; }
 .mobile-album-overview .mobile-album-overview__cover:focus-visible { outline-offset: -3px; }
+
+@media (orientation: landscape) and (max-height: 30rem) {
+  .mobile-album-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    gap: .75rem;
+  }
+  .mobile-album-overview__month { block-size: 100%; padding-block: .125rem; }
+  .mobile-album-overview__month-heading { min-height: 1.75rem; }
+  .mobile-album-overview__month-nav { height: 1.75rem; }
+  .mobile-album-overview__days {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: auto;
+    grid-auto-rows: minmax(0, 1fr);
+    row-gap: .25rem;
+  }
+  .mobile-album-overview__weekday { padding-block: 0; }
+  .mobile-album-overview__day { min-height: 0; }
+  .mobile-album-overview__day::before { width: auto; height: min(100%, 2.5rem); max-width: 100%; }
+  .mobile-album-overview__day::after { bottom: .0625rem; }
+  .mobile-album-overview__day-number { font-size: .84375rem; }
+  .mobile-album-overview__legend { margin-block-start: .25rem; }
+}

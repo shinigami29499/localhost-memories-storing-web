@@ -3,17 +3,9 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-motion="on"] .loading-image:not(.loading-image--motion)[data-image-state="loading"] {
-    animation: loading-image-pulse 1.6s ease-in-out infinite;
-  }
-
   :root[data-motion="on"] .loading-image:not(.loading-image--motion)[data-image-state="loaded"] {
     animation: loading-image-enter 180ms ease-out;
   }
-}
-
-@keyframes loading-image-pulse {
-  50% { opacity: .72; }
 }
 
 @keyframes loading-image-enter {

@@ -119,6 +119,7 @@ for (const fromDate of [false, true]) {
           return bounds.y + bounds.height / 2 - (locateStart.y + locateStart.height / 2);
         });
         const sideIconsAtStart = sideIconOffsets();
+        const [pencilHeight, locateHeight] = [pencilIcon, locateIcon].map((icon) => icon.getBoundingClientRect().height);
         const mapAtStart = Number(getComputedStyle(map).opacity);
         const sampleLabels = () => ({
           opacities: [footerLabel, currentLabel].map((label) => Number(getComputedStyle(label).opacity)),
@@ -139,7 +140,7 @@ for (const fromDate of [false, true]) {
         const mapAtEnd = Number(getComputedStyle(map).opacity);
         animations.forEach((animation) => animation.finish());
         return { start, gaps, labelsAtStart, labelsMidway, labelsAtEnd, locateStart, locateEnd,
-          sideIconsAtStart, sideIconsMidway, sideIconsAtEnd,
+          sideIconsAtStart, sideIconsMidway, sideIconsAtEnd, pencilHeight, locateHeight,
           mapAtStart, mapMidway, mapAtEnd,
           opacities: [footer, surface, circle].map((element) => getComputedStyle(element).opacity) };
       });
@@ -149,8 +150,8 @@ for (const fromDate of [false, true]) {
       expect(handoff.locateStart).toEqual(handoff.locateEnd);
       expect(handoff.locateStart.x).toBeCloseTo(circle!.x, 0);
       expect(handoff.locateStart.y).toBeCloseTo(circle!.y, 0);
-      expect(handoff.sideIconsAtStart).toEqual([0, 24]);
-      expect(handoff.sideIconsAtEnd).toEqual([-24, 0]);
+      expect(handoff.sideIconsAtStart).toEqual([0, handoff.locateHeight]);
+      expect(handoff.sideIconsAtEnd).toEqual([-handoff.pencilHeight, 0]);
       handoff.sideIconsMidway.forEach((offset, index) => {
         expect(offset).toBeLessThan(handoff.sideIconsAtStart[index]);
         expect(offset).toBeGreaterThan(handoff.sideIconsAtEnd[index]);
@@ -169,6 +170,13 @@ for (const fromDate of [false, true]) {
       }
       expect(handoff.labelsMidway.offsets[0]).toBeLessThan(handoff.labelsAtStart.offsets[0]);
       expect(handoff.labelsMidway.offsets[1]).toBeLessThan(handoff.labelsAtStart.offsets[1]);
+    }
+    const actions = editor.locator(".mobile-album-location__actions");
+    await expect(actions).toHaveCSS("bottom", "8px");
+    if (!fromDate) {
+      await page.locator("html").evaluate((root) => root.style.setProperty("--safe-area-inset-bottom", "24px"));
+      await expect(actions).toHaveCSS("bottom", "32px");
+      await page.locator("html").evaluate((root) => root.style.removeProperty("--safe-area-inset-bottom"));
     }
     await expect(editor.getByRole("button", { name: "Confirm" })).toBeEnabled();
     await expect.poll(() => tileZooms.has(17)).toBe(true);

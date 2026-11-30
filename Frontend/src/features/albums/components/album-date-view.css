@@ -620,6 +620,10 @@
   block-size: .5rem;
 }
 
+[data-loading-holder] .album-date-card__cover-placeholder {
+  display: none;
+}
+
 @media (hover: hover) {
   .album-date-view__day:not(:active):hover .album-date-view__day-tile {
     border-color: color-mix(in srgb, var(--surface) 50%, var(--text));

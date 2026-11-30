@@ -67,7 +67,7 @@ export function useAlbumsPage({ onAlbumCreated, listLocationKey, rememberSelecti
   const rememberOpenedAlbum = (index: number) => rememberPosition(selectedDateKey, index, items[index]?.id);
   const createAlbum = async ({ name }: { name: string }, albumDate = selectedDateKey) => {
     const created = await albumService.create({ name, albumDate });
-    await invalidate();
+    void invalidate();
     return () => {
       rememberPosition(albumDayKey(created) ?? albumDate, 0, created.id);
       if (onAlbumCreated) onAlbumCreated(created.id);

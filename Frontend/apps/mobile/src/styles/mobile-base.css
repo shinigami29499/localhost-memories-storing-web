@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "../../../../src/styles/action-size.css";
+@import "../../../../src/styles/loading-holder.css";
 @import "../../../../src/styles/typography.css";
 @source "../../../../src";
 @source "..";

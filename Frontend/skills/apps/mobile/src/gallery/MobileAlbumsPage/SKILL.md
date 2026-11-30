@@ -33,7 +33,7 @@ For albums owned by the signed-in user, Description includes a pencil button tha
 
 Returning from Notifications or album detail restores the saved date and album position. The pill follows the restored album.
 
-While detail covers a dated list, the list stays mounted and inert behind the sheet. Its header date-picker control is removed until the list returns.
+While detail covers a dated list, the list stays mounted and inert behind the sheet. Its header date-picker control is removed until the list returns. The background list does not render the creation dialog, even if its retained history state still describes that dialog.
 
 Changing the route's date initializes a distinct dated view. Opening and closing detail for the same dated route preserves its current selected day, even when the date rail has moved away from the original query date.
 

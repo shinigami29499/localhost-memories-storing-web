@@ -87,6 +87,7 @@ export function MobileAlbumOverview({ today, year, history, albumDateCounts, onS
   const start = new Date(year, 11 - monthIndex, 1);
   const end = endOfMonth(start);
   const dates = eachDayOfInterval({ start, end });
+  const visibleSlots = Math.ceil((start.getDay() + dates.length) / 7) * 7;
   const monthKey = format(start, "yyyy-MM");
   const direction = monthSelection?.year === year ? monthSelection.direction : 1;
   const changeMonth = (index: number) => {
@@ -145,6 +146,7 @@ export function MobileAlbumOverview({ today, year, history, albumDateCounts, onS
               const day = dates[slot - start.getDay()];
               const count = day ? albumDateCounts.get(format(day, "yyyy-MM-dd")) ?? 0 : 0;
               return <button key={slot} type="button" className="mobile-album-overview__day"
+                hidden={slot >= visibleSlots}
                 data-empty={!day || undefined} data-level={day ? Math.min(count, 3) : undefined}
                 data-has-albums={count > 0 || undefined}
                 disabled={!day || isAfter(day, startOfDay(today)) || loadingHistory || failed}

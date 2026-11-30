@@ -922,6 +922,54 @@ test("mobile date changes animate the header", async ({ page }) => {
   await expect(title.locator("[data-date-roller]")).toHaveCount(0);
 });
 
+test("mobile album creation opens the new album before the feed refresh finishes", async ({ page }) => {
+  test.skip(!test.info().config.configFile?.endsWith("playwright.mobile.config.ts"), "Mobile app only");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date("2026-11-29T12:00:00"));
+  const owner = { id: "viewer", username: "Alex", role: "user", status: "active" };
+  const album = {
+    id: "new-album", name: "Weekend", albumDate: "2026-11-07", createdAt: "2026-11-29T12:00:00Z",
+    owner, isPublic: true, previewMediaId: null, mediaCount: 0,
+  };
+  const { promise: feedRefresh, resolve: releaseFeedRefresh } = Promise.withResolvers<void>();
+  let created = false;
+  await page.addInitScript((user) => {
+    localStorage.setItem("shinigacim-auth", JSON.stringify({
+      state: { user, accessToken: "test", refreshToken: "test" }, version: 0,
+    }));
+    localStorage.setItem("shinigacim.animations-enabled", "false");
+  }, owner);
+  await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
+  await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/api/library/album" && request.method() === "POST") {
+      created = true;
+      return route.fulfill({ status: 201, json: album });
+    }
+    if (path === "/api/library/album/page") {
+      if (created) await feedRefresh;
+      return route.fulfill({ json: { items: created ? [album] : [], hasMore: false } });
+    }
+    if (path === `/api/library/album/${album.id}`) return route.fulfill({ json: album });
+    if (path === "/api/library/album/date-count") return route.fulfill({ json: { count: Number(created) } });
+    return route.fulfill({ json: { items: [], offset: 0, total: 0 } });
+  });
+  await page.goto(`/album?date=${album.albumDate}`);
+  await page.getByRole("button", { name: "Add album", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "New album" });
+  await dialog.getByRole("textbox").fill(album.name);
+  try {
+    await dialog.getByRole("button", { name: "Create", exact: true }).click();
+    await expect(page).toHaveURL(`/album/${album.id}`);
+    await expect(dialog).toBeHidden();
+  } finally {
+    releaseFeedRefresh();
+  }
+  await page.goBack();
+  await expect(page.getByRole("link", { name: `Open album ${album.name}` })).toBeVisible();
+});
+
 test("mobile album creation keeps the date header unchanged", async ({ page }) => {
   test.skip(!test.info().config.configFile?.endsWith("playwright.mobile.config.ts"), "Mobile app only");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -2355,6 +2403,7 @@ test("mobile date rail tiles align with Add and the album column insets", async 
   await expect(selectedTile).toBeVisible();
   const caption = page.locator("[data-album-index='0'] .album-date-card__caption-section");
   const preview = page.locator("[data-album-index='0'] .album-date-card__mobile-preview");
+  const footer = page.locator(".mobile-album-date-heading[data-visible] .album-date-card__heading");
   await expect(caption).toBeVisible();
   const topInset = await selectedTile.evaluate((tile) =>
     tile.getBoundingClientRect().top - tile.closest(".album-date-view__days")!.getBoundingClientRect().top);
@@ -2378,6 +2427,10 @@ test("mobile date rail tiles align with Add and the album column insets", async 
     await days.evaluate((element) => { element.scrollTop = element.scrollHeight; });
     const lastTile = (await days.locator(".album-date-view__day-tile").last().boundingBox())!;
     const previewBox = (await preview.boundingBox())!;
+    const railBox = (await days.boundingBox())!;
+    const previewGap = (await footer.boundingBox())!.y - (previewBox.y + previewBox.height);
+    const dateGap = (await add.boundingBox())!.y - (railBox.y + railBox.height);
+    expect(Math.abs(dateGap - previewGap)).toBeLessThanOrEqual(1);
     expect(Math.abs(lastTile.y + lastTile.height - previewBox.y - previewBox.height)).toBeLessThanOrEqual(1);
     await days.evaluate((element) => { element.scrollTop = 0; });
   }
@@ -3023,7 +3076,7 @@ test("mobile album previews keep their size when the keyboard resizes the viewpo
   await expect(editor).toHaveValue("Draft typed with the keyboard open");
 });
 
-for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 600 }]) {
+for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
 test(`mobile album overview shows the first month under the preview at ${viewport.width}x${viewport.height}`, async ({ page }) => {
   await page.setViewportSize(viewport);
   const reducedMotion = viewport.width === 320;
@@ -3066,51 +3119,40 @@ test(`mobile album overview shows the first month under the preview at ${viewpor
   expect(yearBounds.y + yearBounds.height).toBeLessThanOrEqual(preview.y);
   expect(preview.y + preview.height).toBeLessThanOrEqual(bounds.y + bounds.height);
   const firstMonth = (await months.nth(0).boundingBox())!;
-  const firstDays = (await months.nth(0).locator(".mobile-album-overview__days").boundingBox())!;
-  expect(firstMonth.y).toBeGreaterThanOrEqual(preview.y + preview.height);
+  const days = months.nth(0).locator(".mobile-album-overview__days");
+  const firstDays = (await days.boundingBox())!;
+  expect(firstMonth.y - preview.y - preview.height).toBeGreaterThanOrEqual(12);
   expect(preview.width).toBeCloseTo((await page.locator(".mobile-album-overview__intro").boundingBox())!.width, 0);
-  expect(preview.width / preview.height).toBeCloseTo(3 / 2, 2);
-  expect(firstDays.height).toBeGreaterThan(240);
+  expect(preview.height).toBeGreaterThan(0);
+  expect(preview.height).toBeLessThanOrEqual(preview.width / 1.5 + 1);
+  const day = days.getByRole("button", { name: /May 5, 2026/ });
+  const nextWeek = days.getByRole("button", { name: /May 12, 2026/ });
+  const dayBounds = (await day.boundingBox())!;
+  expect(dayBounds.height).toBeGreaterThanOrEqual(viewport.height >= 844 ? 40 : 32);
+  expect((await nextWeek.boundingBox())!.y - dayBounds.y - dayBounds.height).toBeGreaterThanOrEqual(8);
+  const legend = months.nth(0).locator(".mobile-album-overview__legend");
+  await expect(legend).toContainText("Less");
+  await expect(legend).toContainText("More");
+  await expect(legend.locator(".mobile-album-overview__legend-swatch")).toHaveCount(4);
+  const legendBounds = (await legend.boundingBox())!;
+  expect(legendBounds.y).toBeGreaterThanOrEqual(firstDays.y + firstDays.height);
+  expect(legendBounds.y + legendBounds.height).toBeLessThanOrEqual(bounds.y + bounds.height);
+  await expect(legend).toBeInViewport({ ratio: 1 });
+  expect(await scroll.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
   if (viewport.height >= 844) {
-    expect(firstDays.y + firstDays.height).toBeLessThanOrEqual(bounds.y + bounds.height);
     await page.screenshot({ path: test.info().outputPath("overview-layout.png") });
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(page.locator("html")).toHaveAttribute("data-mobile-theme", "dark");
     await page.screenshot({ path: test.info().outputPath("overview-layout-dark.png") });
     await page.emulateMedia({ colorScheme: "light" });
   }
-  const day = months.nth(0).locator(".mobile-album-overview__day").first();
-  expect((await day.boundingBox())!.height).toBeGreaterThanOrEqual(40);
-  const legend = (await months.nth(0).locator(".mobile-album-overview__legend").boundingBox())!;
-  expect(legend.y).toBeGreaterThanOrEqual(firstDays.y + firstDays.height);
-  if (viewport.height >= 844) expect(legend.y + legend.height).toBeLessThanOrEqual(bounds.y + bounds.height);
-  await expect(scroll).toHaveCSS("scroll-snap-type", "none");
   await expect(months).toHaveCount(1);
-  if (viewport.height < 844) {
-    const touch = await page.context().newCDPSession(page);
-    const x = bounds.x + bounds.width / 2;
-    const y = bounds.y + bounds.height - 30;
-    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-    for (let step = 1; step <= 5; step++) {
-      await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - step * 30 }] });
-    }
-    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await expect.poll(() => scroll.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
-    await expect(page.getByRole("group", { name: "May", exact: true })).toBeVisible();
-    await touch.detach();
-    await scroll.evaluate((element) => {
-      const legend = element.querySelector(".mobile-album-overview__legend")!.getBoundingClientRect();
-      element.scrollTop += legend.bottom - element.getBoundingClientRect().bottom + 12;
-    });
-    await expect.poll(async () => {
-      const legend = (await months.nth(0).locator(".mobile-album-overview__legend").boundingBox())!;
-      return legend.y + legend.height;
-    }).toBeLessThanOrEqual(bounds.y + bounds.height);
-    await scroll.evaluate((element) => { element.scrollTop = 0; });
-    await expect.poll(() => scroll.evaluate((element) => element.scrollTop)).toBeLessThan(1);
-  }
   await page.getByRole("button", { name: "Previous month" }).click();
   await expect(page.getByRole("group", { name: "April", exact: true })).toBeVisible();
+  const lastAprilDay = (await page.getByRole("button", { name: /April 30, 2026/ }).boundingBox())!;
+  const aprilLegend = (await legend.boundingBox())!;
+  expect(aprilLegend.y - lastAprilDay.y - lastAprilDay.height).toBeCloseTo(8, 0);
+  await expect(legend).toBeInViewport({ ratio: 1 });
   await page.getByRole("button", { name: "Next month" }).click();
   await expect(page.getByRole("group", { name: "May", exact: true })).toBeVisible();
   if (viewport.height >= 844) {
@@ -3423,7 +3465,14 @@ test("mobile album overview loops seven random albums with passive dots and land
     const box = (await viewport.boundingBox())!;
     const dotsContainer = preview.locator(".mobile-album-overview__dots");
     const dotsBox = (await dotsContainer.boundingBox())!;
-    expect(box.width / box.height).toBeCloseTo(3 / 2, 2);
+    expect(box.height).toBeGreaterThan(0);
+    expect(box.height).toBeLessThanOrEqual(box.width / 1.5 + 1);
+    const overview = page.locator(".mobile-albums-page");
+    const overviewBox = (await overview.boundingBox())!;
+    const legend = overview.locator(".mobile-album-overview__legend");
+    const legendBox = (await legend.boundingBox())!;
+    expect(legendBox.y + legendBox.height, `legend bottom at ${width}x${height}`).toBeLessThanOrEqual(overviewBox.y + overviewBox.height);
+    await expect(legend).toBeInViewport({ ratio: 1 });
     const introBox = (await preview.locator("..").boundingBox())!;
     expect(box.y + box.height).toBeLessThanOrEqual(introBox.y + introBox.height + 1);
     expect(dotsBox.x + dotsBox.width / 2).toBeCloseTo(box.x + box.width / 2, 0);
@@ -5011,23 +5060,35 @@ test("album cover fades and contributor changes preserve featured details", asyn
     contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>',
   }));
   await page.route(/^https?:\/\/[^/]+\/hubs\//, (route) => route.abort());
-  await page.route(/^https?:\/\/[^/]+\/api\//, (route) => {
+  const albumResponse = Promise.withResolvers<void>();
+  await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/cover/file")) return route.fulfill({
       contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3"><rect width="4" height="3" fill="magenta"/></svg>',
     });
-    if (path === "/api/library/album/page") return route.fulfill({ json: {
-      items: users.map(([owner, ...contributors], index) => ({
-        id: `album-${index}`, name: `Album ${index}`, owner, contributors, createdAt, isPublic: true,
-        previewMediaId: index === 5 ? "cover" : null, imageCount: index, videoCount: index,
-      })),
-      hasMore: false,
-    } });
+    if (path === "/api/library/album/page") {
+      await albumResponse.promise;
+      return route.fulfill({ json: {
+        items: users.map(([owner, ...contributors], index) => ({
+          id: `album-${index}`, name: `Album ${index}`, owner, contributors, createdAt, isPublic: true,
+          previewMediaId: index === 5 ? "cover" : null, imageCount: index, videoCount: index,
+        })),
+        hasMore: false,
+      } });
+    }
     return route.fulfill({ json: [] });
   });
   await page.goto("/album");
+  try {
+    const coverHolder = page.locator(".album-date-card--featured.album-date-card--placeholder .album-date-card__preview");
+    await expect(coverHolder).toBeVisible();
+    await expect(coverHolder).toHaveCSS("animation-name", "loading-holder-fill");
+  } finally {
+    albumResponse.resolve();
+  }
   const card = page.locator(".album-date-card--featured");
   await expect(card.getByRole("heading", { name: "Album 0" })).toBeVisible();
+  await expect(card.locator(".album-date-card__preview")).toHaveCSS("animation-name", "none");
   const advance = async (index: number) => {
     await page.getByRole("button", { name: `Next album: Album ${index}` }).click();
     await expect(card.getByRole("heading", { name: `Album ${index}` })).toBeVisible();
@@ -7119,6 +7180,30 @@ test("mobile date list replaces count-based holders with sequential previews", a
   await expect.poll(() => releaseCounts.has("2026-11-07")).toBe(true);
   releaseCounts.get("2026-11-07")?.();
   await expect(holders).toHaveCount(3);
+  const fills = await holders.first().evaluate((holder) => {
+    const parts = holder.querySelectorAll(
+      ".album-date-card__preview, .album-date-card__placeholder-name, .album-date-card__placeholder-owner",
+    );
+    return Array.from(parts, (part) => {
+      const animation = part.getAnimations()[0];
+      if (!animation) return null;
+      animation.pause();
+      const duration = animation.effect?.getComputedTiming().duration;
+      if (typeof duration !== "number") return null;
+      return [0.25, 0.75].map((progress) => {
+        animation.currentTime = duration * progress;
+        const { backgroundSize, backgroundPositionX } = getComputedStyle(part);
+        return { width: backgroundSize, left: backgroundPositionX };
+      });
+    });
+  });
+  expect(fills).toEqual(Array.from({ length: 3 }, () => [{ width: "25% 100%", left: "0%" }, { width: "75% 100%", left: "0%" }]));
+  const cover = holders.first().locator(".album-date-card__preview");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(cover).toBeVisible();
+  await expect(holders.first().locator(".album-date-card__placeholder-name")).toBeVisible();
+  await expect(cover).toHaveCSS("animation-name", "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await expect.poll(() => pageRequestStarted).toBe(true);
   await page.evaluate(() => {
     const sample = () => {
@@ -7185,15 +7270,16 @@ test("mobile date changes do not flash saved contributor avatars", async ({ page
   await page.goto("/album?date=2026-11-08");
   await page.getByRole("button", { name: "Saturday, November 7, 2026" }).click();
   const card = page.locator(".album-date-view__queue:not([inert]) [data-album-index='0']");
-  const avatars = card.locator(".album-date-card__contributor-list .user-avatar__image");
+  const avatars = card.getByRole("group", { name: "Contributors" }).locator(".user-avatar__image");
+  const ownerAvatar = page.locator(".mobile-album-date-heading__owner-avatar .user-avatar__image");
   await expect(avatars).toHaveCount(2);
   await expect(card).toHaveCSS("opacity", "1");
-  for (const avatar of await avatars.all()) {
+  for (const avatar of [...await avatars.all(), ownerAvatar]) {
     await expect(avatar).toHaveAttribute("data-image-state", "loading");
-    await expect(avatar).toHaveCSS("animation-name", "none");
+    await expect(avatar).toHaveCSS("animation-name", "loading-holder-fill");
   }
   releaseAvatars();
-  for (const avatar of await avatars.all()) {
+  for (const avatar of [...await avatars.all(), ownerAvatar]) {
     await expect(avatar).toHaveAttribute("data-image-state", "loaded");
     await expect(avatar).toHaveCSS("animation-name", "none");
     await expect(avatar).toHaveCSS("opacity", "1");

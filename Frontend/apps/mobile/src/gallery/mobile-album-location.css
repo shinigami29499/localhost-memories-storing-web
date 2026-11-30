@@ -263,13 +263,17 @@ body:has(> .mobile-album-location--editor) .mobile-bottom-slot::after {
 .mobile-album-location__actions {
   position: absolute;
   z-index: 2;
-  inset: auto 0 var(--mobile-nav-bottom, max(1rem, env(safe-area-inset-bottom)));
+  inset: auto 0 var(--mobile-nav-bottom);
   width: min(26rem, calc(100% - 2 * var(--page-gutter, 1rem)));
   margin-inline: auto;
   display: grid;
   grid-template-columns: var(--action-size) minmax(0, 1fr) var(--action-size);
   align-items: center;
   gap: 1.5rem;
+}
+
+.mobile-album-location[data-read-only] .mobile-album-location__actions {
+  inset-block-end: max(1rem, env(safe-area-inset-bottom));
 }
 
 :root .mobile-album-location__actions > button {

@@ -20,7 +20,7 @@
 }
 .mobile-albums-page:not([data-date-view]):not([data-searching]) {
   container-type: size;
-  scroll-padding-block: 0;
+  overflow: clip;
 }
 .mobile-shell .app-shell__content:has(.mobile-albums-page) {
   height: auto;
@@ -42,19 +42,19 @@
   overflow: hidden;
 }
 .mobile-albums-page[data-date-view] .album-date-view__bar {
-  --mobile-date-rail-outer-inset: calc(var(--mobile-album-block-inset) - var(--mobile-date-rail-inner-inset));
   grid-column: 2;
   grid-row: 2;
   display: flex;
   flex-direction: column;
   min-block-size: 0;
-  padding-block: var(--mobile-date-rail-outer-inset) calc(var(--mobile-nav-clearance) + var(--mobile-date-rail-outer-inset));
+  padding-block: calc(var(--mobile-album-block-inset) - var(--mobile-date-rail-inner-inset))
+    calc(var(--mobile-nav-clearance) + var(--mobile-album-block-inset));
 }
 .mobile-albums-page[data-date-view] .album-date-view__days {
   flex: 1;
   flex-direction: column;
   min-block-size: 0;
-  padding-block: var(--mobile-date-rail-inner-inset);
+  padding-block: var(--mobile-date-rail-inner-inset) 0;
   padding-inline: .5rem var(--mobile-bottom-slot-gutter);
   overflow-x: hidden;
   overflow-y: auto;
@@ -65,6 +65,9 @@
 .mobile-albums-page[data-date-view] .album-date-view__day {
   flex: 0 0 3.125rem;
   min-inline-size: var(--action-target-size);
+}
+.mobile-albums-page[data-date-view] .album-date-view__day:focus-visible {
+  outline-offset: -2px;
 }
 .mobile-albums-page[data-date-view] .album-date-view__day-tile {
   display: flex;
@@ -190,6 +193,16 @@
   width: 100%;
 }
 .mobile-albums-page[data-date-view] .album-date-card--compact .album-date-card__heading { display: none; }
+.mobile-albums-page[data-date-view] [data-loading-holder] .album-date-card--placeholder {
+  grid-template-rows: minmax(0, 1fr) auto;
+  row-gap: .75rem;
+}
+.mobile-albums-page[data-date-view] [data-loading-holder] .album-date-card__heading {
+  display: block;
+  grid-area: 2 / 1;
+  justify-self: stretch;
+  padding-inline: .5rem;
+}
 .mobile-albums-page[data-date-view] .album-date-card--compact .album-date-card__preview {
   aspect-ratio: 3 / 2;
   block-size: 100%;
@@ -278,7 +291,7 @@
 :root[data-mobile-theme="light"] .mobile-albums-page[data-date-view] .album-date-card__mobile-contributor-avatar.user-avatar {
   border-color: var(--ui-white);
 }
-:root[data-motion="on"] .mobile-albums-page[data-date-view] .album-date-card__mobile-contributor-avatar .user-avatar__image[data-image-state] {
+:root[data-motion="on"] .mobile-albums-page[data-date-view] .album-date-card__mobile-contributor-avatar .user-avatar__image[data-image-state="loaded"] {
   animation: none;
 }
 .mobile-albums-page[data-date-view] .album-date-card__mobile-contributor:focus-visible {
@@ -659,7 +672,7 @@
 .mobile-album-date-heading__owner-trigger:focus-visible {
   outline-offset: 0;
 }
-:root[data-motion="on"] .mobile-album-date-heading__owner-avatar .user-avatar__image[data-image-state] {
+:root[data-motion="on"] .mobile-album-date-heading__owner-avatar .user-avatar__image[data-image-state="loaded"] {
   animation: none;
 }
 .mobile-album-date-heading__tooltip-positioner {

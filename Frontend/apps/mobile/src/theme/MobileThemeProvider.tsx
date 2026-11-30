@@ -34,8 +34,11 @@ export function MobileThemeProvider({ children }: { children: ReactNode }) {
   const colorScheme = preference === "system" ? system : preference;
 
   useLayoutEffect(() => {
-    document.documentElement.dataset.mobileTheme = colorScheme;
-    return () => { delete document.documentElement.dataset.mobileTheme; };
+    const root = document.documentElement;
+    root.dataset.mobileTheme = colorScheme;
+    const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (themeColor) themeColor.content = getComputedStyle(root).getPropertyValue("--mobile-bg").trim();
+    return () => { delete root.dataset.mobileTheme; };
   }, [colorScheme]);
 
   useEffect(() => {
