@@ -2,7 +2,7 @@
     "name": "shinigacim-mobile",
     "compatibility_date": "2026-12-04",
     "assets": {
-        "directory": "./apps/mobile/dist",
+        "directory": "./dist",
         "not_found_handling": "single-page-application"
     }
 }
