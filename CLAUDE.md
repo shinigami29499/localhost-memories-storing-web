@@ -71,7 +71,7 @@ The Vite development server runs at `http://localhost:3000`. `Frontend/.env` nor
 
 ## Architecture
 
-ShinigaCim is a React/Vite client over an ASP.NET Core 8 REST API. The API uses EF Core 8/Npgsql for PostgreSQL persistence, JWT access tokens plus rotating refresh tokens for authentication, and local filesystem storage for media binaries. The database stores media metadata and relative paths; files are kept under the configured media storage root and its trash area.
+ShinigaCim is a React/Vite client over an ASP.NET Core 10 REST API. The API uses EF Core 10/Npgsql for PostgreSQL persistence, JWT access tokens plus rotating refresh tokens for authentication, and local filesystem storage for media binaries. The database stores media metadata and relative paths; files are kept under the configured media storage root and its trash area.
 
 ```text
 Frontend (React + Vite, :3000)

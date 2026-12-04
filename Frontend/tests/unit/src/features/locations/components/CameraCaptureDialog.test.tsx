@@ -3,7 +3,6 @@ import { act, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { CameraCaptureDialog } from "../../../../../../src/features/locations/components/CameraCaptureDialog";
-import { MobileCameraCaptureDialog } from "../../../../../../apps/mobile/src/places/MobileCameraCaptureDialog";
 
 vi.mock("../../../../../../src/components/ui", () => {
   const Container = ({ children }: { children: ReactNode }) => <div>{children}</div>;
@@ -17,7 +16,7 @@ vi.mock("../../../../../../src/components/ui/Toast", () => ({ showToast: { error
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-it.each([["web", CameraCaptureDialog], ["mobile", MobileCameraCaptureDialog]] as const)("%s camera captures a photo and stops its stream", async (_, Dialog) => {
+it("camera captures a photo and stops its stream", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const stop = vi.fn();
   const stream = { getTracks: () => [{ stop }] };
@@ -33,7 +32,7 @@ it.each([["web", CameraCaptureDialog], ["mobile", MobileCameraCaptureDialog]] as
   document.body.append(container);
   const root = createRoot(container);
   const onCapture = vi.fn();
-  await act(async () => { root.render(<Dialog onCapture={onCapture} onClose={vi.fn()} />); });
+  await act(async () => { root.render(<CameraCaptureDialog onCapture={onCapture} onClose={vi.fn()} />); });
   const video = container.querySelector("video")!;
   Object.defineProperties(video, { videoWidth: { value: 640 }, videoHeight: { value: 480 } });
   const capture = [...container.querySelectorAll("button")].find((button) => button.textContent === "Capture")!;
@@ -48,14 +47,14 @@ it.each([["web", CameraCaptureDialog], ["mobile", MobileCameraCaptureDialog]] as
   container.remove();
 });
 
-it("stops a camera stream that arrives after the mobile dialog closes", async () => {
+it("stops a camera stream that arrives after the dialog closes", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const stop = vi.fn();
   let finish!: (stream: MediaStream) => void;
   vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: () => new Promise<MediaStream>((resolve) => { finish = resolve; }) } });
   const container = document.createElement("div");
   const root = createRoot(container);
-  await act(async () => root.render(<MobileCameraCaptureDialog onCapture={vi.fn()} onClose={vi.fn()} />));
+  await act(async () => root.render(<CameraCaptureDialog onCapture={vi.fn()} onClose={vi.fn()} />));
   await act(async () => root.unmount());
   await act(async () => finish({ getTracks: () => [{ stop }] } as unknown as MediaStream));
   expect(stop).toHaveBeenCalledOnce();

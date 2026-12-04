@@ -31,7 +31,7 @@ export default defineConfig(({ command }) => ({
     rollupOptions: {
       output: {
         manualChunks: {
-          react: ["react", "react-dom", "react-router-dom"],
+          react: ["react", "react-dom", "react-dom/client", "react-router-dom"],
           motion: ["motion"],
           query: ["@tanstack/react-query"],
         },

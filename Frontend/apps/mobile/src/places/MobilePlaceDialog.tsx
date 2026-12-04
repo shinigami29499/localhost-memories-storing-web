@@ -4,7 +4,7 @@ import { AnimateIcon } from "@/components/animate-ui/icons/icon";
 import { XIcon } from "@/components/animate-ui/icons/x";
 import { usePlaceDialogState } from "@/features/place/components/usePlaceDialogState";
 
-export interface PlaceDialogProps {
+interface PlaceDialogProps {
   title: string;
   icon?: ReactNode;
   subtitle?: string;

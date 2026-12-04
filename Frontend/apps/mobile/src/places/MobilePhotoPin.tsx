@@ -2,8 +2,8 @@ import { Camera } from "@/components/animate-ui/icons/camera";
 import { usePhotoPinController, type PhotoPinProps } from "@/features/locations/components/LocationMapShared";
 
 export function MobilePhotoPin(props: PhotoPinProps) {
-  const { item, selected, movable, onSelect, onMove, onDragChange } = props;
-  const { map, animateMarker, pinRef, offset, cancelGesture, handlePointerDown, handlePointerMove, handlePointerUp, handleClick } = usePhotoPinController(props);
+  const { item, selected, movable } = props;
+  const { animateMarker, pinRef, offset, cancelGesture, handlePointerDown, handlePointerMove, handlePointerUp, handleClick } = usePhotoPinController(props);
 
   return (
     <button ref={pinRef} type="button" className="map-marker__pin locations__pin"

@@ -4,8 +4,6 @@ import { motion } from "motion/react";
 import { ActionBarContext, usePageActionBarProvider } from "@/components/layout/PageActionBarCore";
 import "../gallery/mobile-gallery-shared.css";
 
-export { cloneMobileSearchFooter, usePageActionBarFooter } from "@/components/layout/PageActionBarCore";
-
 export function PageActionBarProvider({ children }: { children: ReactNode }) {
   const { target, setTarget, width, enabled, reducedMotion, onAnimationComplete } = usePageActionBarProvider();
   return <ActionBarContext.Provider value={target}>

@@ -24,7 +24,7 @@ import { useLocationMapController, PhotoMarkers, type Props } from "@/features/l
 function MapContent(props: Props) {
   const {
   MarkerPreview,
-  media, selected, focused, draft, editable, editing, relocating, onConfirmRelocation, homeLocation, homeLocationReady, homePicking, homeRelocationDraft, homeActionDisabled,
+  selected, draft, editable, editing, relocating, onConfirmRelocation, homeLocation, homeLocationReady, homePicking, homeRelocationDraft, homeActionDisabled,
   onSelect, onEdit, onCancelSelection, canMove, onMove, onPick, onPickHome, onMoveHome, onConfirmHomeRelocation, onCancelHomeRelocation, onHomeClick, onBrowseAlbums, onBoundsChange,
 } = props;
   const { t, mapRef, scenesRef, loaded, setLoaded, failed, setFailed, showMarkers, setShowMarkers, homeRequest, setHomeRequest, homeHovered, onHomeHoverChange, homeSelected, setHomeSelected, markerDragging, setMarkerDragging, focusRequest, setFocusRequest, initialLocations, markerMedia, draftDiffers, cameraTarget, selectSearchResult } = useLocationMapController(props);

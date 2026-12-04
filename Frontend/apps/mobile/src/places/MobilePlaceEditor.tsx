@@ -14,7 +14,7 @@ import {
 
 export type PlaceFormValues = Omit<SavePlaceInput, "latitude" | "longitude">;
 
-export interface PlaceEditorProps {
+interface PlaceEditorProps {
   values: PlaceFormValues;
   coordinate: PlaceCoordinate | null;
   saving: boolean;

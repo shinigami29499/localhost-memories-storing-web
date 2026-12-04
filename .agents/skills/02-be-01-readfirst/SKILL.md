@@ -10,7 +10,7 @@ Load this skill for work in `Backend/`. For full-stack work, also load [03-fe-01
 
 ## Stack and architecture
 
-ShinigaCim uses ASP.NET Core 8, EF Core 8 with Npgsql, PostgreSQL, JWT authentication, and local filesystem media storage. Use Clean Architecture principles: separate presentation, application use cases, domain rules, and infrastructure adapters, with dependencies pointing inward toward the application/domain core.
+ShinigaCim uses ASP.NET Core 10, EF Core 10 with Npgsql, PostgreSQL, JWT authentication, and local filesystem media storage. Use Clean Architecture principles: separate presentation, application use cases, domain rules, and infrastructure adapters, with dependencies pointing inward toward the application/domain core.
 
 ```text
 Presentation (Apis)

@@ -2,7 +2,7 @@
 import "./mobile-theme.css";
 
 export type MobileThemePreference = "system" | "light" | "dark";
-export type MobileColorScheme = "light" | "dark";
+type MobileColorScheme = "light" | "dark";
 
 const STORAGE_KEY = "shinigacim-mobile-theme";
 const DARK_QUERY = "(prefers-color-scheme: dark)";

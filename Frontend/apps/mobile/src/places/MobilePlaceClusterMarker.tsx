@@ -4,8 +4,8 @@ import { usePlaceClusterMarkerController,type PlaceClusterMarkerProps } from "@/
 import { MobilePlaceMarker as PlaceMarker } from "./MobilePlaceMarker";
 
 export function MobilePlaceClusterMarker(props: PlaceClusterMarkerProps) {
-  const { group, shadowLocation, selectedId, onSelect, canChange, onMove, onDelete, onDragChange, homeExpanded, nearHome, onHomeHoverChange, onActiveChange, hidePreview, hideCount, MarkerPreview, MarkerComponent = PlaceMarker } = props;
-  const { t, open, setOpen, setPage, count, selectedIndex, expanded, ordered, pageCount, currentPage, visiblePlaces, step, toggleLabel } = usePlaceClusterMarkerController(props);
+  const { shadowLocation, selectedId, onSelect, canChange, onMove, onDelete, onDragChange, homeExpanded, nearHome, onHomeHoverChange, onActiveChange, hidePreview, hideCount, MarkerPreview, MarkerComponent = PlaceMarker } = props;
+  const { t, setOpen, setPage, count, selectedIndex, expanded, ordered, pageCount, currentPage, visiblePlaces, step, toggleLabel } = usePlaceClusterMarkerController(props);
 
   return (
     <>

@@ -1,15 +1,13 @@
-import { useEffect, useState, type ComponentType } from "react";
-import { ErrorState, Spinner, showToast } from "@/components/ui";
+import { type ComponentType } from "react";
+import { ErrorState, Spinner } from "@/components/ui";
 import { Pagination } from "@/components/ui/Pagination";
-import { useLocale } from "@/context/LocaleContext";
-import { useDeletePlaceVisit, usePlaceVisits } from "@/features/place/hooks/usePlaces";
 import { MobilePlaceVisitHistory as PlaceVisitHistoryShared } from "./MobilePlaceVisitHistory";
 import type { PlaceDialogProps } from "@/features/place/components/PlaceDialog";
 import type { PlaceVisit } from "@/features/place/types";
 
 const PAGE_SIZE = 5;
 
-export interface SinglePlaceVisitHistoryProps {
+interface SinglePlaceVisitHistoryProps {
   placeId: string;
   onShowOnMap?: (visit: PlaceVisit) => void;
   DialogComponent: ComponentType<PlaceDialogProps>;
@@ -18,8 +16,8 @@ export interface SinglePlaceVisitHistoryProps {
 import { useSinglePlaceVisitHistorySharedController } from "@/features/place/components/useSinglePlaceVisitHistorySharedController";
 
 export function MobileSinglePlaceVisitHistory(props: SinglePlaceVisitHistoryProps) {
-  const { placeId, onShowOnMap, DialogComponent } = props;
-  const { t, page, setPage, history, removeVisit, visits, total, currentPage, handleRemove } = useSinglePlaceVisitHistorySharedController(props);
+  const { onShowOnMap, DialogComponent } = props;
+  const { t, setPage, history, removeVisit, visits, total, currentPage, handleRemove } = useSinglePlaceVisitHistorySharedController(props);
 
   return (
     <section className="place__place-history" aria-label={t("Visit history")}>

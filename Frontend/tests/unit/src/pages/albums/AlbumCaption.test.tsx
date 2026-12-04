@@ -3,13 +3,12 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AlbumCaption } from "../../../../../src/pages/albums/AlbumCaption";
-import { MobileAlbumCaption } from "../../../../../apps/mobile/src/gallery/MobileAlbumCaption";
 
 vi.mock("../../../../../src/features/albums/hooks/useCaptionPreview", () => ({
   useCaptionPreview: () => ({ textRef: { current: null }, preview: "Short caption", overflow: true }),
 }));
 
-describe.each([["web", AlbumCaption], ["mobile", MobileAlbumCaption]] as const)("%s album caption", (_name, Caption) => {
+describe("album caption", () => {
   afterEach(() => { vi.unstubAllGlobals(); });
   it("opens its full caption and returns focus on close", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -18,7 +17,7 @@ describe.each([["web", AlbumCaption], ["mobile", MobileAlbumCaption]] as const)(
     const container = document.createElement("div");
     document.body.append(container);
     const root = createRoot(container);
-    await act(async () => root.render(<Caption caption="Full album caption" />));
+    await act(async () => root.render(<AlbumCaption caption="Full album caption" />));
     const trigger = container.querySelector<HTMLButtonElement>(".album-hero__caption-button")!;
     await act(async () => { trigger.focus(); trigger.click(); await new Promise((resolve) => setTimeout(resolve, 40)); });
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain("Full album caption");

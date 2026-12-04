@@ -5,8 +5,8 @@ import { photoMarkerColor } from "@/features/locations/components/LocationMapSha
 import { MobilePhotoMarkerItem as PhotoMarkerItem } from "./MobilePhotoMarkerItem";
 
 export function MobilePhotoClusterMarker(props: PhotoClusterMarkerProps) {
-  const { cluster, shadowLocation, selected, onSelect, canMove, onMove, onDragChange, homeExpanded, nearHome, onHomeHoverChange, onActiveChange, hidePreview, hideCount, MarkerPreview, PinComponent } = props;
-  const { t, open, setOpen, setPage, count, selectedIndex, pageCount, currentPage, fanned, expanded, step } = usePhotoClusterMarkerController(props);
+  const { shadowLocation, selected, onSelect, canMove, onMove, onDragChange, homeExpanded, nearHome, onHomeHoverChange, onActiveChange, hidePreview, hideCount, MarkerPreview, PinComponent } = props;
+  const { t, setOpen, setPage, count, selectedIndex, pageCount, currentPage, fanned, expanded, step } = usePhotoClusterMarkerController(props);
 
   return (
     <>

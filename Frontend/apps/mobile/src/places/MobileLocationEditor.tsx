@@ -1,12 +1,8 @@
-import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Button, ErrorState, showToast } from "@/components/ui";
+import { Button, ErrorState } from "@/components/ui";
 import { MobileConfirmationDialog as ConfirmationDialog } from "../gallery/MobileConfirmationDialog";
 import { Check } from "@/components/animate-ui/icons/check";
 import { Trash2 } from "@/components/animate-ui/icons/trash-2";
 import { X } from "@/components/animate-ui/icons/x";
-import { useLocale } from "@/context/LocaleContext";
-import { locationService } from "@/features/locations/services/locationService";
 import type { MediaFile, PickedLocation } from "@/features/media/types";
 
 interface Props {

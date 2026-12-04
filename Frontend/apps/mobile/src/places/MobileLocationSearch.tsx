@@ -1,9 +1,6 @@
-import { useId, useState } from "react";
 import { Input } from "@/components/ui";
 import { AnimateIcon } from "@/components/animate-ui/icons/icon";
 import { Search } from "@/components/animate-ui/icons/search";
-import { useLocale } from "@/context/LocaleContext";
-import { useLocationSearch } from "@/features/locations/hooks/useLocationSearch";
 import type { LocationSearchResult } from "@/features/locations/services/locationSearchService";
 import { MobileSearchBar } from "../layout/MobileSearchBar";
 

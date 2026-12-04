@@ -2,7 +2,7 @@
 
 A locally hosted media library: registered users upload images and videos, organize them
 into albums that anyone signed in can view, and browse them from Home. The backend is
-an ASP.NET Core 8 Web API backed by PostgreSQL; the frontend is React 18 + Vite + TypeScript.
+an ASP.NET Core 10 Web API backed by PostgreSQL; the frontend is React 18 + Vite + TypeScript.
 
 Everything runs on one machine — no cloud services are required.
 
@@ -127,9 +127,9 @@ remain subject to device memory limits.
 
 | Layer      | Technology                                                           |
 | ---------- | -------------------------------------------------------------------- |
-| Backend    | ASP.NET Core 8.0 Web API, JWT (access + rotating refresh)            |
+| Backend    | ASP.NET Core 10.0 Web API, JWT (access + rotating refresh)           |
 | Database   | PostgreSQL 16+ (local Windows install also works, e.g. PG 18)        |
-| ORM        | EF Core 8 + Npgsql, snake_case naming conventions                    |
+| ORM        | EF Core 10 + Npgsql, snake_case naming conventions                   |
 | Storage    | Local filesystem (`Backend/Storage/Media` + `Backend/Storage/Trash`) |
 | Frontend   | React 18, Vite 6, TypeScript, TanStack Query, Zustand, React Router  |
 | Validation | Backend builds only; Vitest for frontend tests                       |

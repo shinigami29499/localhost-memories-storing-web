@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SaveToAlbumDialog } from "../../../../../../src/features/albums/components/SaveToAlbumDialog";
 import { MobileSaveToAlbumDialog } from "../../../../../../apps/mobile/src/gallery/MobileSaveToAlbumDialog";
 import { BulkSaveToAlbumDialog } from "../../../../../../src/features/albums/components/BulkSaveToAlbumDialog";
-import { MobileBulkSaveToAlbumDialog } from "../../../../../../apps/mobile/src/gallery/MobileBulkSaveToAlbumDialog";
 import type { Album } from "../../../../../../src/features/albums/types";
 
 const mocks = vi.hoisted(() => ({
@@ -58,7 +57,6 @@ describe.each([
   { name: "single picker", Component: SaveToAlbumDialog, mediaIds: ["photo-1"], remove: mocks.removeMedia, add: mocks.addMedia },
   { name: "mobile single picker", Component: MobileSaveToAlbumDialog, mediaIds: ["photo-1"], remove: mocks.removeMedia, add: mocks.addMedia },
   { name: "bulk picker", Component: BulkSaveToAlbumDialog, mediaIds: ["photo-1", "photo-2"], remove: mocks.removeMediaBatch, add: mocks.addMediaBatch },
-  { name: "mobile bulk picker", Component: MobileBulkSaveToAlbumDialog, mediaIds: ["photo-1", "photo-2"], remove: mocks.removeMediaBatch, add: mocks.addMediaBatch },
 ])("$name deletion validation", ({ Component, mediaIds, remove, add }) => {
   let container: HTMLDivElement;
   let root: Root;

@@ -17,8 +17,8 @@ interface Props {
 import { useHomeMarkerController } from "@/features/locations/components/useHomeMarkerController";
 
 export function MobileHomeLocationMarker(props: Props) {
-  const { location, variant, onClick, onHoverChange, onSelectionChange, onDragChange, onRelocate } = props;
-  const { map, screenY, t, home, removing, selected, markerVersion, closeAction, position, drag, handlePointerDown, handleContextMenu, handleKeyDown, handleClick, confirmRemoval } = useHomeMarkerController(props);
+  const { variant, onHoverChange } = props;
+  const { screenY, t, removing, selected, markerVersion, closeAction, position, drag, handlePointerDown, handleContextMenu, handleKeyDown, handleClick, confirmRemoval } = useHomeMarkerController(props);
 
   return (
     <>

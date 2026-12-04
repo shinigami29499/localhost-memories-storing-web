@@ -11,7 +11,6 @@ showToast,
 import { MobileConfirmationDialog as ConfirmationDialog } from "../gallery/MobileConfirmationDialog";
 import { CalendarCheck } from "@/components/animate-ui/icons/calendar-check";
 import { Pencil } from "@/components/animate-ui/icons/pencil";
-import { useLocale } from "@/context/LocaleContext";
 import { ApiError } from "@/services/api";
 import { useMapPanelLoading } from "@/features/locations/components/useMapPanelLoading";
 import { MobileMapLoadingOverlay as MapLoadingOverlay } from "./MobileMapLoadingOverlay";

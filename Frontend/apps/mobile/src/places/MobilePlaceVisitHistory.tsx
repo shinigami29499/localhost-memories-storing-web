@@ -1,16 +1,12 @@
-import { useEffect, useState, type ComponentType, type CSSProperties } from "react";
-import { showToast } from "@/components/ui";
-import { useAuthStore } from "@/store/authStore";
+import { type ComponentType, type CSSProperties } from "react";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import type { PlaceDialogProps } from "@/features/place/components/PlaceDialog";
 import { AnimateIcon } from "@/components/animate-ui/icons/icon";
-import { useLocale } from "@/context/LocaleContext";
-import { useUpdatePlaceVisit } from "@/features/place/hooks/usePlaces";
 import { StarRating } from "@/features/place/components/StarRating";
 import { Button } from "@/components/ui";
 import type { PlaceVisit } from "@/features/place/types";
 
-export interface PlaceVisitHistoryProps {
+interface PlaceVisitHistoryProps {
   DialogComponent: ComponentType<PlaceDialogProps>;
   visits: PlaceVisit[];
   showPlaceDetails?: boolean;

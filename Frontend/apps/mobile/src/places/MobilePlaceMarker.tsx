@@ -3,8 +3,8 @@ import { usePlaceMarkerController, type PlaceMarkerProps } from "@/features/plac
 import { MobilePlaceMarkerPreview as PlaceMarkerPreview } from "./MobilePlaceMarkerPreview";
 
 export function MobilePlaceMarker(props: PlaceMarkerProps) {
-  const { place, selected, onSelect, canChange, onMove, onDelete, onDragChange, hidePreview, MarkerPreview = PlaceMarkerPreview } = props;
-  const { t, animateMarker, map, pinRef, offset, hovered, setHovered, preview, changeable, cancelGesture, handlePointerDown, handlePointerMove, handlePointerUp, handleContextMenu, handleKeyDown, handleClick } = usePlaceMarkerController(props);
+  const { place, selected, onSelect, hidePreview, MarkerPreview = PlaceMarkerPreview } = props;
+  const { animateMarker, pinRef, offset, hovered, setHovered, preview, changeable, cancelGesture, handlePointerDown, handlePointerMove, handlePointerUp, handleContextMenu, handleKeyDown, handleClick } = usePlaceMarkerController(props);
 
   return (
     <div className="map-marker place__marker" data-selected={selected} style={{ translate: `${offset.x}px ${offset.y}px`, "--marker-color": place.markerColor } as CSSProperties}

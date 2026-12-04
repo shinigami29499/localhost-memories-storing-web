@@ -211,12 +211,6 @@ function RouteNotifications() {
   return <Outlet />;
 }
 
-/** Session must carry the admin role; non-admins fall back to Home. */
-function RequireAdmin({ children }: { children: ReactNode }) {
-  const user = useAuthStore((s) => s.user);
-  return user?.status === "active" && ["admin", "superadmin"].includes(user.role.toLowerCase()) ? children : <Navigate to="/" replace />;
-}
-
 function LegacyAlbumRedirect() {
   const { albumId } = useParams<{ albumId: string }>();
   const { search, hash } = useLocation();

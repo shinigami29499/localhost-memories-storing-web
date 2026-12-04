@@ -10,7 +10,6 @@ import { X } from "@/components/animate-ui/icons/x";
 import { ErrorState, IconButton, Spinner } from "@/components/ui";
 import { MobileMediaFavoriteButton } from "./MobileMediaFavoriteButton";
 import { MobileVideoPlayer, type MobileVideoAudio } from "./MobileVideoPlayer";
-import type { MediaFile } from "@/features/media/types";
 import { mediaPreviewUrl, mediaUrl } from "@/utils/media";
 import { CopyButton,CopyButtonIcon } from "@animate-ui/react/primitives/buttons/copy";
 import {

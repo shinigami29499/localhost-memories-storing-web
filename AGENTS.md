@@ -24,7 +24,7 @@ Floor: code, commands, paths, numbers and error strings verbatim; never drop not
 
 ## Workspace
 
-- `Backend/` — ASP.NET Core 8 API and supporting projects.
+- `Backend/` — ASP.NET Core 10 API and supporting projects.
 - `Frontend/` — React, TypeScript, and Vite client.
 - `Instructions/` — shared project overview, architecture, and conventions.
 - `.agents/skills/` and `.claude/skills/` — mirrored task-specific skills.
