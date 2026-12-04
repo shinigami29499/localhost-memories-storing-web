@@ -18,7 +18,7 @@ export default defineConfig(({ command }) => ({
   optimizeDeps: { include: ["react", "react-dom/client", "react-router-dom", "zustand", "@tanstack/react-query"] },
   server: {
     port: 3000,
-    allowedHosts: ["loaded-advantages-lake-sign.trycloudflare.com"],
+    allowedHosts: ["undertaken-safer-acrobat-needle.trycloudflare.com"],
     watch: {
       ignored: ["**/dist/**"],
     },
